@@ -51,6 +51,9 @@ Each step links to its learning note. The planner updates this file at the end o
 - [001 – Project setup](learning/001-project-setup.md)
 - [002 – Gemini API test from Nepal](learning/002-gemini-api-test.md)
 
+## Decisions
+- **No transliterator or translator subsystem** (decided 2026-10-10). Romanized Nepali queries ("passport kasari banaune") are handled with what we already build: `bge-m3` directly if it proves good enough, otherwise a hand-curated alias table for the few hundred service terms, plus optional LLM query normalisation, fused through the RRF machinery from step 015 as extra query variants rather than replacing the query. Rejected because Romanized Nepali has no standard spelling, so rule-based conversion fails on exactly the messy queries that need help, and the existing Python libraries target names/addresses.
+
 ## Findings from step 002 (LLM, measured 2026-10-10)
 - Gemini free tier **is** reachable from Nepal: no region block, no quota error. `gemini-flash-latest` resolves.
 - Nepali generation quality is good; Devanagari survives the API and the Windows console.
