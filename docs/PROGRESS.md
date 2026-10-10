@@ -5,7 +5,7 @@ Each step links to its GitHub issue, PR, and learning note. The planner updates 
 ## Phase 1 – Federal core (Days 1–18)
 
 ### Setup
-- [x] 001 Repo structure, venv, requirements, .gitignore, .env.example — [note](learning/001-project-setup.md) · issue/PR pending (no GitHub remote yet)
+- [x] 001 Repo structure, venv, requirements, .gitignore, .env.example — [issue #1](https://github.com/aashishdangal/Saral/issues/1) · [PR #2](https://github.com/aashishdangal/Saral/pull/2) · [note](learning/001-project-setup.md)
 - [ ] 002 Gemini API test request from Nepal (verify key, region, quota)
 - [ ] 003 GPU/embedding backend test on Windows (ROCm/DirectML/CPU)
 - [ ] 004 Local PostgreSQL + pgvector setup, documents/chunks schema
@@ -56,4 +56,4 @@ Outstanding, carried into later steps:
 - **Step 004 blocker:** pgvector is not installed and has no winget package (needs a prebuilt DLL or an MSVC build).
 - **Step 004 blocker:** the PostgreSQL superuser password is unresolved; reinstall interactively to set a known one.
 - **Step 009 note:** Nepali OCR data lives in `models/tessdata/` (gitignored), so OCR must set `TESSDATA_PREFIX` there and pass `-l nep+eng`.
-- `gh` is not yet authenticated and the repo has no GitHub remote, so step issues and PRs cannot be created yet.
+- ~~`gh` not authenticated / no GitHub remote~~ — resolved 2026-10-10: `gh` is authenticated and `origin` points at the private repo `aashishdangal/Saral`.
