@@ -8,7 +8,7 @@ Each step links to its learning note. The planner updates this file at the end o
 - [x] 001 Repo structure, venv, requirements, .gitignore, .env.example — [issue #1](https://github.com/aashishdangal/Saral/issues/1) · [PR #2](https://github.com/aashishdangal/Saral/pull/2) · [note](learning/001-project-setup.md)
 - [x] 002 Gemini API test request from Nepal (verify key, region, quota) — [note](learning/002-gemini-api-test.md)
 - [x] 003 Embedding backend on Windows (CPU baseline; GPU deliberately deferred) — [note](learning/003-embedding-backend.md)
-- [ ] 004 Local PostgreSQL + pgvector setup, documents/chunks schema
+- [x] 004 Local PostgreSQL + pgvector setup, documents/chunks schema — [note](learning/004-db-schema.md)
 
 ### Crawling and processing
 - [ ] 005 First Scrapy spider for one federal site, raw storage with crawl dates
@@ -51,9 +51,22 @@ Each step links to its learning note. The planner updates this file at the end o
 - [001 – Project setup](learning/001-project-setup.md)
 - [002 – Gemini API test from Nepal](learning/002-gemini-api-test.md)
 - [003 – Embedding backend (CPU baseline)](learning/003-embedding-backend.md)
+- [004 – Database schema with pgvector](learning/004-db-schema.md)
 
 ## Decisions
 - **No transliterator or translator subsystem** (decided 2026-10-10). Romanized Nepali queries ("passport kasari banaune") are handled with what we already build: `bge-m3` directly if it proves good enough, otherwise a hand-curated alias table for the few hundred service terms, plus optional LLM query normalisation, fused through the RRF machinery from step 015 as extra query variants rather than replacing the query. Rejected because Romanized Nepali has no standard spelling, so rule-based conversion fails on exactly the messy queries that need help, and the existing Python libraries target names/addresses.
+
+## Findings from step 004 (database, measured 2026-10-10)
+- PostgreSQL 17.11 + **pgvector 0.8.6** working locally. `halfvec(1024)`, the `<=>`/`<#>` operators and an **HNSW index on `halfvec_cosine_ops`** all verified by round trip, not just by version string.
+- **`to_tsvector('simple', ...)` tokenizes Nepali correctly** - measured: `'नागरिकता':3 'नेपाल':1 'सरकारको':2 'सेवा':4`, combining marks intact. CLAUDE.md's `simple`-config assumption is now evidence, not hope.
+- **Applied migrations are immutable**: `db/migrate.py` stores a SHA-256 per file (CRLF-normalized) and refuses to run if an applied one changed, so local / fresh-clone / hosted databases cannot silently diverge. Verified by tampering with the file.
+- **`check_db` reports per-index sizes** and WARNs at 400 MB (exit 0) / FAILs at 500 MB (exit 1). The 400 MB budget is for the hosted chunks-only DB; the local one holds full documents and may legitimately exceed it.
+- **Deferred deliberately, do not forget:**
+  - **Trigram index on `chunks.text` -> step 015 (hybrid search).** Estimated 50-100 MB+ on 20-30k Nepali chunks against a 500 MB cap, and nothing queries it yet. The `pg_trgm` extension is installed; only the index is deferred. The exact `CREATE INDEX` statement is in a comment in `001_initial_schema.sql`.
+  - **`hnsw.iterative_scan` -> step 014 (retrieval).** pgvector applies `WHERE` filters *after* the HNSW index scan, so a province-filtered search can return fewer than K rows.
+  - **Canonical province list -> step 010 (tagging).** Today only "a provincial document must have a province" is enforced; "Bagmati" vs "Bagmati Province" would silently break location filtering.
+  - **Step 013 must drop the HNSW index, bulk load, then recreate it.** Building it during inserts is slower and yields a worse graph, and `migrate` will not recreate a dropped index.
+- **Consistency rule the denormalization implies:** any change to a document's metadata requires rewriting its chunks - above all `crawl_date`, or chunks will cite a stale date to users.
 
 ## Findings from step 003 (embeddings, measured 2026-10-10)
 - `bge-m3` on CPU works: 1024-dim, L2-normalized, deterministic, and **batch-vs-single embedding is identical** (cosine 1.000000), so documents can be embedded in batches and queries one at a time safely.
@@ -74,7 +87,7 @@ Each step links to its learning note. The planner updates this file at the end o
 ## Environment notes (dev machine, set up 2026-10-10)
 Installed: Python 3.12.10, Git 2.55.0, gh 2.102.0, Node 24.20.0, Tesseract 5.4.0, PostgreSQL 17.
 Outstanding, carried into later steps:
-- **Step 004 blocker:** pgvector is not installed and has no winget package (needs a prebuilt DLL or an MSVC build).
-- **Step 004 blocker:** the PostgreSQL superuser password is unresolved; reinstall interactively to set a known one.
+- ~~Step 004 blocker: pgvector not installed~~ — resolved 2026-10-10: pgvector 0.8.6 installed from a third-party Windows build; hashes and provenance in `db/README.md`.
+- ~~Step 004 blocker: PostgreSQL superuser password unresolved~~ — resolved 2026-10-10; `DATABASE_URL` is set in `.env`.
 - **Step 009 note:** Nepali OCR data lives in `models/tessdata/` (gitignored), so OCR must set `TESSDATA_PREFIX` there and pass `-l nep+eng`.
 - ~~`gh` not authenticated / no GitHub remote~~ — resolved 2026-10-10: `gh` is authenticated and `origin` points at the private repo `aashishdangal/Saral`.
