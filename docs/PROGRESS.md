@@ -1,6 +1,6 @@
 # Saral – Progress
 
-Each step links to its GitHub issue, PR, and learning note. The planner updates this file at the end of every step. Steps can be split further when they turn out to be bigger than expected.
+Each step links to its learning note. The planner updates this file at the end of every step. Work goes straight onto `main` — no step branches, issues, or PRs (step 001 is the one exception, from before that decision). Steps can be split further when they turn out to be bigger than expected.
 
 ## Phase 1 – Federal core (Days 1–18)
 
