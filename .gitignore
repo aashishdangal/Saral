@@ -1,0 +1,76 @@
+# ===== Secrets & API keys (NEVER commit) =====
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+secrets/
+credentials/
+*credentials*.json
+*service-account*.json
+*secret*.json
+client_secret*.json
+token.json
+.vercel/
+.render/
+.supabase/
+
+# ===== Claude Code files (never pushed — local tooling only) =====
+.claude/
+CLAUDE.md
+.mcp.json
+
+# ===== Data (too large / not ours to publish) =====
+data/
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+*.sql.gz
+crawl_state/
+.scrapy/
+httpcache/
+
+# ===== ML models & caches =====
+models/
+*.onnx
+*.safetensors
+*.bin
+*.pt
+*.pth
+.cache/
+huggingface/
+
+# ===== Python =====
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ===== Node / Next.js =====
+node_modules/
+frontend/.next/
+frontend/out/
+frontend/build/
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*
+
+# ===== Logs =====
+logs/
+*.log
+
+# ===== OS / editor =====
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

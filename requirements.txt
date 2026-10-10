@@ -1,0 +1,31 @@
+# Pinned with == so every machine installs the same versions.
+
+# Step 002 (DB schema) and later: PostgreSQL driver + pgvector helpers
+psycopg[binary]==3.3.6
+pgvector==0.5.1
+
+# Crawler steps
+scrapy==2.19.0
+
+# API steps
+fastapi==0.143.0
+uvicorn[standard]==0.54.0
+
+# Config loading from .env (all steps)
+pydantic-settings==2.15.0
+python-dotenv==1.2.4
+
+# LLM client (rag/llm.py)
+google-genai==2.29.0
+
+# Dev tooling: tests and lint (this step onward)
+pytest==9.1.1
+ruff==0.17.0
+
+# --- Deferred heavy dependencies (NOT installed yet) ---
+# Deliberate, not an oversight: the embedding backend (ROCm / DirectML / ONNX / CPU) is not
+# chosen until step 003, and torch is a multi-gigabyte install, so pinning it earlier
+# could mean downloading the wrong build.
+# Step 003: embeddings backend (torch / onnxruntime-directml; choice not made yet)
+# Step 007: HTML/PDF extraction libraries
+# Step 009: OCR bindings (pytesseract)
