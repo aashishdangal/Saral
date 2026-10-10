@@ -1,6 +1,6 @@
 # Pinned with == so every machine installs the same versions.
 
-# Step 002 (DB schema) and later: PostgreSQL driver + pgvector helpers
+# Step 004 (DB schema) and later: PostgreSQL driver + pgvector helpers
 psycopg[binary]==3.3.6
 pgvector==0.5.1
 

@@ -6,7 +6,7 @@ Each step links to its learning note. The planner updates this file at the end o
 
 ### Setup
 - [x] 001 Repo structure, venv, requirements, .gitignore, .env.example — [issue #1](https://github.com/aashishdangal/Saral/issues/1) · [PR #2](https://github.com/aashishdangal/Saral/pull/2) · [note](learning/001-project-setup.md)
-- [ ] 002 Gemini API test request from Nepal (verify key, region, quota)
+- [x] 002 Gemini API test request from Nepal (verify key, region, quota) — [note](learning/002-gemini-api-test.md)
 - [ ] 003 GPU/embedding backend test on Windows (ROCm/DirectML/CPU)
 - [ ] 004 Local PostgreSQL + pgvector setup, documents/chunks schema
 
@@ -49,6 +49,14 @@ Each step links to its learning note. The planner updates this file at the end o
 ## Learning notes index
 <!-- learning-writer adds a line per note: - [001 – Title](learning/001-....md) -->
 - [001 – Project setup](learning/001-project-setup.md)
+- [002 – Gemini API test from Nepal](learning/002-gemini-api-test.md)
+
+## Findings from step 002 (LLM, measured 2026-10-10)
+- Gemini free tier **is** reachable from Nepal: no region block, no quota error. `gemini-flash-latest` resolves.
+- Nepali generation quality is good; Devanagari survives the API and the Windows console.
+- **Latency:** ~3-4 s warm. First call on a cold network path cost 72-79 s for a one-token reply, so the cost is connection setup (DNS/TLS), not generation. Step 021 needs a real progress state in the ask box, and step 023 must expect this to stack on top of free-hosting cold starts.
+- Free-tier rate limits were **not** measured - roughly a dozen requests hit no limit. Do not assume specific RPM/RPD figures.
+- A newly created API key can return 401 for a minute or two before it activates.
 
 ## Environment notes (dev machine, set up 2026-10-10)
 Installed: Python 3.12.10, Git 2.55.0, gh 2.102.0, Node 24.20.0, Tesseract 5.4.0, PostgreSQL 17.
