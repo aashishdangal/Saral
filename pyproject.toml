@@ -1,0 +1,7 @@
+# Tool config only. Saral is an application, not a packaged library.
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
