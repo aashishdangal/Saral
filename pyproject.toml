@@ -5,3 +5,6 @@ target-version = "py312"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    "slow: needs the real embedding model; runs only when SARAL_RUN_MODEL_TESTS=1",
+]

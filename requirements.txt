@@ -18,14 +18,18 @@ python-dotenv==1.2.4
 # LLM client (rag/llm.py)
 google-genai==2.29.0
 
+# Embeddings (rag/embeddings.py, CPU backend)
+# torch MUST come from the CPU wheel index, otherwise pip pulls a multi-GB CUDA build that is
+# useless on this AMD machine:
+#   pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cpu
+#   pip install -r requirements.txt
+torch==2.14.1
+sentence-transformers==6.1.0
+
 # Dev tooling: tests and lint (this step onward)
 pytest==9.1.1
 ruff==0.17.0
 
 # --- Deferred heavy dependencies (NOT installed yet) ---
-# Deliberate, not an oversight: the embedding backend (ROCm / DirectML / ONNX / CPU) is not
-# chosen until step 003, and torch is a multi-gigabyte install, so pinning it earlier
-# could mean downloading the wrong build.
-# Step 003: embeddings backend (torch / onnxruntime-directml; choice not made yet)
 # Step 007: HTML/PDF extraction libraries
 # Step 009: OCR bindings (pytesseract)

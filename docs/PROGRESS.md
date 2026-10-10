@@ -7,7 +7,7 @@ Each step links to its learning note. The planner updates this file at the end o
 ### Setup
 - [x] 001 Repo structure, venv, requirements, .gitignore, .env.example — [issue #1](https://github.com/aashishdangal/Saral/issues/1) · [PR #2](https://github.com/aashishdangal/Saral/pull/2) · [note](learning/001-project-setup.md)
 - [x] 002 Gemini API test request from Nepal (verify key, region, quota) — [note](learning/002-gemini-api-test.md)
-- [ ] 003 GPU/embedding backend test on Windows (ROCm/DirectML/CPU)
+- [x] 003 Embedding backend on Windows (CPU baseline; GPU deliberately deferred) — [note](learning/003-embedding-backend.md)
 - [ ] 004 Local PostgreSQL + pgvector setup, documents/chunks schema
 
 ### Crawling and processing
@@ -50,9 +50,19 @@ Each step links to its learning note. The planner updates this file at the end o
 <!-- learning-writer adds a line per note: - [001 – Title](learning/001-....md) -->
 - [001 – Project setup](learning/001-project-setup.md)
 - [002 – Gemini API test from Nepal](learning/002-gemini-api-test.md)
+- [003 – Embedding backend (CPU baseline)](learning/003-embedding-backend.md)
 
 ## Decisions
 - **No transliterator or translator subsystem** (decided 2026-10-10). Romanized Nepali queries ("passport kasari banaune") are handled with what we already build: `bge-m3` directly if it proves good enough, otherwise a hand-curated alias table for the few hundred service terms, plus optional LLM query normalisation, fused through the RRF machinery from step 015 as extra query variants rather than replacing the query. Rejected because Romanized Nepali has no standard spelling, so rule-based conversion fails on exactly the messy queries that need help, and the existing Python libraries target names/addresses.
+
+## Findings from step 003 (embeddings, measured 2026-10-10)
+- `bge-m3` on CPU works: 1024-dim, L2-normalized, deterministic, and **batch-vs-single embedding is identical** (cosine 1.000000), so documents can be embedded in batches and queries one at a time safely.
+- **Cross-lingual is strong.** Nepali vs its English translation beats unrelated text by 48-76% of the related score. An English question can retrieve Nepali documents with no translation step.
+- **Romanized Nepali barely discriminates between services.** "passport kasari banaune" scored 0.506 against passport text and 0.501 against citizenship text - a **1.0% margin**. It beats off-topic text comfortably (38% margin) but cannot reliably tell two government services apart. Consequences: hybrid search (step 015) is **not optional**, a curated alias table for Romanized service names is **likely needed**, and Romanized queries that could match two services **must** be in the eval set (step 017).
+- **Throughput (CPU, varies with contention):** ~2.5 chunks/sec at 317 tokens, ~1.2/sec at 542 tokens. So 20k chunks ~2-5 h, 50k ~6-12 h, 200k ~22-46 h. Peak memory ~2 GB. Model load 11-76 s depending on OS file cache.
+- **GPU deliberately not attempted.** CPU is sufficient for Phase 1-2 scale on a local, offline, once-per-crawl batch job. Revisit before Phase 3 (200k+ chunks). The backend interface makes the swap one class plus one registry entry.
+- **The real cost is re-embedding, not embedding.** Changing chunking re-embeds everything at hours a time, and steps 012-013 will iterate. Build **incremental embedding keyed by content hash** in step 013 - worth far more than a GPU.
+- **Outstanding:** `.env.example` still needs an `HF_HOME=` line (the permission system blocked the subagent from editing it).
 
 ## Findings from step 002 (LLM, measured 2026-10-10)
 - Gemini free tier **is** reachable from Nepal: no region block, no quota error. `gemini-flash-latest` resolves.
