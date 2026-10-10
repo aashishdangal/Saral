@@ -11,7 +11,7 @@ Each step links to its learning note. The planner updates this file at the end o
 - [x] 004 Local PostgreSQL + pgvector setup, documents/chunks schema — [note](learning/004-db-schema.md)
 
 ### Crawling and processing
-- [ ] 005 First Scrapy spider for one federal site, raw storage with crawl dates
+- [x] 005 First Scrapy spider for one federal site, raw storage with crawl dates — [note](learning/005-first-spider.md) · [targets](crawl-targets.md)
 - [ ] 006 Page filtering (keep service info, skip news/galleries/tenders)
 - [ ] 007 HTML and PDF text extraction
 - [ ] 008 Preeti detection and Unicode conversion
@@ -52,9 +52,51 @@ Each step links to its learning note. The planner updates this file at the end o
 - [002 – Gemini API test from Nepal](learning/002-gemini-api-test.md)
 - [003 – Embedding backend (CPU baseline)](learning/003-embedding-backend.md)
 - [004 – Database schema with pgvector](learning/004-db-schema.md)
+- [005 – First spider: polite, verified raw storage](learning/005-first-spider.md)
 
 ## Decisions
 - **No transliterator or translator subsystem** (decided 2026-10-10). Romanized Nepali queries ("passport kasari banaune") are handled with what we already build: `bge-m3` directly if it proves good enough, otherwise a hand-curated alias table for the few hundred service terms, plus optional LLM query normalisation, fused through the RRF machinery from step 015 as extra query variants rather than replacing the query. Rejected because Romanized Nepali has no standard spelling, so rule-based conversion fails on exactly the messy queries that need help, and the existing Python libraries target names/addresses.
+
+## Findings from step 005 (crawler, measured 2026-10-10)
+Full site list, per-domain recon and shared rules live in [crawl-targets.md](crawl-targets.md).
+The Phase 1 set is the **15 sites** in its Tier 1 and Tier 2 (developer's decision, 2026-10-10).
+- **The first spider works end to end.** A capped run of `nepalpassport.gov.np` with TLS verification on:
+  10 responses of status 200, 7 redirects, 9 items, 9 html files, 9 sidecars, one manifest line each,
+  no leftover `.part` files, zero errors. 127 tests pass (38 in `tests/test_crawler_storage.py`).
+- **Five real defects, none visible to the unit tests - every one came from running it:**
+  1. **Scrapy ignores robots.txt `Crawl-delay`**, which 8 of the 15 sites declare as 10 s. Fixed with a
+     per-domain `CRAWL_DELAYS` map; `ROBOTSTXT_OBEY` enforces Allow/Disallow only.
+  2. **`DOWNLOAD_DELAY_JITTER` defaults to 0.5**, randomising every delay by +/-50%, so our 2 s floor
+     could become 1 s. Set to 0. (`RANDOMIZE_DOWNLOAD_DELAY` is deprecated in 2.19 - do not use it.)
+  3. **The original URL was lost on every redirect.** 14 of 34 responses were 307s, yet all 18 stored
+     rows had `url == final_url`, because after a redirect `response.request` *is* the redirected
+     request. Now read from `response.meta["redirect_urls"][0]`: 7 of 9 rows in the latest run carry a
+     different original URL. **Citations in step 016 depend on this.**
+  4. **Scrapy does not verify TLS certificates** (`DOWNLOAD_VERIFY_CERTIFICATES` defaults to `False`).
+     Proved by fetching `immigration.gov.np` with HTTP 200 although `openssl` rejects its chain. We
+     store what we fetch and later cite it as official, so this is the project's worst failure mode.
+  5. **Turning verification on broke every site**, including ones with valid certificates: Twisted
+     verifies through OpenSSL, whose Windows trust paths do not exist. `SSL_CERT_FILE` now points at
+     the `certifi` bundle, and **`certifi` is a pinned direct dependency**. Two libraries on one
+     machine can disagree about whether a site is trustworthy.
+- **We fail closed on robots.txt.** Scrapy treats a *failed* robots.txt download as "no rules" and
+  proceeds (`_robots_error` sets the parser to `None`). `crawler/middlewares.py` blocks the host
+  instead. Verified live on `immigration.gov.np`: robots fetch failed 4 times, host blocked,
+  `IgnoreRequest`, `parse()` never ran.
+- **"Byte-for-byte" means the decoded body.** `HttpCompressionMiddleware` decompresses before we see it
+  and then deletes the `Content-Encoding` header, which is why a first attempt recorded `null` on all 19
+  rows while every response had been gzipped. A middleware at order 595 captures it first.
+- **`allowed_domains` matches subdomains**, so the spider wandered into `online.` and `emrtds.`
+  `nepalpassport.gov.np` - separate applications with their own robots.txt. Now the exact host only.
+- **Deferred deliberately:** crawl status in the DB -> step 011 (`manifest.jsonl` is the record until
+  then); the two missing intermediate certificates for `immigration.gov.np` and `election.gov.np`;
+  `nepal.gov.np` needs a browser (31 characters of visible text without JavaScript).
+- **Reshapes step 006:** IRD's `sitemap-pages.xml` lists only **9** static pages while its
+  `sitemap-news.xml` is paginated across **5**. The document that states a fee or procedure is usually
+  a dated notice or circular in the news stream, often a PDF. So "skip news" must mean skip
+  news-as-news while keeping notices that define a service, a fee or a required document.
+- **Outstanding:** `.env` needs `CRAWLER_CONTACT=<address>` (the crawler refuses to start without it,
+  on purpose) and `.env.example` needs `CRAWLER_CONTACT=`, `SARAL_RAW_DIR=` and `HF_HOME=`.
 
 ## Findings from step 004 (database, measured 2026-10-10)
 - PostgreSQL 17.11 + **pgvector 0.8.6** working locally. `halfvec(1024)`, the `<=>`/`<#>` operators and an **HNSW index on `halfvec_cosine_ops`** all verified by round trip, not just by version string.

@@ -6,6 +6,9 @@ pgvector==0.5.1
 
 # Crawler steps
 scrapy==2.19.0
+# The crawler uses certifi directly for its CA bundle (see crawler/settings.py), so pin it
+# rather than leaving it as a transitive dependency a future resolver could drop.
+certifi==2026.7.22
 
 # API steps
 fastapi==0.143.0
