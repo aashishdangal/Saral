@@ -129,6 +129,7 @@ class RawStorePipeline:
             "redirect_urls": item["redirect_urls"],
             "status": item["status"],
             "content_type": item["content_type"],
+            "language": item["language"],
             "content_encoding": item["content_encoding"],
             "body_sha256": item["body_sha256"],
             "stored_file": name,

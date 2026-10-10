@@ -27,7 +27,7 @@ from crawler.pipelines import (
     run_dir_name,
 )
 from crawler.settings import CrawlerConfigError, build_user_agent, delay_for
-from crawler.spiders.passports import PassportsSpider
+from crawler.spiders.passports import PassportsSpider, language_for
 
 HOME = "https://nepalpassport.gov.np/en"
 
@@ -91,6 +91,11 @@ def test_tls_verification_is_on():
     assert settings.DOWNLOAD_VERIFY_CERTIFICATES is True
 
 
+def test_cookies_are_disabled():
+    # The site's NEXT_LOCALE=en cookie would otherwise redirect every Nepali URL to English.
+    assert settings.COOKIES_ENABLED is False
+
+
 def test_ca_bundle_is_configured():
     assert os.path.isfile(os.environ["SSL_CERT_FILE"])
 
@@ -143,6 +148,35 @@ def test_redirected_response_records_original_url_and_chain():
     assert item["url"] == chain[0]
     assert item["final_url"] == "https://nepalpassport.gov.np/new"
     assert item["redirect_urls"] == chain
+
+
+@pytest.mark.parametrize(
+    ("url", "language"),
+    [
+        ("https://nepalpassport.gov.np/", "ne"),
+        ("https://nepalpassport.gov.np/en", "en"),
+        ("https://nepalpassport.gov.np/en/process/process-26", "en"),
+        ("https://nepalpassport.gov.np/process/process-26", "ne"),
+        # Starts with the letters "en" but is not the locale segment.
+        ("https://nepalpassport.gov.np/english-form", "ne"),
+    ],
+)
+def test_language_for(url, language):
+    assert language_for(url) == language
+
+
+def test_item_language_comes_from_final_url():
+    # A bare-path request that redirected into /en (as the NEXT_LOCALE cookie used to cause)
+    # is an English page, whatever was asked for.
+    request = Request("https://nepalpassport.gov.np/suggestion-form")
+    response = HtmlResponse(
+        "https://nepalpassport.gov.np/en/suggestion-form",
+        body=b"<p>x</p>",
+        headers={"Content-Type": "text/html"},
+        request=request,
+        encoding="utf-8",
+    )
+    assert _parse(response)[0]["language"] == "en"
 
 
 def test_404_yields_item_but_no_links():
@@ -218,7 +252,13 @@ def test_spider_puts_content_encoding_meta_into_item():
 # --- pipeline ---------------------------------------------------------------------------
 
 
-def _item(body: bytes, url="https://nepalpassport.gov.np/x", content_type="text/html", status=200):
+def _item(
+    body: bytes,
+    url="https://nepalpassport.gov.np/x",
+    content_type="text/html",
+    status=200,
+    language="ne",
+):
     return RawResponse(
         url=url,
         final_url=url,
@@ -226,6 +266,7 @@ def _item(body: bytes, url="https://nepalpassport.gov.np/x", content_type="text/
         status=status,
         content_type=content_type,
         content_encoding=None,
+        language=language,
         body=body,
         body_sha256=hashlib.sha256(body).hexdigest(),
         fetched_at="2026-10-10T00:00:00+00:00",
@@ -283,6 +324,12 @@ def test_duplicate_is_not_rewritten(pipeline):
     assert [line["duplicate"] for line in lines] == [False, True, False]
     assert lines[1]["url"].endswith("/y")
     assert {"soft_200", "stored_file", "body_sha256", "redirect_urls"} <= lines[0].keys()
+
+
+def test_language_reaches_manifest(pipeline):
+    pipeline.process_item(_item(b"a", language="en"))
+    pipeline.process_item(_item(b"b", language="ne"))
+    assert [line["language"] for line in _manifest(pipeline)] == ["en", "ne"]
 
 
 def test_404_reaches_manifest(pipeline):

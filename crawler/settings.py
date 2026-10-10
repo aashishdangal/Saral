@@ -104,6 +104,13 @@ DOWNLOADER_MIDDLEWARES = {
     "crawler.middlewares.RecordContentEncoding": 595,
 }
 
+# Measured on nepalpassport.gov.np: GET /suggestion-form with no cookies serves Nepali (200), but
+# after GET /en sets NEXT_LOCALE=en, the same URL answers 307 -> /en/suggestion-form. Scrapy's
+# CookiesMiddleware replays that cookie on every later request, so one English page silently turns
+# every Nepali URL into English. Government service pages need no session, and here cookies only
+# make one language overwrite the other, so we turn them off.
+COOKIES_ENABLED = False
+
 HTTPCACHE_ENABLED = False
 LOG_LEVEL = "INFO"
 FEED_EXPORT_ENCODING = "utf-8"

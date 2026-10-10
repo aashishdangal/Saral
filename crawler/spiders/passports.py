@@ -23,6 +23,20 @@ _SKIP_SCHEMES = ("mailto:", "tel:", "javascript:")
 _HOST = "nepalpassport.gov.np"
 
 
+# The same content exists in both languages and we want both: a Nepali-first product must not
+# end up with only the English half. Each locale is seeded deliberately.
+_NEPALI_SEEDS = [f"https://{_HOST}/"]
+_ENGLISH_SEEDS = [f"https://{_HOST}/en"]
+
+
+def language_for(url: str) -> str:
+    # The path is the site's own language marker (English lives under /en, Nepali at bare
+    # paths). Guessing from the body would misfire on pages that mix scripts, e.g. an English
+    # form name inside a Nepali page. Match the whole segment so "/english-form" stays Nepali.
+    path = urlparse(url).path
+    return "en" if path == "/en" or path.startswith("/en/") else "ne"
+
+
 def _header(message, name: str) -> str | None:
     value = message.headers.get(name)
     return value.decode("latin-1") if value else None
@@ -32,7 +46,7 @@ class PassportsSpider(scrapy.Spider):
     name = "passports"
     domain = _HOST  # the pipeline uses this to pick the raw directory
     allowed_domains: ClassVar[list[str]] = [_HOST]
-    start_urls: ClassVar[list[str]] = [f"https://{_HOST}/", f"https://{_HOST}/en"]
+    start_urls: ClassVar[list[str]] = [*_NEPALI_SEEDS, *_ENGLISH_SEEDS]
     custom_settings: ClassVar[dict] = {
         "DOWNLOAD_DELAY": delay_for(_HOST),
         "DEPTH_LIMIT": 3,
@@ -69,6 +83,8 @@ class PassportsSpider(scrapy.Spider):
             content_type=content_type,
             # Captured by RecordContentEncoding; the header itself is deleted after decompression.
             content_encoding=response.meta.get("content_encoding"),
+            # Final URL: the page we actually received, after any redirect.
+            language=language_for(response.url),
             body=response.body,
             body_sha256=hashlib.sha256(response.body).hexdigest(),
             fetched_at=datetime.now(UTC).isoformat(),
