@@ -57,6 +57,52 @@ Each step links to its learning note. The planner updates this file at the end o
 ## Decisions
 - **No transliterator or translator subsystem** (decided 2026-10-10). Romanized Nepali queries ("passport kasari banaune") are handled with what we already build: `bge-m3` directly if it proves good enough, otherwise a hand-curated alias table for the few hundred service terms, plus optional LLM query normalisation, fused through the RRF machinery from step 015 as extra query variants rather than replacing the query. Rejected because Romanized Nepali has no standard spelling, so rule-based conversion fails on exactly the messy queries that need help, and the existing Python libraries target names/addresses.
 
+## Next task when work resumes (queued 2026-10-10)
+**Step 005 follow-up, before step 006.** The full crawl below proved the corpus is missing its
+authoritative documents, and a keep/skip filter written against it would be tuned to the wrong data.
+Four changes, all in `crawler/`:
+1. **Discover URLs from the embedded Next.js flight payload**, not only from `<a href>`. This is what
+   reaches the citizen charter and the Acts. No browser needed.
+2. **Capture the referring page's anchor text as a title hint** on each item. It is the only place the
+   meaning of a Nepali page exists.
+3. **Fetch linked files from the asset subdomain** (`verification1.nepalpassport.gov.np`), which the
+   exact-host rule currently skips, or at least record them as discovered-not-fetched.
+4. **Construct `/en/<path>` URLs deliberately**, since English is unreachable by link-following.
+Then step 006 (page filtering), whose rules must be anchor/content-based for Nepali, not slug-based.
+
+## Findings from the first full crawl (nepalpassport.gov.np, 2026-10-10)
+Ran uncapped (`-s DEPTH_LIMIT=0`) and **finished naturally in 197 s**: 97 pages, 6.9 MB, 95x200,
+2x404, max depth 5, 743 duplicate URLs filtered, 0 duplicates stored, 0 soft-200s, 0 errors.
+Sections: `/process` 88, `/pages` 3, homepage 2, then `/gallery`, `/suggestion-form`,
+`/online-payment`, `/concurrent-locations` (1 each). All `text/html` - not one PDF.
+**"0 errors" hid five real problems:**
+- **15 high-value pages were never fetched.** The nav items for नागरिक बडापत्र (citizen charter),
+  ऐन र नियमहरू (acts and rules) and हाम्रो बारे are Radix dropdown triggers and a bare
+  `<div role="button">` with **no `href`**, so link-following cannot see them. Their URLs **are** in the
+  embedded Next.js flight payload: `/pages/CitizenCharter`, `/pages/PassportAct2076`,
+  `/pages/PassportRegulations20771`, `/pages/PassportProcedure2078`, `/pages/passport-regulations-2081`,
+  `/pages/passport-directives-2071-ne`, `/pages/np-public-holidays-2082` and others. Two verified by
+  hand: HTTP 200, ~54 KB. **A browser is not needed** - only a second extraction source.
+- **The citizen charter's content is not on its page.** It is a 7-page PDF in an `<iframe>`, served from
+  a third subdomain, `verification1.nepalpassport.gov.np`, which the exact-host rule skips. Structure
+  measured: `%PDF-1.5`, 688,766 bytes, producer "Microsoft Word 2013", so born-digital - **no OCR
+  needed**. But **84 `/Font` references against only 4 `/ToUnicode` maps**, the classic signature of
+  fonts that extract as gibberish. **This document is the test case for step 008 (Preeti/legacy fonts).**
+- **Nothing on a page states what the page is.** 45 of 86 `/process/` slugs are bare numbers (`-6`,
+  `-44`); every page carries the identical `<title>` "Department of Passports"; there are **no `<h1>`-`<h6>`
+  tags at all** (Tailwind `div`s). The meaning exists only in the **referring page's anchor text** -
+  e.g. `/process/-41` is "राहदानीका लागि लाग्ने दस्तुर" (passport fees). Consequences: step 006 cannot
+  filter Nepali pages by URL, step 012 cannot chunk on headings, and step 016 would otherwise cite 86
+  different pages all titled "Department of Passports".
+- **English is unreachable by link-following.** The `/en` page's own internal links are all bare paths,
+  which now correctly serve Nepali, so the crawl came out 96 `ne` / 1 `en`. English needs deliberately
+  constructed `/en/<path>` URLs. This and the cookie bug are the same root cause: the site holds the
+  language in a cookie, not in the URL.
+- **Two genuine 404s are broken links on the government site**: an `href` containing a stray Devanagari
+  virama, and `info@nepalpassport.gov.np` written as a relative link instead of `mailto:`.
+- **Independent check on the target list:** the passport homepage links straight to `mofa`, `moha`,
+  `nepalconsular`, `immigration`, `dofe` and `donidcr` - 6 of our 15 Phase 1 sites.
+
 ## Findings from step 005 (crawler, measured 2026-10-10)
 Full site list, per-domain recon and shared rules live in [crawl-targets.md](crawl-targets.md).
 The Phase 1 set is the **15 sites** in its Tier 1 and Tier 2 (developer's decision, 2026-10-10).
