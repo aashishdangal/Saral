@@ -56,7 +56,8 @@ def _skip(href: str) -> bool:
     return not href or href.startswith("#") or href.lower().startswith(_SKIP_SCHEMES)
 
 
-def _json_string(raw: str) -> str:
+def json_string(raw: str) -> str:
+    """Decode the inside of a JSON string literal (public: also used by processing/)."""
     # Resolves \uXXXX and \" the way JSON does. If a value is malformed, keep it as found
     # rather than losing the link.
     try:
@@ -84,10 +85,10 @@ def payload_links(html: str) -> list[DiscoveredLink]:
     found: dict[str, DiscoveredLink] = {}
     for chunk in payload_chunks(html):
         for name, link in _MENU_ITEM_RE.findall(chunk):
-            url = _json_string(link).strip()
+            url = json_string(link).strip()
             if _skip(url) or url in found:
                 continue  # first title wins for a repeated URL
-            found[url] = DiscoveredLink(url, normalize_title(_json_string(name)), "payload")
+            found[url] = DiscoveredLink(url, normalize_title(json_string(name)), "payload")
     return list(found.values())
 
 

@@ -15,7 +15,8 @@ Each step links to its learning note. The planner updates this file at the end o
 - [x] 005b Flight-payload URL discovery + page title hints — [note](learning/005b-crawler-discovery.md)
 - [x] 005c Asset-subdomain documents (the Acts and charter PDFs) — [note](learning/005c-asset-documents.md)
 - [x] 006 Page filtering (keep service info, skip news/galleries/tenders) — [note](learning/006-page-filtering.md)
-- [ ] 007 HTML and PDF text extraction
+- [x] 007a HTML text extraction (chrome removal, payload text, provenance) — [note](learning/007a-html-extraction.md)
+- [ ] 007b PDF and .docx extraction with pdfplumber (font names for step 008)
 - [ ] 008 Preeti detection and Unicode conversion
 - [ ] 009 OCR for scanned high-value PDFs
 - [ ] 010 Dedup (hash + near-duplicate) and metadata tagging
@@ -58,12 +59,19 @@ Each step links to its learning note. The planner updates this file at the end o
 - [005b – Finding what link-following cannot see](learning/005b-crawler-discovery.md)
 - [005c – Fetching the documents, not just the pages](learning/005c-asset-documents.md)
 - [006 – Deciding what is worth keeping](learning/006-page-filtering.md)
+- [007a – Extracting text, and the filter that ate the fees](learning/007a-html-extraction.md)
 
 ## Decisions
 - **No transliterator or translator subsystem** (decided 2026-10-10). Romanized Nepali queries ("passport kasari banaune") are handled with what we already build: `bge-m3` directly if it proves good enough, otherwise a hand-curated alias table for the few hundred service terms, plus optional LLM query normalisation, fused through the RRF machinery from step 015 as extra query variants rather than replacing the query. Rejected because Romanized Nepali has no standard spelling, so rule-based conversion fails on exactly the messy queries that need help, and the existing Python libraries target names/addresses.
 
 ## Next task when work resumes
-**Step 007, HTML and PDF text extraction.** 006 is done, so extraction has a work list: 119 kept items
+**Step 007b, PDF and .docx extraction.** 16 PDFs + 1 `.docx` from the kept set, with `pdfplumber`
+(developer's decision, 2026-10-12: MIT-licensed, exposes per-character **font names** that step 008
+needs to detect Preeti, and tables for fee schedules; PyMuPDF rejected as AGPL for a public-facing
+product). All four `.doc` files are skipped staff paperwork, so no legacy-`.doc` reader is needed.
+Must record per-page text **and** font names, and flag gibberish rather than fixing it (008 fixes).
+
+**Superseded, kept for the record — step 007 as originally scoped:** 006 is done, so extraction has a work list: 119 kept items
 (112 service + 7 context) and 32 skipped, each with a reason. Two things 006 proved that 007 must honour:
 **content lives in three places** on this site (the DOM, the Next.js flight payload, and PDFs on the
 asset host), so a DOM-only extractor would silently lose the office contacts on `/concurrent-locations`;
@@ -106,6 +114,49 @@ near-duplicate content (step 010) and large pages to chunk (step 012).
 - **The charter PDF is the step 008 test case:** born-digital (`%PDF-1.5`, 688,766 bytes, producer
   "Microsoft Word 2013") but **84 `/Font` references against only 4 `/ToUnicode` maps**, the classic
   signature of text that extracts as gibberish. No OCR needed; Preeti/legacy-font conversion is.
+
+## Findings from step 007a (HTML extraction, measured 2026-10-12)
+Extracted the 102 kept HTML pages of run `2026-10-12T032237Z` into
+`data/processed/<domain>/<run>/text/` (per-page JSON + `index.jsonl` + `shared_blocks.json`), each
+segment tagged `dom` or `payload`. Idempotent, reconciled with an explicit `raise`, writes before
+deleting stale files, and refuses to run if the output path resolves inside the raw run directory.
+- **A text filter was silently deleting the passport fees.** The first `is_human_text` gate, meant to
+  separate payload prose from CSS and SVG noise, rejected **every** high-value string the reviewer
+  tested: `रु १०००`, `रु. ५,०००`, `३५ दिन`, `कार्यालय समय: १०:०० - ५:००`, `२०८१/०५/१२`, `Rs 100`,
+  `NPR 5000`, `Fee: 1,000`, `10:00 AM`, `Kathmandu`. **Root cause:** `str.isalpha()` is False for
+  Devanagari **digits** (category Nd) and for **combining vowel signs** (Mn/Mc), so Nepali text failed a
+  0.5 letter-ratio gate - and a fee is mostly digits, so it failed even in ASCII. Bare `1130` was kept
+  while `१०००` was not. **Measured loss:** 39 distinct lines, 509 chars, across 80 pages - including the
+  real fee lines `पृष्ठको लागि रु. १२,००० ।-` and `रु. २०,०००।-` (79 pages each), the `३४`/`६६` page
+  counts, and `/concurrent-locations`'s `Tel: +968 24696883`, `Phone : +977-01-6614437 (C.D.O.)` and
+  `P.O.Box 517, PC 116`. **Fixed and verified**: those fee lines are now in 79 records. Nothing crashed
+  and no test failed - only reading the output caught it. **Lesson: a prose filter's tests must be built
+  from the corpus's most valuable strings, because silent drops never surface as errors.**
+- **Chrome removal is a threshold read off a measured gap.** Document-frequency histogram: ~1,514 blocks
+  on 0-10% of pages, **549 blocks on ~64%** (the entire FAQ), 1 block at 88%, ~114 blocks on 90-100%
+  (the real chrome). Nothing between 0.65 and 0.88. `chrome_df_share = 0.75` sits in that gap;
+  **0.5 would have deleted the whole FAQ** (median surviving text 105 chars, two pages at zero).
+  Guard: `run()` raises `ExtractionError` if any block comes within `df_gap_margin = 0.05` of the
+  threshold, so a drift to ~0.70 fails loudly *before* anything is deleted, plus a chrome-block count
+  check (114, +/-10%).
+- **98.4% of extracted text is shared** - 5,519,177 of 5,607,784 chars. All 79 `/process/` pages embed
+  the entire FAQ verbatim (~69,900 chars), so each page's own contribution is a median of **650 chars**.
+  **Consequence: dedup (010) is now a prerequisite for chunking (012), not an optimisation** - otherwise
+  we embed the same FAQ 79 times and step 016 cites an arbitrary one of 79 URLs. The shared set is
+  persisted to `shared_blocks.json` (549 blocks, hash + page share + text) so 010 need not recompute it.
+- **Payload extraction earns its place on exactly one page.** `/concurrent-locations` yields 12,276
+  chars with **zero DOM segments**: its office phone numbers exist only in the flight payload.
+- **8 shell pages, not 7:** the seven legal pages plus `/ne/pages/Organizational-structure`, each
+  recording a `document_url` on the asset host and flagged `text_in_document`.
+- **7 pages are genuinely empty on the government site**, flagged `short_text` at 18 chars - their text
+  is "No contents found." Verified from the stored bytes, not assumed.
+- **Flight-stream details beyond 005b:** `T<hex length>` rows carry raw HTML by byte length,
+  `dangerouslySetInnerHTML.__html` strings carry rich text, and **chunks are split mid-string across
+  `push()` calls**, so all chunks must be joined before parsing or text is lost.
+- **Provenance has an honest limit:** `to_segments` merges consecutive same-source blocks and emits DOM
+  before payload, so a page has **at most two segments**. "Per segment" means per source; citations in
+  016 must not claim finer position than that.
+- Tests: 304 passed, 1 skipped (opt-in real-model test); ruff clean. No new dependency.
 
 ## Findings from step 006 (page filtering, measured 2026-10-12)
 Classified all 151 rows of run `2026-10-12T032237Z`: **112 `keep_service`, 7 `keep_context`, 32 `skip`**,

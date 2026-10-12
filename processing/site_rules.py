@@ -102,3 +102,60 @@ def load_site_rules(domain: str, path: Path = DEFAULT_RULES_PATH) -> SiteRules:
             "content_payload_margin measured on a real crawl."
         )
     return site_rules_from_dict(domain, sites[domain])
+
+
+# ----------------------------------------------------------------- extraction settings --------
+
+EXTRACTION_KEYS = (
+    "chrome_df_share",
+    "shared_df_share",
+    "df_gap_margin",
+    "expected_chrome_blocks",
+    "chrome_blocks_tolerance",
+    "shared_flag",
+    "chrome_min_pages",
+    "payload_min_chars",
+    "short_text_chars",
+    "short_text_flag",
+    "document_flag",
+)
+
+
+@dataclass(frozen=True)
+class ExtractionSettings:
+    """Settings for processing/extract_html.py, from the [sites."<domain>".extraction] table."""
+
+    chrome_df_share: float  # a text block on >= this share of the run's pages is chrome
+    # Blocks between shared_df_share and chrome_df_share are KEPT but marked: repeated content
+    # (e.g. a FAQ list embedded in every FAQ page) that step 010 (dedup) must handle.
+    shared_df_share: float
+    # The run fails if any block's document frequency is within this distance of chrome_df_share.
+    df_gap_margin: float
+    # Complementary guard: the run fails if the number of chrome blocks differs from this by
+    # more than chrome_blocks_tolerance (a fraction), e.g. because the site changed its layout.
+    expected_chrome_blocks: int
+    chrome_blocks_tolerance: float
+    shared_flag: str
+    chrome_min_pages: int  # below this many pages, document frequency means nothing: refuse
+    payload_min_chars: int  # shorter payload strings are never text
+    short_text_chars: int  # a page with fewer surviving characters gets short_text_flag
+    short_text_flag: str
+    document_flag: str  # page whose text lives in an embedded document (legitimately empty)
+
+
+def load_extraction_settings(domain: str, path: Path = DEFAULT_RULES_PATH) -> ExtractionSettings:
+    with path.open("rb") as handle:
+        site = tomllib.load(handle).get("sites", {}).get(domain)
+    data = (site or {}).get("extraction")
+    if data is None:
+        raise SiteConfigError(f'No [sites."{domain}".extraction] table in {path}.')
+    missing = [key for key in EXTRACTION_KEYS if key not in data]
+    if missing:
+        raise SiteConfigError(f"Site {domain!r} extraction settings are missing: {', '.join(missing)}")
+    if not 0 < data["chrome_df_share"] <= 1:
+        raise SiteConfigError(f"Site {domain!r}: chrome_df_share must be in (0, 1]")
+    if not 0 < data["shared_df_share"] < data["chrome_df_share"]:
+        raise SiteConfigError(f"Site {domain!r}: need 0 < shared_df_share < chrome_df_share")
+    if data["df_gap_margin"] < 0:
+        raise SiteConfigError(f"Site {domain!r}: df_gap_margin must be >= 0")
+    return ExtractionSettings(**{key: data[key] for key in EXTRACTION_KEYS})

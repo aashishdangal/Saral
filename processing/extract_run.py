@@ -1,0 +1,264 @@
+"""CLI: extract text from the kept HTML pages of one crawl run, with provenance.
+
+    .venv\\Scripts\\python.exe -m processing.extract_run data\\raw\\nepalpassport.gov.np\\2026-10-12T032237Z
+
+Reads manifest.jsonl, classification.jsonl (step 006) and the stored HTML (read-only). Writes
+data/processed/<domain>/<run>/text/<body_sha256>.json per kept HTML item plus text/index.jsonl.
+No timestamps anywhere, so a second run is byte-identical (idempotent).
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import statistics
+import sys
+from pathlib import Path
+
+from processing.classify_run import processed_root, read_manifest
+from processing.extract_html import (
+    chrome_blocks,
+    document_frequency,
+    embedded_document_url,
+    page_blocks,
+    remove_chrome,
+    threshold_gap_violations,
+    to_segments,
+)
+from processing.filtering import content_kind
+from processing.site_rules import (
+    DEFAULT_RULES_PATH,
+    SiteConfigError,
+    load_extraction_settings,
+)
+
+# Only files this step wrote are ever deleted: <64 hex chars>.json.
+_OWN_FILE_RE = re.compile(r"^[0-9a-f]{64}\.json$")
+
+
+class ExtractionError(RuntimeError):
+    """The inputs do not reconcile or the settings do not fit; nothing should be trusted."""
+
+
+def read_classification(path: Path) -> list[dict]:
+    with path.open(encoding="utf-8") as handle:
+        return [json.loads(line) for line in handle if line.strip()]
+
+
+def run(
+    run_dir: Path,
+    rules_path: Path = DEFAULT_RULES_PATH,
+    out_root: Path | None = None,
+    show: str | None = None,
+) -> Path:
+    run_dir = run_dir.resolve()
+    domain = run_dir.parent.name
+    settings = load_extraction_settings(domain, rules_path)
+    out_dir = ((out_root or processed_root()) / domain / run_dir.name).resolve()
+    if out_dir == run_dir or run_dir in out_dir.parents:
+        # Output inside the raw run would modify data/raw/, which is never allowed.
+        raise ExtractionError(f"refusing to write inside the raw run directory: {out_dir}")
+    rows = read_manifest(run_dir)
+    classes = read_classification(out_dir / "classification.jsonl")
+    # classification.jsonl is 1:1 with the manifest, in order (step 006 enforces it).
+    if [c["url"] for c in classes] != [r["url"] for r in rows]:
+        raise ExtractionError("classification.jsonl does not match manifest.jsonl; re-run step 006")
+
+    def read_html(row: dict) -> str | None:
+        stored = run_dir / row["stored_file"]
+        if row.get("status") != 200 or content_kind(row.get("content_type", "")) != "html":
+            return None
+        if not stored.is_file():
+            return None
+        return stored.read_text(encoding="utf-8", errors="replace")
+
+    # Document frequency is measured over EVERY distinct fetched HTML page of the run (skipped
+    # ones too: gallery and homepage pages carry the same chrome and make the count more
+    # reliable). "Distinct" = by body hash, so a page fetched twice does not vote twice.
+    pool: dict[str, str] = {}
+    for row in rows:
+        html = read_html(row)
+        if html is not None:
+            pool.setdefault(row["body_sha256"], html)
+    if len(pool) < settings.chrome_min_pages:
+        raise ExtractionError(
+            f"only {len(pool)} distinct HTML pages; chrome detection needs "
+            f">= {settings.chrome_min_pages} (chrome_min_pages)"
+        )
+    blocks_by_sha = {sha: page_blocks(html, settings.payload_min_chars) for sha, html in pool.items()}
+    pages = list(blocks_by_sha.values())
+    chrome = chrome_blocks(pages, settings.chrome_df_share)
+    frequencies = document_frequency(pages)
+    # Guard 1: no block may sit near the threshold (see site_rules.toml). Without it a drifting
+    # FAQ share silently deletes ~69 KB of answers and the run still looks fine.
+    near = threshold_gap_violations(frequencies, settings.chrome_df_share, settings.df_gap_margin)
+    if near:
+        examples = "; ".join(f"{f:.2f}: {t[:40]!r}" for t, f in near[:3])
+        raise ExtractionError(
+            f"{len(near)} blocks have a document frequency within {settings.df_gap_margin} of "
+            f"chrome_df_share={settings.chrome_df_share} ({examples}). Re-measure the "
+            "histogram and move the threshold into the gap."
+        )
+    # Guard 2: the number of chrome blocks should be about what it was when calibrated.
+    expected = settings.expected_chrome_blocks
+    if abs(len(chrome) - expected) > settings.chrome_blocks_tolerance * expected:
+        raise ExtractionError(
+            f"{len(chrome)} chrome blocks, expected about {expected} "
+            f"(+-{settings.chrome_blocks_tolerance:.0%}); the site layout or the page mix changed"
+        )
+    # Repeated-but-not-chrome text: kept, but flagged (see site_rules.toml for the measurement).
+    shared = chrome_blocks(pages, settings.shared_df_share) - chrome
+
+    kept = [
+        (row, cls)
+        for row, cls in zip(rows, classes)
+        if cls["label"] != "skip" and read_html(row) is not None
+    ]
+    seen_sha: set[str] = set()
+    records: list[dict] = []
+    for row, cls in kept:
+        sha = row["body_sha256"]
+        if sha in seen_sha:
+            # Two kept URLs with one body would overwrite each other's <sha>.json. Fail loudly
+            # rather than lose a citation URL; step 010 (dedup) is where this gets handled.
+            raise ExtractionError(f"two kept items share body_sha256 {sha}")
+        seen_sha.add(sha)
+        survivors, removed = remove_chrome(blocks_by_sha[sha], chrome)
+        segments = to_segments(survivors)
+        char_count = sum(len(s["text"]) for s in segments)
+        final_url = row.get("final_url") or row["url"]
+        document_url = embedded_document_url(pool[sha], final_url)
+        flags = []
+        if document_url:
+            flags.append(settings.document_flag)
+        elif char_count < settings.short_text_chars:
+            flags.append(settings.short_text_flag)
+        shared_chars = sum(len(b.text) for b in survivors if b.text in shared)
+        if shared_chars:
+            flags.append(settings.shared_flag)
+        records.append(
+            {
+                "url": row["url"],
+                "final_url": final_url,
+                "title_hint": row.get("title_hint"),
+                "label": cls["label"],
+                "reason": cls["reason"],
+                "body_sha256": sha,
+                "document_url": document_url,
+                "char_count": char_count,
+                "blocks_removed": removed,
+                "shared_chars": shared_chars,
+                "flags": flags,
+                "segments": segments,
+            }
+        )
+
+    # Reconciliation: one record per kept HTML item. Explicit raise: `python -O` strips asserts.
+    if len(records) != len(kept):
+        raise ExtractionError(f"{len(records)} records for {len(kept)} kept HTML items")
+
+    text_dir = out_dir / "text"
+    text_dir.mkdir(parents=True, exist_ok=True)
+    # Write the new files FIRST and delete stale ones afterwards: a failure half-way then
+    # leaves the previous complete output in place instead of an index pointing at nothing.
+    for record in records:
+        body = json.dumps(record, ensure_ascii=False, indent=2) + "\n"
+        (text_dir / f"{record['body_sha256']}.json").write_text(body, encoding="utf-8", newline="\n")
+    shared_doc = shared_blocks_document(shared, frequencies, pool_size=len(pool), kept=blocks_by_sha, kept_shas=seen_sha)
+    (text_dir / "shared_blocks.json").write_text(
+        json.dumps(shared_doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
+    index = "".join(json.dumps(_index_entry(r), ensure_ascii=False) + "\n" for r in records)
+    (text_dir / "index.jsonl").write_text(index, encoding="utf-8", newline="\n")
+    wanted = {f"{r['body_sha256']}.json" for r in records}
+    for stale in text_dir.iterdir():  # processed data only; never data/raw
+        if _OWN_FILE_RE.match(stale.name) and stale.name not in wanted:
+            stale.unlink()
+
+    report(records, blocks_by_sha, chrome, settings, len(pool), show)
+    return text_dir / "index.jsonl"
+
+
+def shared_blocks_document(shared, frequencies, pool_size, kept, kept_shas) -> dict:
+    """The repeated-but-not-chrome blocks, for step 010 (dedup) to collapse.
+
+    Step 010 should not re-derive this: it gets, per block, a stable hash of its text, the
+    share of the run's pages carrying it, and how many KEPT pages carry it. The text is kept in
+    full (about 70 KB for the FAQ) so the file is self-contained. Sorted by hash: deterministic.
+    """
+    kept_pages = {text: 0 for text in shared}
+    for sha in kept_shas:
+        for text in {b.text for b in kept[sha]} & shared:
+            kept_pages[text] += 1
+    entries = [
+        {
+            "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
+            "page_share": round(frequencies[text], 4),
+            "kept_pages": kept_pages[text],
+            "text": text,
+        }
+        for text in shared
+    ]
+    entries.sort(key=lambda e: e["sha256"])
+    return {"pool_pages": pool_size, "blocks": entries}
+
+
+def _index_entry(record: dict) -> dict:
+    """The index carries everything except the text itself, so it stays small and greppable."""
+    return {k: v for k, v in record.items() if k != "segments"}
+
+
+def report(records, blocks_by_sha, chrome, settings, pool_size, show) -> None:
+    counts = sorted(r["char_count"] for r in records)
+    print(f"{len(records)} kept HTML items extracted; chrome pool = {pool_size} distinct pages")
+    print(
+        f"chrome: {len(chrome)} distinct blocks on >= {settings.chrome_df_share:.0%} of pages; "
+        f"{sum(r['blocks_removed'] for r in records)} block removals across the kept items"
+    )
+    print(
+        f"surviving characters: min {counts[0]}, median {statistics.median(counts)}, max {counts[-1]}"
+    )
+    # The same distribution without the repeated text: what each page adds on its own.
+    own = sorted(r["char_count"] - r["shared_chars"] for r in records)
+    print(f"page-specific characters (shared text excluded): min {own[0]}, "
+          f"median {statistics.median(own)}, max {own[-1]}")
+    flagged = [r for r in records if r["flags"]]
+    for flag in sorted({f for r in flagged for f in r["flags"]}):
+        urls = [r["url"] for r in flagged if flag in r["flags"]]
+        print(f"flag {flag}: {len(urls)}")
+        if flag == settings.shared_flag:
+            continue  # dozens of pages; listing them all would bury the others
+        for r in flagged:
+            if flag in r["flags"]:
+                print(f"  {r['char_count']:>6}  {r['url']}  doc={r['document_url']}")
+    if show:
+        for r in records:
+            if show in r["url"]:
+                print(f"--- {r['url']} ({r['char_count']} chars)")
+                for segment in r["segments"]:
+                    print(f"[{segment['source']}]\n{segment['text']}")
+
+
+def main(argv: list[str] | None = None) -> None:
+    sys.stdout.reconfigure(encoding="utf-8")  # Nepali text on a cp1252 console
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("run_dir", type=Path, help="e.g. data/raw/<domain>/<run>")
+    parser.add_argument("--rules", type=Path, default=DEFAULT_RULES_PATH)
+    parser.add_argument("--show", help="print the extracted text of URLs containing this string")
+    args = parser.parse_args(argv)
+    try:
+        run(args.run_dir, args.rules, show=args.show)
+    except FileNotFoundError as exc:
+        # The usual cause is a missing classification.jsonl.
+        print(f"ERROR: {exc.filename} not found. Run step 006 first:\n"
+              f"  .venv\\Scripts\\python.exe -m processing.classify_run {args.run_dir}", file=sys.stderr)
+        sys.exit(1)
+    except (ExtractionError, SiteConfigError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

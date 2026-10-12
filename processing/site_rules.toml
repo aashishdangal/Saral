@@ -39,6 +39,44 @@ chrome_payload_chars = 24300
 content_dom_margin = 200
 content_payload_margin = 3000
 
+# --- text extraction (processing/extract_html.py) ---
+[sites."nepalpassport.gov.np".extraction]
+# Chrome = a text block present on at least this share of the run's distinct HTML pages.
+# MEASURED on the 2026-10-12 run (127 distinct HTML pages), share of pages per distinct block:
+#   0-10%: 1514 blocks (real per-page text) | 60-69%: 527 blocks | 80-89%: 1 | 90-100%: 102
+# The 527 blocks at 60-69% (81 pages) are NOT chrome: every /process/ FAQ page embeds the whole
+# FAQ (all questions AND answers, 69,752 chars). A threshold of 0.5 removed them and left the
+# FAQ pages with ~100 characters each, i.e. it deleted every FAQ answer. The one block at 88%
+# is "Department of Passports". 0.75 sits in the empty gap above the FAQ (65%) and below the
+# 88% block. Caveat: the FAQ share is 81/127, so a crawl with fewer non-FAQ pages pushes it
+# toward 0.75 - re-measure when the page mix changes.
+chrome_df_share = 0.75
+# Blocks between this share and chrome_df_share are kept but the page gets shared_flag, so
+# step 010 (dedup) knows the same text sits on many pages. 0.5 is a JUDGEMENT ("on most
+# pages"), not a measurement: it only labels, it never deletes, and on the 2026-10-12 run any
+# value between 0.1 and 0.64 gives the same 527 blocks (the histogram has nothing in between).
+shared_df_share = 0.5
+# GUARDS (extract_run.run raises ExtractionError). A threshold is only safe while no block sits
+# near it. Measured distances from 0.75: nearest block above is 0.88 (0.13), nearest below is
+# the FAQ at 81/127 = 0.64 (0.11). A margin of 0.05 fires when the FAQ drifts to 0.70 - early
+# enough to re-measure, with room before the known-good run (0.11) would trip it.
+df_gap_margin = 0.05
+# Number of chrome blocks on the known-good run is 114 (102 before the review fix to
+# is_human_text kept fees/dates/hours); +-10% tolerates small menu edits but
+# not a layout change or a threshold that has flipped the FAQ (which adds ~527).
+expected_chrome_blocks = 114
+chrome_blocks_tolerance = 0.1
+shared_flag = "shared_content"
+# Document frequency over fewer pages than this is noise; the CLI refuses to run.
+chrome_min_pages = 20
+# Payload strings shorter than this are never text (ids, locale codes).
+payload_min_chars = 3
+# A page whose surviving text is shorter than this is flagged (not dropped).
+short_text_chars = 100
+short_text_flag = "short_text"
+# Pages whose text is a PDF in an <iframe>: empty on purpose, not a failure.
+document_flag = "text_in_document"
+
 # --- staff paperwork: government HR forms, not citizen services (5 files in /uploads/) ---
 [[sites."nepalpassport.gov.np".rules]]
 label = "skip"
