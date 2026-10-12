@@ -20,8 +20,12 @@ import json
 import re
 import unicodedata
 from typing import Literal, NamedTuple
+from urllib.parse import urlparse
 
 _SKIP_SCHEMES = ("mailto:", "tel:", "javascript:")
+# Files a citizen would download or that carry the authoritative text. Shared with the spider,
+# which uses it to decide what may be fetched from the asset host.
+DOCUMENT_EXTENSIONS = (".pdf", ".doc", ".docx", ".xls", ".xlsx")
 _MAX_TITLE = 300  # a title is a label; anything longer is page text caught by mistake
 
 # One flight chunk = `self.__next_f.push([1,"<JS string literal>"])`. Group 1 keeps the quotes
@@ -36,7 +40,7 @@ _MENU_ITEM_RE = re.compile(r'"name":"((?:[^"\\]|\\.)*)","link":"((?:[^"\\]|\\.)*
 class DiscoveredLink(NamedTuple):
     url: str  # exactly as found; the caller joins it against the page URL
     title: str  # normalized human name; may be "" for an anchor with no text
-    source: Literal["payload", "anchor"]
+    source: Literal["payload", "anchor", "iframe", "document"]
 
 
 def normalize_title(text: str) -> str:
@@ -91,4 +95,35 @@ def anchor_links(selector) -> list[DiscoveredLink]:
         # Keep the first occurrence, unless it was an icon-only link with no text.
         if previous is None or (not previous.title and title):
             found[href] = DiscoveredLink(href, title, "anchor")
+    return list(found.values())
+
+
+def looks_like_document(url: str) -> bool:
+    # Judge the path only: "/x.pdf?download=1" is still a PDF, "/pdf-guide" is not.
+    return urlparse(url).path.lower().endswith(DOCUMENT_EXTENSIONS)
+
+
+def document_links(selector) -> list[DiscoveredLink]:
+    """Iframes and links to document files. `selector` is a Response or Selector.
+
+    Measured on 2026-10-12: the Act and charter pages are shells around a PDF in an <iframe>,
+    so the legal text is only reachable through `iframe[src]`, which anchor_links never sees.
+    """
+    found: dict[str, DiscoveredLink] = {}
+    for frame in selector.css("iframe"):
+        src = (frame.attrib.get("src") or "").strip()
+        if _skip(src) or src in found:
+            continue
+        # An iframe has no name of its own. The page that embeds it knows what it is (the
+        # charter page is titled "नागरिक बडापत्र"), so the title is left empty here and the
+        # spider fills it in from response.meta.
+        found[src] = DiscoveredLink(src, "", "iframe")
+    for a in selector.css("a"):
+        href = (a.attrib.get("href") or "").strip()
+        if _skip(href) or not looks_like_document(href):
+            continue
+        title = normalize_title(a.xpath("string(.)").get() or "")
+        previous = found.get(href)
+        if previous is None or (not previous.title and title):
+            found[href] = DiscoveredLink(href, title, "document")
     return list(found.values())

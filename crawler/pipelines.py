@@ -25,8 +25,16 @@ _EXTENSIONS = {
     "text/xml": ".xml",
     "text/plain": ".txt",
     "application/json": ".json",
+    # Office files: on the 2026-10-12 run, 6 of 22 asset-host documents (4 msword, 2 docx)
+    # were stored as .bin, which would make later steps that select by extension skip them.
+    "application/msword": ".doc",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+    "application/vnd.ms-excel": ".xls",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ".xlsx",
 }
-_NON_HTML_SUFFIXES = (".pdf", ".xml", ".txt", ".json")
+# Office suffixes are included: a .doc URL answered with an HTML error page is the same
+# soft-200 situation as a .pdf URL answered with HTML. Matches discovery.DOCUMENT_EXTENSIONS.
+_NON_HTML_SUFFIXES = (".pdf", ".xml", ".txt", ".json", ".doc", ".docx", ".xls", ".xlsx")
 
 
 def raw_root() -> Path:

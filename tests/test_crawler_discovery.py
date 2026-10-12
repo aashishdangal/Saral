@@ -12,7 +12,13 @@ from scrapy.selector import Selector
 
 os.environ.setdefault("CRAWLER_CONTACT", "test@example.com")
 
-from crawler.discovery import DiscoveredLink, anchor_links, normalize_title, payload_links
+from crawler.discovery import (
+    DiscoveredLink,
+    anchor_links,
+    document_links,
+    normalize_title,
+    payload_links,
+)
 from crawler.items import RawResponse
 from crawler.pipelines import RawStorePipeline
 from crawler.spiders.passports import PassportsSpider
@@ -238,3 +244,89 @@ def test_new_fields_reach_manifest_and_sidecar(tmp_path, monkeypatch):
     assert sidecar["title_hint"] == "नागरिक बडापत्र"
     assert sidecar["discovered_via"] == "payload"
     assert sidecar["discovered_language"] == "ne"
+
+
+# --- document_links and asset-host policy ------------------------------------------------
+
+CHARTER_FIXTURE = Path(__file__).parent / "fixtures" / "nepalpassport_citizen_charter_iframe.html"
+CHARTER_PDF = "https://verification1.nepalpassport.gov.np/uploads/2083_5_17_1f414175c3.pdf"
+ASSET_PDF = "https://verification1.nepalpassport.gov.np/uploads/x.pdf"
+CHARTER_META = {"title_hint": "नागरिक बडापत्र", "discovered_language": "ne"}
+
+
+def test_document_links_finds_the_real_charter_iframe():
+    page = CHARTER_FIXTURE.read_text(encoding="utf-8")
+    assert document_links(Selector(text=page)) == [DiscoveredLink(CHARTER_PDF, "", "iframe")]
+
+
+def test_document_links_anchors_only_when_path_is_a_document():
+    sel = Selector(
+        text=(
+            '<a href="/uploads/form.PDF?v=1">Form</a><a href="/a.docx">Doc</a>'
+            '<a href="/pdf-guide">Guide</a><a href="mailto:a@b.c/x.pdf">m</a>'
+            '<iframe src="javascript:void(0)"></iframe><iframe></iframe>'
+        )
+    )
+    assert document_links(sel) == [
+        DiscoveredLink("/uploads/form.PDF?v=1", "Form", "document"),
+        DiscoveredLink("/a.docx", "Doc", "document"),
+    ]
+
+
+def _requests(url: str, body: str, meta=None) -> list[Request]:
+    return [r for r in _parse(url, body, meta) if isinstance(r, Request)]
+
+
+def test_spider_follows_iframe_pdf_on_asset_host_with_referrer_title():
+    page = f'<html><body><iframe src="{ASSET_PDF}"></iframe></body></html>'
+    (req,) = _requests("https://nepalpassport.gov.np/pages/CitizenCharter", page, CHARTER_META)
+    assert req.url == ASSET_PDF
+    assert req.meta["title_hint"] == "नागरिक बडापत्र"
+    assert req.meta["discovered_language"] == "ne"
+    assert req.meta["discovered_via"] == "iframe"
+
+
+def test_spider_never_follows_html_on_asset_host():
+    page = '<a href="https://verification1.nepalpassport.gov.np/admin">x</a>'
+    assert _requests("https://nepalpassport.gov.np/", page) == []
+
+
+def test_spider_extracts_no_links_from_an_asset_host_response():
+    # Soft-200: the asset host answers a .pdf URL with an HTML page full of links.
+    page = '<a href="/uploads/y.pdf">y</a><a href="https://nepalpassport.gov.np/x">x</a>'
+    out = _parse(ASSET_PDF, page)
+    assert isinstance(out[0], RawResponse)
+    assert [r for r in out if isinstance(r, Request)] == []
+
+
+def test_spider_follows_document_link_on_main_host():
+    page = '<a href="/uploads/form.pdf">फारम</a>'
+    # The same URL also appears as a plain anchor; Scrapy's dupefilter drops that second request,
+    # so what matters is that the document-aware one (with the better label) comes first.
+    req = _requests("https://nepalpassport.gov.np/ne/downloads", page)[0]
+    assert req.url == "https://nepalpassport.gov.np/uploads/form.pdf"
+    assert req.meta["discovered_via"] == "document"
+    assert req.meta["title_hint"] == "फारम"  # the link's own text beats the referrer's title
+
+
+def test_spider_follows_asset_host_pdf_with_query_and_uppercase_extension():
+    # Goes through the spider, not just looks_like_document: the gate must agree with it.
+    url = "https://verification1.nepalpassport.gov.np/uploads/Charter.PDF?v=2"
+    page = f'<html><body><iframe src="{url}"></iframe></body></html>'
+    (req,) = _requests("https://nepalpassport.gov.np/pages/CitizenCharter", page, CHARTER_META)
+    assert req.url == url
+    assert req.meta["discovered_via"] == "iframe"
+
+
+def test_spider_ignores_asset_host_path_that_merely_contains_pdf():
+    # urljoin normalises "..", so "/x.pdf/../page" becomes "/page" before the gate sees it.
+    # Either way the final path is not a document, so the asset host must stay closed.
+    url = "https://verification1.nepalpassport.gov.np/x.pdf/../page"
+    page = f'<iframe src="{url}"></iframe><a href="{url}">x</a>'
+    assert _requests("https://nepalpassport.gov.np/", page) == []
+
+
+def test_spider_ignores_pdf_iframe_on_non_asset_subdomain():
+    # Being a document is not enough: the host must be allow-listed too.
+    page = '<iframe src="https://online.nepalpassport.gov.np/uploads/x.pdf"></iframe>'
+    assert _requests("https://nepalpassport.gov.np/", page) == []

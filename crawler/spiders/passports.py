@@ -16,12 +16,16 @@ from urllib.parse import urldefrag, urlparse
 import scrapy
 from scrapy.http import HtmlResponse
 
-from crawler.discovery import anchor_links, payload_links
+from crawler.discovery import anchor_links, document_links, looks_like_document, payload_links
 from crawler.items import RawResponse
 from crawler.settings import delay_for
 
 _SKIP_SCHEMES = ("mailto:", "tel:", "javascript:")
 _HOST = "nepalpassport.gov.np"
+# The charter, Act and Regulations pages only embed a PDF in an <iframe>; the file itself lives
+# on this host (recon 2026-10-12: robots.txt allows everything, 7 PDFs, 2.71 MB). It is a
+# SEPARATE application from the website, so we fetch documents from it and nothing else.
+_ASSET_HOSTS = {"verification1.nepalpassport.gov.np"}
 
 
 # The same content exists in both languages and we want both: a Nepali-first product must not
@@ -98,6 +102,11 @@ class PassportsSpider(scrapy.Spider):
             # Captured by RecordContentEncoding; the header itself is deleted after decompression.
             content_encoding=response.meta.get("content_encoding"),
             # Final URL: the page we actually received, after any redirect.
+            # Derived from the URL path only, so it is meaningless for a document on the asset
+            # host: every /uploads/*.pdf has no /en prefix and resolves to "ne", even when an
+            # English page embedded it. The honest signal is discovered_language (the referring
+            # page's menu locale); the document's real language is decided in processing/ once its
+            # text is extracted (steps 007/008).
             language=language_for(response.url),
             body=response.body,
             body_sha256=hashlib.sha256(response.body).hexdigest(),
@@ -115,24 +124,42 @@ class PassportsSpider(scrapy.Spider):
         # Links only from a successful HTML page: never from a PDF or an error page.
         if not (is_html and response.status == 200):
             return
+        # Defence in depth: a server can answer a .pdf URL with HTML (the soft-200 case the
+        # pipeline flags). Such a body is stored, but must never lead the crawl anywhere.
+        if (urlparse(response.url).hostname or "") in _ASSET_HOSTS:
+            return
         # Menu (payload) links first: Scrapy's dupefilter drops the second request for a URL, so
         # the curated menu name wins over anchor text such as "यहाँ क्लिक गर्नुहोस" ("click here").
-        for link in [*payload_links(response.text), *anchor_links(response)]:
+        links = [*payload_links(response.text), *document_links(response), *anchor_links(response)]
+        for link in links:
             url, _fragment = urldefrag(response.urljoin(link.url))
             host = urlparse(url).hostname or ""
-            if host != _HOST:
+            if host in _ASSET_HOSTS:
+                # Documents only: never follow HTML on the asset host.
+                if not looks_like_document(url):
+                    continue
+            elif host != _HOST:
                 # allowed_domains would let subdomains through; skip them, noting each once.
                 if host.endswith("." + _HOST) and host not in self._skipped_hosts:
                     self._skipped_hosts.add(host)
                     self.logger.info("Skipping separate subdomain system: %s", host)
                 continue
+            # A document found by iframe/anchor inherits the referring page's name and locale
+            # (the iframe itself carries none), so the charter PDF is stored as its page title.
+            is_doc = link.source in ("iframe", "document")
+            title = link.title or (response.meta.get("title_hint") if is_doc else None)
+            language = (
+                response.meta.get("discovered_language") or language_for(response.url)
+                if is_doc
+                else _menu_locale(response.url, url)
+            )
             yield response.follow(
                 url,
                 callback=self.parse,
                 errback=self.on_error,
                 meta={
-                    "title_hint": link.title or None,
+                    "title_hint": title or None,
                     "discovered_via": link.source,
-                    "discovered_language": _menu_locale(response.url, url),
+                    "discovered_language": language,
                 },
             )

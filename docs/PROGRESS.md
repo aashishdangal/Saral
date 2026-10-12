@@ -13,6 +13,7 @@ Each step links to its learning note. The planner updates this file at the end o
 ### Crawling and processing
 - [x] 005 First Scrapy spider for one federal site, raw storage with crawl dates — [note](learning/005-first-spider.md) · [targets](crawl-targets.md)
 - [x] 005b Flight-payload URL discovery + page title hints — [note](learning/005b-crawler-discovery.md)
+- [x] 005c Asset-subdomain documents (the Acts and charter PDFs) — [note](learning/005c-asset-documents.md)
 - [ ] 006 Page filtering (keep service info, skip news/galleries/tenders)
 - [ ] 007 HTML and PDF text extraction
 - [ ] 008 Preeti detection and Unicode conversion
@@ -55,11 +56,17 @@ Each step links to its learning note. The planner updates this file at the end o
 - [004 – Database schema with pgvector](learning/004-db-schema.md)
 - [005 – First spider: polite, verified raw storage](learning/005-first-spider.md)
 - [005b – Finding what link-following cannot see](learning/005b-crawler-discovery.md)
+- [005c – Fetching the documents, not just the pages](learning/005c-asset-documents.md)
 
 ## Decisions
 - **No transliterator or translator subsystem** (decided 2026-10-10). Romanized Nepali queries ("passport kasari banaune") are handled with what we already build: `bge-m3` directly if it proves good enough, otherwise a hand-curated alias table for the few hundred service terms, plus optional LLM query normalisation, fused through the RRF machinery from step 015 as extra query variants rather than replacing the query. Rejected because Romanized Nepali has no standard spelling, so rule-based conversion fails on exactly the messy queries that need help, and the existing Python libraries target names/addresses.
 
-## Next task when work resumes (decided 2026-10-12)
+## Next task when work resumes
+**Step 006, page filtering.** 005c is done: the documents are in the corpus (see its findings below).
+
+<details>
+<summary>Step 005c as planned, for the record (completed 2026-10-12)</summary>
+
 **Step 005c, fetch the asset-subdomain documents — before step 006.** Looking *inside* the pages that
 005b newly reached showed the authoritative text is not in any of them. All seven documents are PDFs
 on `verification1.nepalpassport.gov.np`, which the exact-host rule skips, so the corpus currently
@@ -78,6 +85,7 @@ holds **no legal text at all**. The URLs are now known, so this is a small, defi
 Scope: extract `<iframe src>` and linked files, fetch them from the asset subdomain under **its own**
 robots.txt check and delay (do not weaken the exact-host rule for HTML pages), and record them with
 the referring page's `title_hint`. Then step 006.
+</details>
 
 **Then step 006, page filtering** (keep service info, skip news/galleries/tenders). Unblocked by 005b:
 every Nepali page carries a `title_hint`, so the rules can be title/content-based rather than
@@ -92,6 +100,43 @@ near-duplicate content (step 010) and large pages to chunk (step 012).
 - **The charter PDF is the step 008 test case:** born-digital (`%PDF-1.5`, 688,766 bytes, producer
   "Microsoft Word 2013") but **84 `/Font` references against only 4 `/ToUnicode` maps**, the classic
   signature of text that extracts as gibberish. No OCR needed; Preeti/legacy-font conversion is.
+
+## Findings from step 005c (asset documents, measured 2026-10-12)
+Run `2026-10-12T032237Z`, finished naturally in **297 s**: 151 items, 167 requests, 151x200, 12x307,
+2x404, two 502s recovered by the retry policy, max depth 5, 3745 duplicate URLs filtered.
+**129 HTML pages + 22 documents** on `verification1.nepalpassport.gov.np`: 16 PDFs, 4 `.doc`, 2 `.docx`,
+11.6 MB of PDFs.
+- **The corpus finally holds the law.** All seven embedded documents are stored **byte-identical to their
+  recon `Content-Length`**: 688,766 (नागरिक बडापत्र), 387,216 (राहदानी ऐन, २०७६), 585,626 (राहदानी
+  नियमावली, २०७७), 168,345 (राहदानी कार्यविधि, २०७८), 629,046 (राहदानी नियमावली, २०८१), 56,195
+  (राहदानी निर्देशिका (पहिलो संशोधन), २०७१), 198,903 (डिजिटल नागरिक बडापत्र).
+- **`robotstxt/request_count: 2`, both 200.** The new host's robots.txt was fetched and obeyed, not
+  assumed. It returns 124 bytes of Strapi default with **every rule commented out**: no rules, and no
+  `Crawl-delay`, so the asset host runs on its own 2 s slot.
+- **15 documents we did not know existed.** An MRP offline application form (2.83 MB), a **second
+  Regulations file** titled राहदानी नियमावली, २०७७-१ (1.92 MB), a sample application for enlistment, a
+  passport brochure, a proactive-disclosure document, a district verification sample, information on
+  the online form, the ISO 3166 country-code list, and a `.docx` titled "Documents required for
+  Official, service and Diplomatic Passport". Forms and required-document lists are Phase 1 material.
+- **Defect found by looking at what landed on disk: 6 of 22 documents were stored as `.bin`.**
+  `_EXTENSIONS` had no entry for `application/msword` or the Office XML types, so `extension_for()`
+  fell through to its deliberate `.bin` fallback - including that high-value `.docx`. Bytes and
+  `content_type` were intact, but step 007 selects by extension and would have skipped them. Fixed by
+  adding `.doc`, `.docx`, `.xls`, `.xlsx` to `_EXTENSIONS` **and** to `_NON_HTML_SUFFIXES` (a `.doc` URL
+  answered with HTML is the same soft-200 case this site already produces for `robots.txt`). The
+  already-stored `.bin` files were **not** renamed: raw data is never modified, and the next crawl
+  stores them correctly. **Lesson: a fallback that never raises is a fallback that hides things.**
+- **The documents-only gate was traced, not assumed.** An asset-host URL is requested only when its
+  path ends in a document extension; HTML on that host is never fetched; and a response *from* that
+  host yields no outgoing requests at all. Verified against query strings, uppercase extensions,
+  `/x.pdf/../page`, trailing slashes, non-asset subdomains, redirects and soft-200s.
+- **`discovered_language` is still only a menu claim:** most documents carry `en` because they were
+  found through the English downloads listing, while the files themselves are Nepali.
+- **A `title_hint` is a label, not an identifier:** two different PDFs ended up labelled नागरिक बडापत्र,
+  because a listing page's anchor text reused the label.
+- Readable-named copies of all 22 documents were generated into `data/preview/` (gitignored, copies
+  only) for manual browsing; `data/raw/` remains the record.
+- Tests: 173 passed, 1 skipped (opt-in real-model test); ruff clean.
 
 ## Findings from step 005b (discovery, measured 2026-10-12)
 Run `2026-10-12T030451Z`, previous full run in brackets. Finished naturally in **292 s** [197 s]:

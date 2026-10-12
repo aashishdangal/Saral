@@ -54,6 +54,16 @@ def test_user_agent_requires_contact(contact):
         ("text/xml", ".xml"),
         ("text/plain", ".txt"),
         ("application/json", ".json"),
+        ("application/msword", ".doc"),
+        (
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            ".docx",
+        ),
+        ("application/vnd.ms-excel", ".xls"),
+        (
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            ".xlsx",
+        ),
         ("text/html; charset=utf-8", ".html"),
         ("image/png", ".bin"),
         ("", ".bin"),
@@ -74,6 +84,10 @@ def test_is_soft_200():
     assert is_soft_200("https://x.gov.np/sitemap.xml", "text/html")
     assert not is_soft_200("https://x.gov.np/services", "text/html")
     assert not is_soft_200("https://x.gov.np/form.pdf", "application/pdf")
+    # Office documents: HTML back for a .doc/.xlsx URL is a soft 200; the real file is not.
+    assert is_soft_200("https://x.gov.np/form.docx", "text/html")
+    assert is_soft_200("https://x.gov.np/fees.XLSX", "text/html")
+    assert not is_soft_200("https://x.gov.np/form.doc", "application/msword")
 
 
 def test_delay_for():
@@ -345,6 +359,13 @@ def test_duplicate_body_keeps_each_urls_own_title(pipeline):
     lines = _manifest(pipeline)
     assert [line["title_hint"] for line in lines] == ["डाउनलोड", "Downloads"]
     assert [line["duplicate"] for line in lines] == [False, True]
+
+
+def test_discovered_via_iframe_reaches_manifest(pipeline):
+    item = _item(b"%PDF-1.4", url="https://verification1.nepalpassport.gov.np/uploads/x.pdf")
+    item["discovered_via"] = "iframe"
+    pipeline.process_item(item)
+    assert _manifest(pipeline)[0]["discovered_via"] == "iframe"
 
 
 def test_language_reaches_manifest(pipeline):
