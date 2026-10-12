@@ -131,8 +131,13 @@ def suspect_encoding_reasons(
 # ------------------------------------------------------------------------------------ PDF ------
 
 
+def strip_subset_prefix(name: str) -> str:
+    """Drop a subset prefix: "EYMCQG+Preeti" -> "Preeti". Public so 008a need not import a regex."""
+    return _SUBSET_PREFIX_RE.sub("", name)
+
+
 def _is_standard_font(base_font: str) -> bool:
-    return _SUBSET_PREFIX_RE.sub("", base_font).startswith(_STANDARD_FONT_PREFIXES)
+    return strip_subset_prefix(base_font).startswith(_STANDARD_FONT_PREFIXES)
 
 
 def _font_resources(pdf, devanagari_chars: Counter) -> dict:

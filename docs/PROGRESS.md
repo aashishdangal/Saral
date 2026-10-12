@@ -17,7 +17,9 @@ Each step links to its learning note. The planner updates this file at the end o
 - [x] 006 Page filtering (keep service info, skip news/galleries/tenders) — [note](learning/006-page-filtering.md)
 - [x] 007a HTML text extraction (chrome removal, payload text, provenance) — [note](learning/007a-html-extraction.md)
 - [x] 007b PDF and .docx extraction, with font evidence for 008 — [note](learning/007b-document-extraction.md)
-- [ ] 008 Legacy-encoding repair: Preeti conversion + per-font remap + routing scans to 009 (three problems, see 007b findings)
+- [x] 008a Preeti→Unicode converter (genuine legacy font, the one document) — [note](learning/008a-preeti-conversion.md)
+- [ ] 008b Wrong-Unicode repair: per-font remap + glyph-order fix (the `नपे ाल` case — see 008a findings)
+- [ ] 008c Route scans with a junk text layer to 009
 - [ ] 009 OCR — now MANDATORY: राहदानी ऐन २०७६ (the Act itself) is a scan with a junk text layer
 - [ ] 010 Dedup (hash + near-duplicate) and metadata tagging
 - [ ] 011 Spiders for remaining federal sites
@@ -61,24 +63,36 @@ Each step links to its learning note. The planner updates this file at the end o
 - [006 – Deciding what is worth keeping](learning/006-page-filtering.md)
 - [007a – Extracting text, and the filter that ate the fees](learning/007a-html-extraction.md)
 - [007b – Three ways a government PDF lies to you](learning/007b-document-extraction.md)
+- [008a – A font is not an encoding](learning/008a-preeti-conversion.md)
 
 ## Decisions
 - **No transliterator or translator subsystem** (decided 2026-10-10). Romanized Nepali queries ("passport kasari banaune") are handled with what we already build: `bge-m3` directly if it proves good enough, otherwise a hand-curated alias table for the few hundred service terms, plus optional LLM query normalisation, fused through the RRF machinery from step 015 as extra query variants rather than replacing the query. Rejected because Romanized Nepali has no standard spelling, so rule-based conversion fails on exactly the messy queries that need help, and the existing Python libraries target names/addresses.
 
 ## Next task when work resumes
-**Step 008, legacy-encoding repair — and it is three jobs, not one.** 007b measured three distinct
-states in the 16 PDFs, so "Preeti detection and conversion" as originally scoped covers only one of them:
-1. **Genuine Preeti** (1 document): `राहदानी निर्देशिका २०७१`, font `EYMCQG+Preeti`, extracts as
-   `/fxbfgL lgb]{lzsf`. This is the planned converter's job, and it is the *easy* case because it looks
-   obviously broken.
-2. **Plausible-looking but wrong Unicode** (the dangerous case): charter `2083_5_17` extracts `नपे ाल`
-   for नेपाल, `नागररक` for नागरिक, `सेिाहरू` for सेवाहरू. Real Devanagari, wrong characters, so every
-   script check passes and a RAG answer would quote it confidently. Needs a per-font remap **or** a
-   word-form/dictionary check - and note that a font *with* a `/ToUnicode` map still produced this
-   (see findings), so the cause is not simply a missing map.
-3. **Scans with a junk OCR layer** -> route to 009.
-Suggest splitting 008 accordingly rather than attempting all three in one step.
+**Step 008b, the wrong-Unicode repair — and 008a found a lead that reshapes it.** 008a closed the
+genuine-Preeti case. What is left is the *dangerous* one: real Devanagari characters that are the wrong
+ones, so every automated script check passes and a RAG answer would quote it confidently
+(charter `2083_5_17` reads `नपे ाल` for नेपाल, `नागररक` for नागरिक; `नियमावली २०७७` reads `ननयमावली`).
 
+**The new lead: it may be substantially a glyph-ORDER problem, not only a bad `/ToUnicode` map.** While
+verifying 008a, some mis-converted words turned out to come from the *source*, not the converter: the
+stored Preeti text contains the token `bx]` (द‑ह‑े) where the document reads देहाय, and `kbf{` converts
+correctly in isolation but appears scrambled mid-page. pdfplumber emits glyphs in **drawing order, not
+logical order**. `नपे ाल` has exactly that signature — न प े ा ल is नेपाल with the glyphs
+re-sorted. So 008b should test the ordering hypothesis **before** building a per-font remap table: a
+reorder pass may fix more documents than a remap, and 007b already proved a font *with* a valid map
+still produced wrong text (see `font_resources.mixed_map_font_names`).
+
+Also for 008b, inherited from 008a:
+- The `०`–`९` vs `0`–`9` digit mixing in `नियमावली २०८१` (`208१`) still needs a normalisation pass.
+- 008a's per-line bar leaves genuine Preeti lines under 8 characters unconverted, while the same `5`
+  mid-line becomes द. Revisit that inconsistency with the per-font evidence 008b will have.
+- 008a's thresholds are tuned on **one** document. A second Preeti document would be the cheapest way
+  to test them.
+
+**Superseded, kept for the record — step 008 as originally scoped:** one step for "Preeti detection and
+conversion". 007b's evidence split it into three (genuine Preeti / plausible-but-wrong Unicode / scans
+with a junk layer), and it was done as 008a (complete), 008b and 008c.
 **Superseded, kept for the record - step 007b as planned:** 16 PDFs + 1 `.docx` from the kept set, with `pdfplumber`
 (developer's decision, 2026-10-12: MIT-licensed, exposes per-character **font names** that step 008
 needs to detect Preeti, and tables for fee schedules; PyMuPDF rejected as AGPL for a public-facing
@@ -128,6 +142,51 @@ near-duplicate content (step 010) and large pages to chunk (step 012).
 - **The charter PDF is the step 008 test case:** born-digital (`%PDF-1.5`, 688,766 bytes, producer
   "Microsoft Word 2013") but **84 `/Font` references against only 4 `/ToUnicode` maps**, the classic
   signature of text that extracts as gibberish. No OCR needed; Preeti/legacy-font conversion is.
+
+## Findings from step 008a (Preeti conversion, measured 2026-10-12)
+Converter + detector as pure functions in `processing/legacy_text.py`, table in `processing/preeti_map.py`.
+30 tests; full suite 374 passed / 1 skipped. Verified against the one genuinely-Preeti document,
+`Passport_Directives_First_Amendment_2071` (4 pages, 4,505 chars, font `EYMCQG+Preeti`).
+- **Ground truth came from a different source than the code**, which is the only reason this step was
+  verifiable: the crawled `title_hint` gives the government's own title, so
+  `/fxbfgL -klxnf] ;+zf]wg_ lgb]{lzsf, @)&!` has a known answer,
+  `राहदानी (पहिलो संशोधन) निर्देशिका, २०७१`.
+- **Four review rounds, each finding a smaller instance of ONE defect class: invisible wrong Devanagari.**
+  1. `km` is a two-key sequence for फ; mapping `k` and `m` separately gave `दपफा` where the law says दफा.
+     Proved by four real words: `bkmf`→दफा, `pkbkmf`→उपदफा, `kmf/fd`→फाराम, `dflkmssf]`→माफिकको.
+     `æ`/`Æ` turned out to be Preeti's `“`/`”`, found only because they surfaced in the unmapped report.
+  2. **Deciding per document while converting per character.** English inside a Preeti page was rewritten:
+     `www.dop.gov.np` → `धधध।मयउ।नयख।लउ`, and because every English letter is in the table, **none of it
+     appeared in `unmapped`**. Fixed with three gates (document → line → token).
+  3. **The per-line bar measured the wrong thing.** One `|`, `;` or `[` cleared the 1% signature share, so
+     `Home | About | Contact | Sitemap` converted wholesale and `Version 3.0 [draft]` converted with an
+     **empty** `unmapped`. Fixed with an English-line veto built on a measured asymmetry: Preeti tokens are
+     poor in Latin vowels (`gfd` 0.00, `bkmf` 0.00, `lgb]{lzsf` 0.00) because Preeti's vowel signs are
+     `f l ] '`, while English is vowel-rich (`Home` 0.50, `Contact` 0.29).
+  4. **`str.isalpha()` is False for `-`, `'` and digits**, so hyphen-glued English counted as *not* English
+     and slipped under the veto: `Non-Resident Nepali; Pre-approved Re-issue` converted with an empty
+     `unmapped`, and `Form-7` is ordinary government English. Fixed by splitting on internal `-`/`'`.
+- **`unmapped` can only report keys we chose not to map — never keys we mapped wrongly.** It is a safety
+  net, not a correctness measure. Unconfirmed keys (`1 2 4 Q >`, backtick) stay unconverted and counted:
+  a visible hole can be found later, invented Devanagari in a quoted law cannot.
+- **Over-widening a review aid destroys it.** `ambiguous_digit_tokens` widened to "any token containing a
+  digit" went from 9 precise entries to 72, of which 63 were ordinary Preeti words that use a digit key
+  (प्रमाणपत्र is typed `k|df0fkq`). Split into a narrow, checkable `ambiguous_digit_tokens`
+  (`['5' ×8, '/2']`) and a bulk-signal-only `digit_bearing_tokens`.
+- **Final numbers on the real document:** 74 lines, 5 skipped (4 bare numerals that are probably Word list
+  markers, 1 genuine short Preeti line), `skipped_tokens` empty, `unmapped` 7 distinct chars in 4,505,
+  दफा ×5, फाराम ×2, 8 standalone द, busiest line's `english_like_share` 0.25 against a 0.5 threshold.
+- **Stated limits, deliberately not polished away** (all in the module docstring too): thresholds tuned on
+  **one** document; an English word on an otherwise-Preeti line (`Tel`) is still converted unflagged;
+  common pure-letter Preeti words (`ljefu`, `ePsf`, `dfly`) can trip the veto and leave real Preeti
+  unconverted (fails safe, appears in `skipped_lines`); genuine Preeti lines under 8 chars are never
+  converted; an empty `skipped_lines` does **not** mean nothing was wrong, since a document-level veto
+  signals only via `converted: False`; `assume_preeti=True` is **not idempotent**
+  (`-!_` → `(१)` → `९१०`) and must never be applied to the converter's own output.
+- `_SUBSET_PREFIX_RE` promoted to a public `strip_subset_prefix()` in `extract_docs.py`, so 008a need not
+  import a private name. Pure refactor, both call sites, `tests/test_doc_extraction.py` still green.
+- Chore noticed, not this step's business: `ruff format --check` fails on **18 pre-existing files**
+  (including a Python block inside learning note 007a). Worth one sweep as its own `chore:` commit.
 
 ## Findings from step 007b (document extraction, measured 2026-10-12)
 Extracted the 17 kept documents (16 PDFs + 1 `.docx`) with `pdfplumber==0.11.10`,
