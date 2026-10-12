@@ -159,3 +159,42 @@ def load_extraction_settings(domain: str, path: Path = DEFAULT_RULES_PATH) -> Ex
     if data["df_gap_margin"] < 0:
         raise SiteConfigError(f"Site {domain!r}: df_gap_margin must be >= 0")
     return ExtractionSettings(**{key: data[key] for key in EXTRACTION_KEYS})
+
+
+# ---------------------------------------------------------------- document settings ------------
+
+DOCUMENT_KEYS = (
+    "suspect_latin_share",
+    "suspect_min_letters",
+    "suspect_no_to_unicode_char_share",
+)
+
+
+@dataclass(frozen=True)
+class DocumentSettings:
+    """Settings for processing/extract_docs.py, from the [sites."<domain>".documents] table."""
+
+    # title_hint is Devanagari but at least this share of the text's letters is Latin -> suspect.
+    suspect_latin_share: float
+    # Texts with fewer Devanagari+Latin letters than this are too short for either signal.
+    suspect_min_letters: int
+    # At least this share of the characters in non-standard fonts sit in fonts with no
+    # /ToUnicode map -> suspect.
+    suspect_no_to_unicode_char_share: float
+
+
+def load_document_settings(domain: str, path: Path = DEFAULT_RULES_PATH) -> DocumentSettings:
+    with path.open("rb") as handle:
+        site = tomllib.load(handle).get("sites", {}).get(domain)
+    data = (site or {}).get("documents")
+    if data is None:
+        raise SiteConfigError(f'No [sites."{domain}".documents] table in {path}.')
+    missing = [key for key in DOCUMENT_KEYS if key not in data]
+    if missing:
+        raise SiteConfigError(f"Site {domain!r} documents settings are missing: {', '.join(missing)}")
+    for key in ("suspect_latin_share", "suspect_no_to_unicode_char_share"):
+        if not 0 < data[key] <= 1:
+            raise SiteConfigError(f"Site {domain!r}: {key} must be in (0, 1]")
+    if data["suspect_min_letters"] < 0:
+        raise SiteConfigError(f"Site {domain!r}: suspect_min_letters must be >= 0")
+    return DocumentSettings(**{key: data[key] for key in DOCUMENT_KEYS})

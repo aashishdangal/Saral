@@ -33,6 +33,18 @@ sentence-transformers==6.1.0
 pytest==9.1.1
 ruff==0.17.0
 
+# Step 007b: document extraction (decided 2026-10-12)
+# pdfplumber (MIT) exposes per-character font names, which step 008 needs to detect Preeti, and
+# table extraction for fee schedules. PyMuPDF was rejected: AGPL does not fit a public product.
+# Only DIRECT imports are pinned (same precedent as certifi above). The transitive set (pypdfium2,
+# pillow, charset-normalizer, cryptography, cffi, pycparser, lxml, typing_extensions) is
+# intentionally left to the resolver.
+pdfplumber==0.11.10
+# pdfplumber's parser; we import it directly (extract_docs._font_resources), so pin it explicitly.
+pdfminer.six==20260107
+# python-docx reaches lxml directly through document.element.body.iterchildren()
+# (extract_docs.extract_docx), so an lxml upgrade can break it: re-run tests/test_doc_extraction.py.
+python-docx==1.2.0
+
 # --- Deferred heavy dependencies (NOT installed yet) ---
-# Step 007: HTML/PDF extraction libraries
 # Step 009: OCR bindings (pytesseract)

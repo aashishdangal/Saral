@@ -389,6 +389,14 @@ def test_failed_run_keeps_previous_output_and_only_deletes_its_own_files(tmp_pat
     hand_placed.write_text("{}", encoding="utf-8")
     stale = text_dir / ("f" * 64 + ".json")
     stale.write_text("{}", encoding="utf-8")
+    # A file is "ours to delete" only if OUR previous index lists it. This one is listed (a record
+    # the last run wrote that the next run no longer produces); `foreign` looks the same but is
+    # not listed, like a record written by the document extractor (007b).
+    foreign = text_dir / ("e" * 64 + ".json")
+    foreign.write_text("{}", encoding="utf-8")
+    index_line = json.dumps({"body_sha256": "f" * 64}) + "\n"
+    with (text_dir / "index.jsonl").open("a", encoding="utf-8", newline="") as handle:
+        handle.write(index_line)
     # A failing run (guard fires before any write) must leave everything as it was.
     rules.write_text(SETTINGS_TOML.replace("expected_chrome_blocks = 1", "expected_chrome_blocks = 50"))
     with pytest.raises(extract_run.ExtractionError):
@@ -397,7 +405,7 @@ def test_failed_run_keeps_previous_output_and_only_deletes_its_own_files(tmp_pat
     # A good run removes the stale own-pattern file but never the hand-placed one.
     rules.write_text(SETTINGS_TOML)
     extract_run.run(raw, rules, out_root)
-    assert not stale.exists() and hand_placed.exists()
+    assert not stale.exists() and hand_placed.exists() and foreign.exists()
 
 
 def test_cli_refuses_to_write_inside_the_raw_run(tmp_path):

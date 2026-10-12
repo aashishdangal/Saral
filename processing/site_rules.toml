@@ -77,6 +77,36 @@ short_text_flag = "short_text"
 # Pages whose text is a PDF in an <iframe>: empty on purpose, not a failure.
 document_flag = "text_in_document"
 
+# --- document extraction (processing/extract_docs.py): encoding EVIDENCE, not conversion ---
+[sites."nepalpassport.gov.np".documents]
+# suspect_encoding signal 1: the linking page's title is Devanagari but >= this share of the
+# document's Devanagari+Latin letters are Latin (Preeti/Kantipur text reads as Latin letters).
+# 0.5 is a judgement: Preeti text is ~100% Latin, a Nepali document with English headings is far
+# below. Measured 2026-10-12: the Latin share of the genuinely Unicode PDFs was well under 0.1.
+suspect_latin_share = 0.5
+# Below this many letters neither signal means anything (a one-line form).
+suspect_min_letters = 50
+# suspect_encoding signal 2: at least this share of the Devanagari characters sit in non-standard
+# fonts with no /ToUnicode map (the extractor then guesses from glyph codes). Measured 2026-10-12
+# over the 11 PDFs with Devanagari text: five are at 0%, the Passport Brochure at 7.8%, and the
+# five worst at 86%, 100%, 100%, 100%, 100% (citizen charter 2083_5_17 among them). 0.5 sits in
+# the empty 8%-86% gap. KNOWN MISSES: a wrong /ToUnicode map (some lawcommission PDFs read
+# "ननयमावली" for नियमावली), the 6-page citizen charter ("नागररक" for नागरिक; only charter
+# 2083_5_17 is caught) and the Brochure's partial damage (7.8%) are invisible to this signal.
+# ATTRIBUTION LIMIT: characters are attributed to font NAMES, not font objects (pdfplumber does not
+# expose the object); a name can cover mapped and unmapped objects (see font_resources
+# .mixed_map_font_names) and wrong text can come from a font that HAS a map (charter 2083_5_17
+# page 1). Step 008 must inspect the actual mapping, not assume a missing map.
+# MISSED, same junk-layer signature as the Act but Latin title: "Sample of Application for
+# Enlistment" (scan + Latin gibberish text layer, Helvetica only). Proposed, not implemented:
+# standard-Latin-fonts-only + images on most pages + few dictionary-like words.
+# NOTE for step 008: राहदानी नियमावली २०८१ mixes ASCII and Devanagari digits ("208१").
+# THE FLOOR: an absent suspect_encoding flag means "no evidence found", NOT "verified clean";
+# damage below roughly 8% of Devanagari characters cannot be seen. Step 008 must not trust an
+# unflagged document. extract_docs_run prints "partial map loss X%, not flagged" for documents
+# where some characters sit in map-less fonts but the flag did not fire.
+suspect_no_to_unicode_char_share = 0.5
+
 # --- staff paperwork: government HR forms, not citizen services (5 files in /uploads/) ---
 [[sites."nepalpassport.gov.np".rules]]
 label = "skip"

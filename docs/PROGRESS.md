@@ -16,9 +16,9 @@ Each step links to its learning note. The planner updates this file at the end o
 - [x] 005c Asset-subdomain documents (the Acts and charter PDFs) — [note](learning/005c-asset-documents.md)
 - [x] 006 Page filtering (keep service info, skip news/galleries/tenders) — [note](learning/006-page-filtering.md)
 - [x] 007a HTML text extraction (chrome removal, payload text, provenance) — [note](learning/007a-html-extraction.md)
-- [ ] 007b PDF and .docx extraction with pdfplumber (font names for step 008)
-- [ ] 008 Preeti detection and Unicode conversion
-- [ ] 009 OCR for scanned high-value PDFs
+- [x] 007b PDF and .docx extraction, with font evidence for 008 — [note](learning/007b-document-extraction.md)
+- [ ] 008 Legacy-encoding repair: Preeti conversion + per-font remap + routing scans to 009 (three problems, see 007b findings)
+- [ ] 009 OCR — now MANDATORY: राहदानी ऐन २०७६ (the Act itself) is a scan with a junk text layer
 - [ ] 010 Dedup (hash + near-duplicate) and metadata tagging
 - [ ] 011 Spiders for remaining federal sites
 
@@ -60,12 +60,26 @@ Each step links to its learning note. The planner updates this file at the end o
 - [005c – Fetching the documents, not just the pages](learning/005c-asset-documents.md)
 - [006 – Deciding what is worth keeping](learning/006-page-filtering.md)
 - [007a – Extracting text, and the filter that ate the fees](learning/007a-html-extraction.md)
+- [007b – Three ways a government PDF lies to you](learning/007b-document-extraction.md)
 
 ## Decisions
 - **No transliterator or translator subsystem** (decided 2026-10-10). Romanized Nepali queries ("passport kasari banaune") are handled with what we already build: `bge-m3` directly if it proves good enough, otherwise a hand-curated alias table for the few hundred service terms, plus optional LLM query normalisation, fused through the RRF machinery from step 015 as extra query variants rather than replacing the query. Rejected because Romanized Nepali has no standard spelling, so rule-based conversion fails on exactly the messy queries that need help, and the existing Python libraries target names/addresses.
 
 ## Next task when work resumes
-**Step 007b, PDF and .docx extraction.** 16 PDFs + 1 `.docx` from the kept set, with `pdfplumber`
+**Step 008, legacy-encoding repair — and it is three jobs, not one.** 007b measured three distinct
+states in the 16 PDFs, so "Preeti detection and conversion" as originally scoped covers only one of them:
+1. **Genuine Preeti** (1 document): `राहदानी निर्देशिका २०७१`, font `EYMCQG+Preeti`, extracts as
+   `/fxbfgL lgb]{lzsf`. This is the planned converter's job, and it is the *easy* case because it looks
+   obviously broken.
+2. **Plausible-looking but wrong Unicode** (the dangerous case): charter `2083_5_17` extracts `नपे ाल`
+   for नेपाल, `नागररक` for नागरिक, `सेिाहरू` for सेवाहरू. Real Devanagari, wrong characters, so every
+   script check passes and a RAG answer would quote it confidently. Needs a per-font remap **or** a
+   word-form/dictionary check - and note that a font *with* a `/ToUnicode` map still produced this
+   (see findings), so the cause is not simply a missing map.
+3. **Scans with a junk OCR layer** -> route to 009.
+Suggest splitting 008 accordingly rather than attempting all three in one step.
+
+**Superseded, kept for the record - step 007b as planned:** 16 PDFs + 1 `.docx` from the kept set, with `pdfplumber`
 (developer's decision, 2026-10-12: MIT-licensed, exposes per-character **font names** that step 008
 needs to detect Preeti, and tables for fee schedules; PyMuPDF rejected as AGPL for a public-facing
 product). All four `.doc` files are skipped staff paperwork, so no legacy-`.doc` reader is needed.
@@ -114,6 +128,46 @@ near-duplicate content (step 010) and large pages to chunk (step 012).
 - **The charter PDF is the step 008 test case:** born-digital (`%PDF-1.5`, 688,766 bytes, producer
   "Microsoft Word 2013") but **84 `/Font` references against only 4 `/ToUnicode` maps**, the classic
   signature of text that extracts as gibberish. No OCR needed; Preeti/legacy-font conversion is.
+
+## Findings from step 007b (document extraction, measured 2026-10-12)
+Extracted the 17 kept documents (16 PDFs + 1 `.docx`) with `pdfplumber==0.11.10`,
+`pdfminer.six==20260107`, `python-docx==1.2.0`. Per-page text, **font names**, structural tables and
+script counts. Evidence only: nothing is converted, OCR'd or filtered (NFC normalisation aside).
+- **Three encoding states, not one - this reshapes 008 and 009:**
+  1. **Genuine Preeti:** `निर्देशिका २०७१` -> `/fxbfgL -klxnf] ;+zf]wg_ lgb]{lzsf, @)&!`, font
+     `EYMCQG+Preeti`, 1,714 chars.
+  2. **Plausible-but-wrong Unicode:** charter `2083_5_17` -> `नपे ाल`, `नागररक`, `सेिाहरू`, `अधधकारी`.
+     7,633 Devanagari chars in `ABCDEE+Kalimati` / `ABCDEE+Nirmala UI`. Every automated check passes.
+  3. **Scan + junk text layer:** **`राहदानी ऐन, २०७६` - the Act itself** - 16 pages, 2-4 images per
+     page, Helvetica only, **zero Devanagari chars**, text reads `ilqrf,ffirfirRrfr`. Page 1 was
+     rendered during verification: a scanned Nepal Rajpatra title page. `Sample of Application for
+     Enlistment` has the same signature. **A Preeti converter does nothing for these.**
+- **A font WITH a valid `/ToUnicode` map still produced wrong text.** The "100% of chars in map-less
+  fonts" reading holds only by font *name*: each name in that PDF covers two objects, one mapped and one
+  not, and charter 2083's page 1 uses a **mapped** Kalimati object and still extracts `नपे ाल`. So a
+  wrong or mis-ordered map does the same damage as a missing one, and font metadata is evidence, not
+  proof. New `font_resources.mixed_map_font_names` lists the double-mapped names for 008 to inspect.
+- **`suspect_encoding` flagged 7 documents, and its floor is stated in code and config.** Known misses:
+  the **Passport Brochure is damaged at 7.8%** (`ऄन्तरावविय`) - below the ~8% floor, and the CLI prints
+  `partial map loss 7.8% (1184/15102 Devanagari chars), not flagged`; the **6-page charter** reads
+  `नागररक` with no map-less chars by name; **`नियमावली २०७७`** reads `ननयमावली` from a wrong map; the
+  **Enlistment sample** is a scan whose Latin title defeats the title signal; and wrong text from a
+  mapped font is invisible by construction. The CLI therefore closes with **"no flag means 'no evidence
+  found', NOT 'verified clean'"**.
+- **99 tables across 9 documents, and not all are tables.** The MRP form's 3 sit on a page with **no
+  text layer at all** (ruled boxes) and the Brochure's first is a layout box with prose in cells. Each
+  table now carries `n_rows`, `n_cols`, `non_empty_share` and `bbox` so 012 need not re-derive them.
+- **Every record carries `tables_included_in_text: true`** - `extract_text()` already contains the table
+  cells, so **step 012 must embed the text OR the rows, never both**, or a fee schedule lands twice.
+- **1 page of 16 PDFs has no text layer** (MRP offline application form) -> 009.
+- `राहदानी नियमावली २०८१` mixes ASCII and Devanagari digits in one string (`208१`): digit
+  normalisation has real work to do.
+- **Two extractors, one output directory, each deleting only its own records.** 007a's old
+  "delete any unrecognised 64-hex file" sweep would have wiped all 17 document records; each CLI now
+  keeps its own index and the order is write -> delete stale -> `os.replace` the index, so a crash at
+  any point is recoverable. Pinned by tests in both directions.
+- Tests: 332 passed, 1 skipped; ruff clean. Test PDFs are built byte by byte in the tests, so no
+  government file is committed. Quirk: without a `/FontDescriptor`, pdfminer names a font "unknown".
 
 ## Findings from step 007a (HTML extraction, measured 2026-10-12)
 Extracted the 102 kept HTML pages of run `2026-10-12T032237Z` into
@@ -340,6 +394,10 @@ The Phase 1 set is the **15 sites** in its Tier 1 and Tier 2 (developer's decisi
 - **Deferred deliberately, do not forget:**
   - **Trigram index on `chunks.text` -> step 015 (hybrid search).** Estimated 50-100 MB+ on 20-30k Nepali chunks against a 500 MB cap, and nothing queries it yet. The `pg_trgm` extension is installed; only the index is deferred. The exact `CREATE INDEX` statement is in a comment in `001_initial_schema.sql`.
   - **`hnsw.iterative_scan` -> step 014 (retrieval).** pgvector applies `WHERE` filters *after* the HNSW index scan, so a province-filtered search can return fewer than K rows.
+  - **Split `requirements.txt` before the step 023 deploy.** 007b added `pillow`, `cryptography`,
+    `pypdfium2` and `lxml` transitively, on top of `torch`, to a single file the free-tier Render API
+    would also install - yet nothing in `api/` or `rag/` imports any of them (all pipeline imports are
+    inside functions). Needs a pipeline-only vs API-only split, or the hosted build bloats for nothing.
   - **Canonical province list -> step 010 (tagging).** Today only "a provincial document must have a province" is enforced; "Bagmati" vs "Bagmati Province" would silently break location filtering.
   - **Step 013 must drop the HNSW index, bulk load, then recreate it.** Building it during inserts is slower and yields a worse graph, and `migrate` will not recreate a dropped index.
 - **Consistency rule the denormalization implies:** any change to a document's metadata requires rewriting its chunks - above all `crawl_date`, or chunks will cite a stale date to users.

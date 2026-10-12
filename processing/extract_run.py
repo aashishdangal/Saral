@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import statistics
 import sys
@@ -36,6 +37,63 @@ from processing.site_rules import (
 
 # Only files this step wrote are ever deleted: <64 hex chars>.json.
 _OWN_FILE_RE = re.compile(r"^[0-9a-f]{64}\.json$")
+
+
+def previous_hashes(index_path: Path) -> set[str]:
+    """body_sha256 of every record this extractor wrote LAST time, read from its own index.
+
+    007a (HTML) and 007b (documents) share the text/ directory but each keeps its own index
+    (index.jsonl / index_documents.jsonl). A run may delete only files named in ITS OWN previous
+    index: "any <sha>.json not in my current set" would erase the other extractor's records.
+    A missing index means nothing was written before, so there is nothing to delete.
+    """
+    if not index_path.is_file():
+        return set()
+    hashes = set()
+    with index_path.open(encoding="utf-8") as handle:
+        for line in handle:
+            try:
+                hashes.add(json.loads(line)["body_sha256"])
+            except (ValueError, KeyError, TypeError):
+                continue  # a damaged line: leaving a stale file behind is the safe failure
+    return hashes
+
+
+def foreign_hashes(text_dir: Path, own_index_name: str) -> set[str]:
+    """body_sha256 listed in the OTHER extractors' indexes in this folder (index*.jsonl)."""
+    hashes: set[str] = set()
+    for other in text_dir.glob("index*.jsonl"):
+        if other.name != own_index_name:
+            hashes |= previous_hashes(other)
+    return hashes
+
+
+def check_no_collision(text_dir: Path, own_index_name: str, current: set[str]) -> None:
+    """Raise if one of the files we are about to write belongs to another extractor.
+
+    Two extractors share <sha>.json names, so equal hashes would silently overwrite each other.
+    Judged against the OTHER indexes rather than "file exists but is not in my previous index":
+    leftovers of an interrupted run of our own are legitimately in that state and must not block
+    a re-run.
+    """
+    clash = current & foreign_hashes(text_dir, own_index_name)
+    if clash:
+        raise ExtractionError(f"{len(clash)} records collide with another extractor's: {min(clash)}")
+
+
+def write_index(text_dir: Path, name: str, content: str) -> None:
+    """Write the index through a temp file + os.replace, so it is never half-written."""
+    temp = text_dir / f"{name}.tmp"
+    temp.write_text(content, encoding="utf-8", newline="\n")
+    os.replace(temp, text_dir / name)
+
+
+def delete_stale(text_dir: Path, previous: set[str], current: set[str]) -> None:
+    """Delete <sha>.json files that this extractor wrote before and no longer produces."""
+    for sha in previous - current:
+        stale = text_dir / f"{sha}.json"
+        if _OWN_FILE_RE.match(stale.name) and stale.is_file():
+            stale.unlink()
 
 
 class ExtractionError(RuntimeError):
@@ -161,8 +219,11 @@ def run(
 
     text_dir = out_dir / "text"
     text_dir.mkdir(parents=True, exist_ok=True)
-    # Write the new files FIRST and delete stale ones afterwards: a failure half-way then
-    # leaves the previous complete output in place instead of an index pointing at nothing.
+    previous = previous_hashes(text_dir / "index.jsonl")
+    check_no_collision(text_dir, "index.jsonl", {r["body_sha256"] for r in records})
+    # Order: write new files, delete stale ones, THEN replace the index. A crash before the last
+    # step leaves the old index (which still lists the files to delete), so the next run finishes
+    # the job; overwriting the index first would orphan the stale files forever.
     for record in records:
         body = json.dumps(record, ensure_ascii=False, indent=2) + "\n"
         (text_dir / f"{record['body_sha256']}.json").write_text(body, encoding="utf-8", newline="\n")
@@ -171,11 +232,8 @@ def run(
         json.dumps(shared_doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n"
     )
     index = "".join(json.dumps(_index_entry(r), ensure_ascii=False) + "\n" for r in records)
-    (text_dir / "index.jsonl").write_text(index, encoding="utf-8", newline="\n")
-    wanted = {f"{r['body_sha256']}.json" for r in records}
-    for stale in text_dir.iterdir():  # processed data only; never data/raw
-        if _OWN_FILE_RE.match(stale.name) and stale.name not in wanted:
-            stale.unlink()
+    delete_stale(text_dir, previous, {r["body_sha256"] for r in records})  # never data/raw
+    write_index(text_dir, "index.jsonl", index)
 
     report(records, blocks_by_sha, chrome, settings, len(pool), show)
     return text_dir / "index.jsonl"
