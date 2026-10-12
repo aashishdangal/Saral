@@ -64,11 +64,11 @@ Expect `36 passed`. The CLI prints the status line `converted, NOT VERIFIED, QUA
 
 ## Problems we hit
 - **The empty-page threshold.** The first version used a magic number, 10. Its failure mode was silent: it would have filed a real short heading as an empty page. The content rule fixed it.
-- **The forced conversion of one line still shows the defect.** While checking this note, we forced the skipped line and got `सकिन े छ ।`, not the intended `सकिने छ ।`. The stored record keeps that line raw, so it is not in the text. It is still more evidence that 008a's matra placement is the cause.
+- **The forced conversion of one line still shows the defect.** While checking this note, we forced the skipped line and got `सकिन े छ ।`, not the intended `सकिने छ ।`. The stored record keeps that line raw, so it is not in the text. At the time we read this as evidence that 008a's matra placement was the cause. **It was not — see the correction below.**
 - **The Windows console.** A one-line check without `PYTHONUTF8` crashed with `UnicodeEncodeError`, because cp1252 cannot print Devanagari. Set the variable first.
 
 ## What's next
-**008e: fix 008a's matra placement.** Then re-run 008d and re-check with 008b until the verdict is `clean`. A human must still compare the text with the PDF before this document can be chunked. **010 (dedup and metadata tagging)** can run now on the OCR'd text. **009b (fee tables)** still blocks any answer that quotes a fee.
+**008e: repair the transposed glyphs in the source** (not 008a's matra placement — see the correction below). Then re-run 008d and re-check with 008b. A human must still compare the text with the PDF before this document can be chunked. **010 (dedup and metadata tagging)** can run now on the OCR'd text. **009b (fee tables)** still blocks any answer that quotes a fee.
 
 ## Check your understanding
 1. `safe_to_chunk` is computed from three conditions instead of being stored as `false`. What goes wrong with a stored value once the converter is fixed?
@@ -82,3 +82,33 @@ Expect `36 passed`. The CLI prints the status line `converted, NOT VERIFIED, QUA
 2. The 9 characters are keys the converter refused, so they are visible gaps. The 19+ errors are characters mapped confidently into the wrong position. They produce valid Devanagari, so no counter fires on them.
 3. The converter is not idempotent. Converting `-!_` gives `(१)`, and converting that again gives `९१०`. Reading our own output would silently corrupt it.
 </details>
+
+## Correction, 2026-10-12 (added after step 008e)
+
+**The diagnosis in this note was wrong, and it was the planner's, not the coder's.** This note said
+008a's matra placement was the cause of `नपे ाल`. Step 008e tested the converter directly and it maps
+correctly: `g]kfn` -> नेपाल, and six other words besides. All right.
+
+**The real cause is in the source.** The PDF's text extraction emits some Preeti glyphs *transposed*,
+with the `]` glyph (े) one position too far right. The same document contains both `g]kfn`
+(well-formed) and `gk]` (scrambled), so it is extraction noise, not a spelling. Likewise `bx]` for
+`b]x`, `/xs]` for `/x]s`, and a `{` transposition in `lgb]l{zsf`.
+
+008e repairs it conservatively: it fires only where the converted result is **provably illegal**
+Devanagari, and leaves every ambiguous case alone. That fixed 8 words and `नपे ाल` is gone; misplaced
+matras fell from 19 to 11, and 008b now reports `clean`. **The document is still quarantined**, because
+`clean` means "no evidence found" and 11 mangled words remain.
+
+**Why the wrong diagnosis was tempting, which is the lesson.** `नपे ाल` really is a misplaced matra, so
+"the matra placement is broken" explains the symptom perfectly. It was still wrong about *where* the
+break was. 008b's own note warns about exactly this: a hypothesis that explains one vivid example is
+not thereby the general cause. Testing the converter on seven known words cost about a minute and
+settled it.
+
+**And a second hypothesis is still open, deliberately unverified.** The output reads `प्रमाणापत्र`,
+`विशेषा` and `कारणावश` — a spurious ा after ण and ष — which suggests `0f` should map to ण and `if` to
+ष as *pairs*, exactly as `If` -> क्ष already does in `preeti_map.py`. The public Preeti charts
+**conflict** on where ष sits (variously `i`, `s` and `k`), so this was NOT acted on. It needs checking
+against the font's own glyphs first. The note is recorded in `processing/preeti_map.py` beside the two
+entries. These errors are legal Devanagari, so neither the repair nor 008b can see them — which is
+probably why this document is still untrustworthy despite a `clean` verdict.

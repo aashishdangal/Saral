@@ -7,6 +7,9 @@ Scope (step 008a): genuine Preeti only ("/fxbfgL lgb]{lzsf" = राहदान
 Devanagari-looking but wrong Unicode ("नपे ाल", step 008b) and scans with a junk Latin text layer
 ("ilqrf,ffirfirRrfr", step 009). The detector must stay silent on both.
 
+Step 008e adds repair_transposed_signs(): a separate, conservative pre-pass on the Preeti SOURCE
+for glyphs the PDF extraction emitted one position out of order (see the comment block above it).
+
 Preeti is not a plain letter-for-letter substitution. Three things need real logic:
 1. `l` draws the ि sign BEFORE its consonant; Unicode stores it AFTER the consonant cluster.
 2. `{` draws a reph (र्) AFTER the syllable; Unicode stores it BEFORE the consonant cluster.
@@ -269,14 +272,263 @@ def _convert_token(token: str, unmapped: Counter) -> str:
     return mapped
 
 
+# --------------------------------------------------------------------------------------------
+# Step 008e: repair glyphs that the PDF's text extraction emitted in the wrong ORDER.
+#
+# This is separate from the conversion above on purpose: the mapping tables are correct ("g]kfn"
+# -> नेपाल, "b]xfosf" -> देहायका, "lgb]{lzsf" -> निर्देशिका, all verified). What is wrong is
+# the SOURCE: in the one real Preeti document, the extractor sometimes writes the `]` glyph (े)
+# one position too far to the right, and that document contains BOTH spellings ("g]kfn" and the
+# scrambled "gk] fn" side by side), so it is extraction noise, not a different spelling.
+#
+# This REFINES step 008b's finding rather than contradicting it. 008b measured that glyph ORDER
+# explained only 1 of 7 cases in the wrong-Unicode PDFs; the rest were unrecoverable substitutions
+# (the source information is simply gone). Here, in a genuine Preeti document, ordering explains
+# every scrambled word we looked at. Different documents, different mechanism.
+#
+# THE SAFETY RULE. A transposition cannot be seen in the Preeti alone: "gk]" could really be नपे
+# (a consonant plus े is perfectly legal Nepali). But the CONSEQUENCES are often provably illegal
+# Devanagari: "नपे ाल" puts the vowel sign ा straight after the vowel sign े, which no Nepali
+# word does. That illegality is the only trigger. A repair is applied only if
+#   1. the converted window around a movable glyph contains an illegal sign (find_illegal_signs)
+#      that is not just a sign doubled with itself (that is a stray glyph, not a transposition),
+#   2. moving that ONE glyph one position left leaves the window well-formed (_is_well_formed:
+#      no illegal sign, and no halant after a sign or at a token start) and adds no new unmapped
+#      key. A move that merely trades one invalid result for another (across "|") is rejected,
+#   3. no other candidate in an overlapping window also fixes it (two legal readings = a guess).
+# Everything else is left exactly as it was and reported. FLOOR: a word whose scrambling happens to
+# produce LEGAL Devanagari is invisible to this rule and stays wrong; so does damage that is not a
+# one-position move (a doubled sign "sf]]", an extra letter, "k|dfl0ft" for प्रमाणित).
+# --------------------------------------------------------------------------------------------
+
+_MOVABLE_GLYPHS = "]{"  # the "floating" keys: े and the reph. Nothing else is ever moved.
+_MASK = "\x00"  # stands in for protected tokens (e-mails, numbers) so a repair can never touch them
+# Source characters to each side of the moved glyph that the check looks at (whole words are
+# included anyway). The value 2 is CHOSEN, not measured: wide enough to see the next syllable
+# ("fn" after "gk]"), narrow enough that a distant, unrelated defect does not block a repair.
+_WINDOW_CONTEXT = 2
+
+
+def _is_sign(ch: str) -> bool:
+    """A dependent vowel sign (matra): ा U+093E .. ौ U+094C. Not the anusvara/chandrabindu."""
+    return "ा" <= ch <= "ौ"
+
+
+def _can_carry_sign(ch: str) -> bool:
+    """Only a consonant (or a consonant's nukta) can have a vowel sign attached to it."""
+    return bool(re.fullmatch(_C, ch)) or ch == "़"
+
+
+def find_illegal_signs(text: str) -> list[int]:
+    """Indexes of dependent vowel signs that Devanagari cannot place where they are.
+
+    A sign is illegal if the character before it is not a consonant: another sign ("नपे ाल" has
+    ा after े, and a space in between changes nothing because whitespace is not a consonant
+    either), whitespace (a sign that starts a token), or nothing at all (start of the text).
+    """
+    return [
+        k
+        for k, ch in enumerate(text)
+        if _is_sign(ch) and (k == 0 or not _can_carry_sign(text[k - 1]))
+    ]
+
+
+def _repeated_signs(text: str, illegal: list[int]) -> bool:
+    """True if an illegal sign merely repeats the sign before it ("सरकारले े": े after े).
+
+    A transposition makes a sign collide with a DIFFERENT sign (े meets the ा that should have
+    followed the consonant). A sign doubled with itself is a stray or duplicated glyph, a
+    different defect; moving the first copy elsewhere would produce legal but invented text
+    ("सरकारेले"), so such windows are never repaired.
+    """
+    for k in illegal:
+        before = text[:k].rstrip()
+        if before and before[-1] == text[k]:
+            return True
+    return False
+
+
+def _is_well_formed(text: str) -> bool:
+    """The POST-condition of a repair: stricter than "no illegal sign".
+
+    find_illegal_signs() deliberately stays narrow because it also feeds the
+    `illegal_signs_remaining` counts. A repair, though, must not trade one invalid result for
+    another, and moving "]" across "|" (the rakar, ्र) passes the narrow test while producing
+    "े" followed by a halant ("k|]f;" -> "k]|f;"). So after a move we additionally require that
+    a halant (्) follows a consonant: that rules out sign + halant, a halant that starts a token,
+    and a doubled halant. Signs that start a token are already covered by find_illegal_signs().
+    """
+    if find_illegal_signs(text):
+        return False
+    return all(ch != "्" or (k > 0 and _can_carry_sign(text[k - 1])) for k, ch in enumerate(text))
+
+
+def _convert_plain(text: str) -> tuple[str, Counter]:
+    """Convert every whitespace-separated word, ungated. Only for CHECKING a repair candidate:
+    the real gates (document, line, token) have already decided that this line is Preeti."""
+    unmapped: Counter = Counter()
+    converted = re.sub(r"\S+", lambda m: _convert_token(m.group(), unmapped), text)
+    return converted, unmapped
+
+
+def _window(line: str, i: int) -> tuple[int, int]:
+    """The whole words that touch the source characters around index i."""
+    lo = max(0, i - _WINDOW_CONTEXT)
+    hi = min(len(line), i + _WINDOW_CONTEXT + 1)
+    while lo > 0 and not line[lo - 1].isspace():
+        lo -= 1
+    while hi < len(line) and not line[hi].isspace():
+        hi += 1
+    return lo, hi
+
+
+def _edits(line: str, i: int) -> list[tuple[int, int, str]]:
+    """Ways to move line[i] one position left, plainest first, as (start, end, replacement):
+    "replace line[start:end] by `replacement`". Edits are small and local on purpose, so that
+    several of them can be applied to one line without disturbing each other's positions.
+
+    The last way also deletes the single space right behind the moved pair: "gk] fn" -> "g]k fn"
+    still leaves ा starting a token, so the extractor's stray space has to go too ("g]kfn").
+    The caller only tries it when the plain move did not already fix the window.
+    """
+    if i == 0:
+        return []
+    left = line[i - 1]
+    if left == line[i] or (left.isspace() and left != " ") or left == _MASK:
+        return []
+    if left == " ":
+        # "ul/g ] 5": the sign hops over the space that was in front of it. Where a space already
+        # follows (or the line ends) the hop would leave two (or a trailing one): keep just one.
+        if line[i + 1 : i + 2] in ("", " "):
+            return [(i - 1, i + 1, line[i])]
+        return [(i - 1, i + 1, line[i] + " ")]
+    edits = [(i - 1, i + 1, line[i] + left)]
+    if line[i + 1 : i + 2] == " " and line[i + 2 : i + 3].strip():
+        edits.append((i - 1, i + 2, line[i] + left))
+    return edits
+
+
+def _repair_line(line: str, protected: frozenset[str] = frozenset()) -> tuple[str, list, list]:
+    """Repair one line of Preeti source. Returns (new line, repairs, ambiguous)."""
+    if _MASK in line:
+        return line, [], []  # cannot mask safely; leave the line alone
+    masked_tokens: list[str] = []
+
+    def mask(match: re.Match) -> str:
+        if match.group() in protected:
+            masked_tokens.append(match.group())
+            return _MASK * len(match.group())
+        return match.group()
+
+    work = re.sub(r"\S+", mask, line)
+
+    # A fix is (window start, window end, edit start, edit end, replacement, window after, result).
+    fixes: list[tuple[int, int, int, int, str, str, str]] = []
+    for i, glyph in enumerate(work):
+        if glyph not in _MOVABLE_GLYPHS:
+            continue
+        lo, hi = _window(work, i)
+        before_text, before_unmapped = _convert_plain(work[lo:hi])
+        illegal = find_illegal_signs(before_text)
+        if not illegal or _repeated_signs(before_text, illegal):
+            continue  # nothing provably wrong, or a doubled glyph: leave the word alone
+        for start, end, replacement in _edits(work, i):
+            window_after = work[lo:start] + replacement + work[end:hi]
+            after_text, after_unmapped = _convert_plain(window_after)
+            if _is_well_formed(after_text) and not (after_unmapped - before_unmapped):
+                fixes.append((lo, hi, start, end, replacement, window_after, after_text))
+                break
+
+    def cures(fix: tuple, other: tuple) -> bool:
+        """Does `fix` alone also make `other`'s window legal? Then both repair the SAME damage."""
+        o_lo, o_hi = other[0], other[1]
+        if not (o_lo <= fix[2] and fix[3] <= o_hi):
+            return False  # the edit is not inside that window, so it cannot have cured it
+        window = work[o_lo : fix[2]] + fix[4] + work[fix[3] : o_hi]
+        return _is_well_formed(_convert_plain(window)[0])
+
+    chosen, ambiguous = [], []
+    for n, fix in enumerate(fixes):
+        # Neighbouring defects have overlapping windows without competing. Two moves compete only
+        # when EACH alone cures the other's window (one illegality, two legal readings), or when
+        # their edits would touch the same characters.
+        rival = any(
+            m != n
+            and (
+                (cures(fix, other) and cures(other, fix))
+                or (fix[2] < other[3] and other[2] < fix[3])
+            )
+            for m, other in enumerate(fixes)
+        )
+        if rival:  # a guess, not a fix
+            entry = {"source": work[fix[0] : fix[1]]}
+            if entry not in ambiguous:  # both rivals describe the same window
+                ambiguous.append(entry)
+        else:
+            chosen.append(fix)
+
+    repairs = []
+    original = work
+    # Apply right to left so the edits still to come keep their positions.
+    for lo, hi, start, end, replacement, window_after, after_text in sorted(
+        chosen, key=lambda f: f[2], reverse=True
+    ):
+        repairs.append(
+            {
+                "source_before": original[lo:hi],
+                "source_after": window_after,
+                "result": after_text,
+                "removed_space": len(replacement) < end - start,
+            }
+        )
+        work = work[:start] + replacement + work[end:]
+    repairs.reverse()  # report in reading order
+
+    # Put the protected tokens back, in order (edits never touch them).
+    pieces = iter(masked_tokens)
+    return re.sub(f"{_MASK}+", lambda _m: next(pieces), work), repairs, ambiguous
+
+
+def repair_transposed_signs(text: str, protected_tokens: Iterable[str] = ()) -> dict:
+    """Repair transposed Preeti glyphs in `text` (Preeti SOURCE, not Unicode), conservatively.
+
+    Returns {"text", "repairs", "ambiguous"}. `repairs` lists every applied change as
+    {"line", "source_before", "source_after", "result", "removed_space"}; `ambiguous` lists windows
+    where two different moves would both give legal text, so NOTHING was changed there. Anything
+    not listed was left byte for byte as it was, including every merely suspicious-looking word.
+    Already-correct input is returned unchanged (no illegal sign, so no trigger).
+    `protected_tokens` are whitespace-free words (e-mails, phone numbers) that are never touched.
+    """
+    protected = frozenset(protected_tokens)
+    lines, repairs, ambiguous = [], [], []
+    for index, line in enumerate(text.split("\n")):
+        new, line_repairs, line_ambiguous = _repair_line(line, protected)
+        lines.append(new)
+        repairs += [{"line": index, **r} for r in line_repairs]
+        ambiguous += [{"line": index, **a} for a in line_ambiguous]
+    return {"text": "\n".join(lines), "repairs": repairs, "ambiguous": ambiguous}
+
+
 def preeti_to_unicode(
-    text: str, *, font_names: Iterable[str] | None = None, assume_preeti: bool = False
+    text: str,
+    *,
+    font_names: Iterable[str] | None = None,
+    assume_preeti: bool = False,
+    repair_transpositions: bool = False,
 ) -> dict:
     """Convert Preeti text to NFC Unicode.
 
     Returns {"text", "converted", "forced", "unmapped", "skipped_lines", "skipped_tokens",
-    "ambiguous_digit_tokens", "digit_bearing_tokens"}. Output is NFC-normalised as a whole, so unconverted text is
+    "ambiguous_digit_tokens", "digit_bearing_tokens", "repairs", "ambiguous_repairs",
+    "illegal_signs_remaining"}. Output is NFC-normalised as a whole, so unconverted text is
     "identical up to NFC", not strictly byte-identical.
+
+    `repair_transpositions=True` (step 008e, off by default so existing callers see no change) first
+    runs repair_transposed_signs() on each line that passed the gates, then converts the repaired
+    source. `repairs` / `ambiguous_repairs` are what it did and declined to do (each with the
+    "line" index); `illegal_signs_remaining` counts the provably illegal vowel signs still in the
+    converted lines, i.e. the damage that no safe one-glyph move could fix. It is computed (and
+    meaningful) with or without the repair, so the unrepaired damage is always visible.
 
     Three gates, each failing SAFE (leave the text unconverted and report it):
     1. DOCUMENT: if detect_preeti() on the whole text says no, nothing is converted
@@ -325,6 +577,9 @@ def preeti_to_unicode(
         "skipped_tokens": [],
         "ambiguous_digit_tokens": [],
         "digit_bearing_tokens": [],
+        "repairs": [],
+        "ambiguous_repairs": [],
+        "illegal_signs_remaining": 0,
     }
     if not assume_preeti and not detect_preeti(text, font_names)["is_preeti"]:
         return result
@@ -335,6 +590,9 @@ def preeti_to_unicode(
     digit_bearing: list[str] = []
     skipped_lines: list[dict] = []
     out_lines: list[str] = []
+    repairs: list[dict] = []
+    ambiguous_repairs: list[dict] = []
+    illegal_signs = 0
     for index, line in enumerate(text.split("\n")):
         # Split keeping the whitespace, so the line's spacing survives byte for byte.
         parts = re.split(r"(\s+)", line)
@@ -350,6 +608,13 @@ def preeti_to_unicode(
             if any(not c.isspace() and not has_devanagari(c) for c in line):
                 skipped_lines.append({"line": index, "text": line})
             continue
+        if repair_transpositions:
+            # After the gates (a skipped line stays untouched) and before conversion. Protected
+            # tokens are passed in so an e-mail or phone number can never be edited.
+            line, line_repairs, line_ambiguous = _repair_line(line, frozenset(protected))
+            repairs += [{"line": index, **r} for r in line_repairs]
+            ambiguous_repairs += [{"line": index, **a} for a in line_ambiguous]
+            parts = re.split(r"(\s+)", line)
         converted = []
         for part in parts:
             if not part or part.isspace():
@@ -364,6 +629,7 @@ def preeti_to_unicode(
                         ambiguous.append(part)
                 converted.append(_convert_token(part, unmapped))
         out_lines.append("".join(converted))
+        illegal_signs += len(find_illegal_signs(out_lines[-1]))
 
     result.update(
         text=unicodedata.normalize("NFC", "\n".join(out_lines)),
@@ -373,5 +639,8 @@ def preeti_to_unicode(
         skipped_tokens=skipped_tokens,
         ambiguous_digit_tokens=ambiguous,
         digit_bearing_tokens=digit_bearing,
+        repairs=repairs,
+        ambiguous_repairs=ambiguous_repairs,
+        illegal_signs_remaining=illegal_signs,
     )
     return result

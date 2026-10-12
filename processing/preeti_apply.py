@@ -6,14 +6,14 @@ The record has the same shape as the OCR record (processing/ocr.py:build_record)
 read both uniformly: `text_source`, `supersedes_text_layer`, `tables_recovered`, `complete`,
 `page_count`, `failed_pages`, `empty_pages`, `char_count`, and `pages` with `status`/`error`.
 
-KNOWN DEFECT (recorded in every record, not fixed here): 008a places some vowel signs (matras)
-wrongly. It is NOT limited to the two stray े in "नेपाल सरकारले े" and "निर्देशिकाकोे". On the
-one real document (राहदानी निर्देशिका २०७१) 008b's own detector, run on this converter's output,
-says `partial` because of `नपे ाल` x2 (a misspelling of नेपाल), and a regex for misplaced matras
-found at least 11 words (`नपे ाल`, `दहे ायका`, `रहके ा`, `सकिन े`, `सरकारले े`, `। ू` ...). 11 is a
-FLOOR, not the total. These errors are valid Devanagari, so `unmapped` cannot flag them, and the
-true count is unknown. So the record says `verified: false` and, while the check below fails,
-`safe_to_chunk: false`. Fixing 008a's matra placement is a separate step.
+KNOWN DEFECT (recorded in every record): the converter is correct ("g]kfn" -> नेपाल), but the PDF's
+text extraction emits some `]` glyphs one position too far right, so "gk] fn" converts to the
+misspelling "नपे ाल". Step 008e repairs those transpositions in the Preeti source, but ONLY where
+the converted result is provably illegal Devanagari (a vowel sign straight after another one) and
+a one-glyph move removes it; ambiguous, doubled-glyph and merely-legal cases are left as they were.
+So damage remains in a way `unmapped` cannot flag (valid-looking Devanagari), and the record says
+`verified: false` and, while 008b or the misplaced-matra check finds damage, `safe_to_chunk: false`.
+(An earlier note blamed 008a's matra placement; that diagnosis was wrong and has been withdrawn.)
 """
 
 from __future__ import annotations
@@ -28,20 +28,31 @@ TEXT_SOURCE = "preeti_conversion"
 PAGE_REFUSED = "the converter's gates refused this page; text withheld, see the 007b record"
 
 KNOWN_DEFECTS = (
-    "008a places some matras wrongly (e.g. 'नपे ाल' for 'नेपाल'); the result is valid Devanagari "
-    "so `unmapped` cannot flag it, and the number of affected words is unknown. Converted, "
-    "NOT verified; do not chunk or embed until the matra placement is fixed and a human has "
-    "checked the text against the PDF."
+    "The PDF text layer has some glyphs in the wrong order (e.g. 'gk] fn' for 'g]kfn'); step 008e "
+    "repairs only the cases that are provably illegal and unambiguous, so scrambled words that "
+    "happen to be legal Devanagari, doubled signs and other damage may remain, and valid-looking "
+    "Devanagari cannot be flagged by `unmapped`. Converted, NOT verified; do not chunk or embed "
+    "until 008b rates the text clean, no misplaced matras remain, and a human has checked the "
+    "text against the PDF."
 )
-# The one hand measurement that found the defect, kept as data (not prose) with its date. It was
-# taken on this document by running 008b's detector on the converter's output.
+# The hand measurement that found the defect, kept as data (not prose) with its date. It was taken
+# on this document by running 008b's detector on the converter's output BEFORE step 008e's
+# repair; `after_008e` is the same measurement on the repaired output (a number to compare
+# against, not a promise: "clean" means 008b found no evidence, not that the text is correct).
 REFERENCE_MEASUREMENT = {
+    "label": "pre-008e",
     "measured_on": "2026-10-12",
     "body_sha256": "2582817bd6e27762df8d192873586ab70d34817d5de5c23900ba7af6976b9c2d",
     "detector_severity": "partial",
     "detector_reasons": ["known_bad_forms_found"],
     "known_bad_forms": {"नपे ाल": 2},
     "misplaced_matra_words_floor": 11,
+    "after_008e": {
+        "detector_severity": "clean",
+        "misplaced_matra_words_floor": 11,
+        "illegal_signs_remaining": 15,
+        "repairs_applied": 8,
+    },
 }
 
 # Dependent vowel signs (matras): ा .. ौ and the vocalic-l signs. A word can never START with one,
@@ -66,7 +77,7 @@ def is_empty_page(text: str) -> bool:
 def misplaced_matras(text: str) -> dict:
     """Count tokens with a matra that cannot be where it is; return the count and some examples.
 
-    Evidence of 008a's matra defect, in words ("नपे ाल" splits into "नपे" + "ाल"). It cannot see
+    Evidence of damage in the source text (see KNOWN DEFECT), in words ("नपे ाल" splits into "नपे" + "ाल"). It cannot see
     every misplacement, so the count is a floor.
     """
     tokens = text.split()
@@ -98,7 +109,11 @@ def convert_page(page: dict) -> dict:
     """
     original = page["text"]
     # 007b stores {font name: characters}; the converter wants the names as extra evidence.
-    result = preeti_to_unicode(original, font_names=sorted(page.get("fonts") or {}))
+    # repair_transpositions: step 008e's conservative source repair, run after the gates. It is a
+    # separate keyword on purpose; `assume_preeti` stays unused.
+    result = preeti_to_unicode(
+        original, font_names=sorted(page.get("fonts") or {}), repair_transpositions=True
+    )
     converted = result["converted"]
     empty = not converted and is_empty_page(original)
     text = result["text"] if converted else ""
@@ -120,6 +135,12 @@ def convert_page(page: dict) -> dict:
         "unmapped": dict(sorted(result["unmapped"].items())),
         "ambiguous_digit_tokens": result["ambiguous_digit_tokens"],
         "digit_bearing_tokens": result["digit_bearing_tokens"],
+        # 008e: what the repair changed (each with the source before/after), what it declined
+        # because two readings were possible, and how many provably illegal signs are still there.
+        "repairs_applied": len(result["repairs"]),
+        "repairs": result["repairs"],
+        "ambiguous_repairs": result["ambiguous_repairs"],
+        "illegal_signs_remaining": result["illegal_signs_remaining"],
     }
 
 
@@ -176,6 +197,7 @@ def build_record(
         "routed_because": reasons,
         "provenance": {
             "converter": "processing.legacy_text.preeti_to_unicode (step 008a)",
+            "source_repair": "processing.legacy_text.repair_transposed_signs (step 008e)",
             # Derived from what the converter reported, not a constant.
             "mode": "forced" if forced else "default_gated",
             "assume_preeti": forced,
@@ -188,6 +210,8 @@ def build_record(
         "failed_pages": failed,
         "empty_pages": empty,
         "char_count": sum(p["char_count"] for p in pages),
+        "repairs_applied": sum(p["repairs_applied"] for p in pages),
+        "illegal_signs_remaining": sum(p["illegal_signs_remaining"] for p in pages),
         "skipped_line_count": sum(len(reviewable_skipped_lines(p)) for p in pages),
         "pages": pages,
     }

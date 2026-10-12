@@ -36,10 +36,16 @@ CHAR_MAP: dict[str, str] = {
     # Consonants (full forms)
     "s": "क", "v": "ख", "u": "ग", "3": "घ",
     "r": "च", "5": "छ", "h": "ज",
+    # UNVERIFIED HYPOTHESIS (step 008e): in the passport directive the output shows a spurious ा
+    # after ण and ष ("प्रमाणापत्र", "विशेषा", "कारणावश" for कारणवश). That suggests `0f` is ण and
+    # `if` is ष as PAIRS, exactly as `If` -> क्ष already works. Do NOT act on this yet: the public
+    # Preeti charts conflict on where ष sits (variously `i`, `s`, `k`), so it must be checked
+    # against the font's own glyphs first.
     "6": "ट", "7": "ठ", "8": "ड", "9": "ढ", "0": "ण",
     "t": "त", "y": "थ", "b": "द", "w": "ध", "g": "न",
     "k": "प", "m": "फ", "a": "ब", "e": "भ", "d": "म",
     "o": "य", "/": "र", "n": "ल", "j": "व",
+    # (`i` -> ष: same unverified hypothesis as the comment above `0`; do not change without it.)
     "z": "श", "i": "ष", ";": "स", "x": "ह",
     "q": "त्र",
     # Half forms (consonant + halant) that can start a conjunct

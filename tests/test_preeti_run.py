@@ -325,3 +325,48 @@ def test_emptied_routes_does_not_delete_existing_records(tmp_path):
     (tmp_path / "processed" / "dom" / "run" / "quality" / "routes.json").write_text("{}", "utf-8")
     with pytest.raises(ExtractionError, match="refusing to delete"):
         run_cli(tmp_path, run_dir)
+
+
+# ----------------------------------------------------- step 008e: transposed-glyph repair ------
+
+SCRAMBLED_PAGE = PREETI_PAGE + "\nbx] fosf ;+zf]wg gk] fn ug{ ;lsg ] 5 ."
+
+
+def test_page_record_counts_the_transposition_repairs():
+    result = convert_page(page(1, SCRAMBLED_PAGE))
+    assert result["repairs_applied"] == 3
+    assert [r["line"] for r in result["repairs"]] == [3, 3, 3]
+    assert result["ambiguous_repairs"] == []
+    # PREETI_PAGE itself ends a line "...;/sf/n] ]" (a doubled े): not repairable, so still counted.
+    assert result["illegal_signs_remaining"] == 1
+    assert "देहायका" in result["text"] and "नेपाल" in result["text"] and "सकिने छ" in result["text"]
+    assert "नपे ाल" not in result["text"]
+
+
+def test_a_page_without_transpositions_reports_zero_repairs():
+    result = convert_page(page(1, PREETI_PAGE))
+    assert result["repairs_applied"] == 0 and result["repairs"] == []
+
+
+def test_repair_counts_are_summed_into_the_record_and_assume_preeti_stays_unused(monkeypatch):
+    calls = []
+
+    def spy(text, **kwargs):
+        calls.append(kwargs)
+        return preeti_to_unicode(text, **kwargs)
+
+    monkeypatch.setattr(preeti_apply, "preeti_to_unicode", spy)
+    record = record_of(page(1, SCRAMBLED_PAGE), page(2, PREETI_PAGE))
+    assert record["repairs_applied"] == 3
+    assert [p["repairs_applied"] for p in record["pages"]] == [3, 0]
+    assert all(call.get("repair_transpositions") is True for call in calls)
+    assert all(not call.get("assume_preeti") for call in calls)
+
+
+def test_unrepaired_damage_keeps_the_record_quarantined():
+    # The doubled े is not a transposition: it is reported, not repaired, and blocks chunking.
+    result = convert_page(page(1, PREETI_PAGE))
+    assert result["illegal_signs_remaining"] == 1
+    assert result["repairs_applied"] == 0
+    assert result["text"].splitlines()[1].endswith("सरकारले े")
+    assert quarantine([{"text": DAMAGED}], complete=True)["safe_to_chunk"] is False

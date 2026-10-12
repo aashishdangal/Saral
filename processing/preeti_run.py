@@ -113,9 +113,14 @@ def report(records: list[dict]) -> None:
         )
         check = r["damage_check"]
         print(
-            f"  008b damage check: {check['severity']} {check['reasons']} "
-            f"{check['known_bad_forms_found']}; misplaced matras: at least "
+            f"  008b damage check: {check['severity']} (clean = no evidence found, not 'correct') "
+            f"{check['reasons']} {check['known_bad_forms_found']}; misplaced matras: at least "
             f"{check['misplaced_matra_words']} word(s), e.g. {check['misplaced_matra_examples'][:6]}"
+        )
+        print(
+            f"  008e source repair: {r['repairs_applied']} transposed glyph(s) repaired; "
+            f"{r['illegal_signs_remaining']} provably illegal vowel sign(s) remain (not fixable "
+            "by a safe one-glyph move)"
         )
         print(
             f"  skipped lines to review (1-character footers excluded): {r['skipped_line_count']}"
@@ -124,7 +129,8 @@ def report(records: list[dict]) -> None:
         for p in r["pages"]:
             lines = [(line["line"], line["text"]) for line in reviewable_skipped_lines(p)]
             print(
-                f"  REVIEW p{p['page']}: unmapped {p['unmapped'] or 'none'}  "
+                f"  REVIEW p{p['page']}: repaired {p['repairs_applied']}, "
+                f"illegal signs left {p['illegal_signs_remaining']}, unmapped {p['unmapped'] or 'none'}  "
                 f"ambiguous digits {p['ambiguous_digit_tokens'] or 'none'}  "
                 f"skipped lines {lines or 'none'}"
             )
@@ -132,7 +138,7 @@ def report(records: list[dict]) -> None:
         "\nIn Preeti the key 5 is छ, so a bare '5' is either a number or a letter and only a\n"
         "human with the PDF can tell. A skipped line is raw Preeti left unconverted inside a\n"
         "converted page. Misplaced matras (such as 'नपे ाल') are valid Devanagari, so 'unmapped'\n"
-        "cannot flag them. This text is CONVERTED, NOT VERIFIED: check fees, dates and clause\n"
+        "cannot flag them (step 008e repairs only the provably illegal ones). This text is CONVERTED, NOT VERIFIED: check fees, dates and clause\n"
         "numbers against the source PDF. Tables are not recovered (their cells are raw Preeti)."
     )
 
