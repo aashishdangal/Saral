@@ -18,7 +18,7 @@ Each step links to its learning note. The planner updates this file at the end o
 - [x] 007a HTML text extraction (chrome removal, payload text, provenance) — [note](learning/007a-html-extraction.md)
 - [x] 007b PDF and .docx extraction, with font evidence for 008 — [note](learning/007b-document-extraction.md)
 - [x] 008a Preeti→Unicode converter (genuine legacy font, the one document) — [note](learning/008a-preeti-conversion.md)
-- [ ] 008b Wrong-Unicode repair: per-font remap + glyph-order fix (the `नपे ाल` case — see 008a findings)
+- [x] 008b Wrong-Unicode DETECTION + quarantine (repair deferred to 009 by OCR) — [note](learning/008b-unicode-damage.md)
 - [ ] 008c Route scans with a junk text layer to 009
 - [ ] 009 OCR — now MANDATORY: राहदानी ऐन २०७६ (the Act itself) is a scan with a junk text layer
 - [ ] 010 Dedup (hash + near-duplicate) and metadata tagging
@@ -64,31 +64,54 @@ Each step links to its learning note. The planner updates this file at the end o
 - [007a – Extracting text, and the filter that ate the fees](learning/007a-html-extraction.md)
 - [007b – Three ways a government PDF lies to you](learning/007b-document-extraction.md)
 - [008a – A font is not an encoding](learning/008a-preeti-conversion.md)
+- [008b – Damage you cannot undo](learning/008b-unicode-damage.md)
 
 ## Decisions
 - **No transliterator or translator subsystem** (decided 2026-10-10). Romanized Nepali queries ("passport kasari banaune") are handled with what we already build: `bge-m3` directly if it proves good enough, otherwise a hand-curated alias table for the few hundred service terms, plus optional LLM query normalisation, fused through the RRF machinery from step 015 as extra query variants rather than replacing the query. Rejected because Romanized Nepali has no standard spelling, so rule-based conversion fails on exactly the messy queries that need help, and the existing Python libraries target names/addresses.
 
 ## Next task when work resumes
-**Step 008b, the wrong-Unicode repair — and 008a found a lead that reshapes it.** 008a closed the
-genuine-Preeti case. What is left is the *dangerous* one: real Devanagari characters that are the wrong
-ones, so every automated script check passes and a RAG answer would quote it confidently
-(charter `2083_5_17` reads `नपे ाल` for नेपाल, `नागररक` for नागरिक; `नियमावली २०७७` reads `ननयमावली`).
+**Step 009, OCR — and 008b's corpus result makes it a BLOCKER, not the next item on a list.** 008b
+measured that **9 of the 12 documents with usable text are damaged (75%)**, and **not one Act, Rule,
+Procedure or citizen charter is clean**: राहदानी ऐन २०७६ is a scan with no text layer,
+नियमावली २०७७ / २०७७-१ / २०८१ are `severe`, and both citizen charters plus कार्यविधि २०७८ are
+`partial`. The only 3 clean documents are peripheral info sheets. So the passport legal corpus cannot
+answer questions today, and Phase 1's "50+ federal questions with correct citations" is unreachable
+until OCR repairs it.
 
-**The new lead: it may be substantially a glyph-ORDER problem, not only a bad `/ToUnicode` map.** While
-verifying 008a, some mis-converted words turned out to come from the *source*, not the converter: the
-stored Preeti text contains the token `bx]` (द‑ह‑े) where the document reads देहाय, and `kbf{` converts
-correctly in isolation but appears scrambled mid-page. pdfplumber emits glyphs in **drawing order, not
-logical order**. `नपे ाल` has exactly that signature — न प े ा ल is नेपाल with the glyphs
-re-sorted. So 008b should test the ordering hypothesis **before** building a per-font remap table: a
-reorder pass may fix more documents than a remap, and 007b already proved a font *with* a valid map
-still produced wrong text (see `font_resources.mixed_map_font_names`).
+**Proposed resequencing, for the developer to approve:** 009 moves ahead of 010 (dedup) and 011 (more
+spiders). Crawling more federal sites before OCR works would scale the same font problem rather than
+fix it, and dedup over quarantined text has little to work on.
 
-Also for 008b, inherited from 008a:
-- The `०`–`९` vs `0`–`9` digit mixing in `नियमावली २०८१` (`208१`) still needs a normalisation pass.
-- 008a's per-line bar leaves genuine Preeti lines under 8 characters unconverted, while the same `5`
-  mid-line becomes द. Revisit that inconsistency with the per-font evidence 008b will have.
-- 008a's thresholds are tuned on **one** document. A second Preeti document would be the cheapest way
-  to test them.
+**Start 009 with a one-page spike, not a pipeline.** Render page 1 of charter `2083_5_17` (born-digital,
+so it renders correctly) and OCR it with Tesseract `nep`. If OCR returns नेपाल and नागरिक where the
+text layer gives `नपे ाल` and `नागररक`, the quarantine-then-OCR plan is proven and the remaining
+work is mechanical. If it does not, the per-font glyph remap becomes unavoidable and should be scoped
+properly. Either way, 008c (route the no-text-layer scans) folds into this naturally — **5 documents
+already carry `insufficient_text`** and need no new detection work.
+
+**The consumer contract 009 must honour** (from 008b's docstrings): the damage verdict describes the
+*text layer* of a `body_sha256`, not the document. Today `severe` and `partial` both mean "do not chunk
+this text layer". Once 009 writes OCR text for the same hash, the chunker must prefer the repaired
+record, or a fixed document stays quarantined forever. And `severe` means "needs OCR verification",
+never "discard".
+
+Also still open, inherited:
+- The `०`–`९` vs `0`–`9` digit mixing in `नियमावली २०८१` (`208१`) needs a normalisation pass.
+- 008a's per-line bar leaves genuine Preeti lines under 8 characters unconverted while the same `5`
+  mid-line becomes द. Revisit when there is more Preeti evidence.
+- 008a's and 008b's thresholds are each tuned on a **single** document or corpus. A second Preeti
+  document, and any non-Nepali Devanagari (Phase 2, Madhesh), are the cheapest tests.
+
+**CORRECTED, and kept here because the wrong version was written in this file:** after 008a I recorded a
+lead that the wrong-Unicode problem "may be substantially a glyph-ORDER problem, not only a bad
+`/ToUnicode` map", and advised testing a reorder pass before building a remap. **008b measured it and
+that was wrong.** Ordering explains exactly **1 of 7** cases (`नपे ाल`). The other six are
+*substitutions* — ि overwritten by a copy of the preceding consonant (`नियमावली`→`ननयमावली`,
+`नागरिक`→`नागररक`, `पहिलो`→`पहहलो`, `अधिकारी`→`अधधकारी`) — and a substitution is
+**not recoverable from the text**, because `ननयमावली` is a valid Devanagari string. The lesson: a
+hypothesis that explains one vivid example is not thereby the general cause. Measuring it cost one
+short script.
+
 
 **Superseded, kept for the record — step 008 as originally scoped:** one step for "Preeti detection and
 conversion". 007b's evidence split it into three (genuine Preeti / plausible-but-wrong Unicode / scans
@@ -142,6 +165,62 @@ near-duplicate content (step 010) and large pages to chunk (step 012).
 - **The charter PDF is the step 008 test case:** born-digital (`%PDF-1.5`, 688,766 bytes, producer
   "Microsoft Word 2013") but **84 `/Font` references against only 4 `/ToUnicode` maps**, the classic
   signature of text that extracts as gibberish. No OCR needed; Preeti/legacy-font conversion is.
+
+## Findings from step 008b (wrong-Unicode detection, measured 2026-10-12)
+Detector + CLI in `processing/unicode_damage.py` / `unicode_damage_run.py`, sidecar at
+`data/processed/<host>/<run>/quality/unicode_damage.json` keyed by `body_sha256`. 42 tests; full suite
+416 passed / 1 skipped. **Detects only — it never repairs, and cannot return text.**
+- **THE HEADLINE: 9 of the 12 documents with usable text are damaged (75%).** 17 documents total:
+  3 clean, 5 `insufficient_text` (no text layer), 4 `partial`, 5 `severe`. The only clean three are
+  `Important information on ePassports`, `Documents required for Official/service/Diplomatic Passports`
+  and `सङ्गठनात्मक चित्रपट` — **peripheral info sheets. Not one Act, Rule, Procedure or charter.**
+- **Why repair is impossible from the text.** 6 of 7 measured corruptions are *substitutions*, not
+  reordering: ि (U+093F) is overwritten by a copy of the preceding consonant. `ननयमावली` is a
+  perfectly valid Devanagari string, so nothing in the text distinguishes it from a document that
+  genuinely reads that. Repair would be guessing; 009 repairs by going back to the source (OCR).
+- **The ि/े ratio is a strong corruption statistic and beats 007b's detector.** Both are common vowel
+  signs, so healthy Nepali keeps them comparable. Measured: healthy 1.0–2.4, damaged 0.08–0.42 — about
+  an order of magnitude apart. Threshold 0.6, with a 500-Devanagari-char floor. It catches **two
+  documents `suspect_encoding` missed**: Passport Brochure (0.12) and `नियमावली २०७७` (0.42).
+- **But the ratio provably misses PARTIAL damage, and that nearly fooled the planner.** Charter
+  `2083_5_17` scores a healthy **1.07** and reads `नागररक` 25 times. The planner's brief asserted 5
+  healthy documents on ratio evidence; only 3 are. Two charters (1.07) and `कार्यविधि २०७८` (1.13)
+  are damaged — `नागररक` ×46 in कार्यविधि alone. **The lexicon, the signal the planner nearly treated
+  as secondary, is what caught them.** When one signal passes and another fails, the failing one is the
+  information.
+- **Three signals of deliberately different strength, all returned as evidence:** the ि/े ratio (bulk,
+  misses partial damage); `known_bad_forms`, 8 corruption forms **observed in our own corpus**, each
+  commented with its source document (precise, but only knows what it has seen); and
+  `doubled_consonants_per_1000`, measured at 12–30 across **both** healthy and damaged documents, so it
+  **does not separate them** and never decides — reported anyway, because a measured-and-rejected signal
+  is worth recording.
+- **`KNOWN_BAD_FORMS` is a `tuple`, not a `dict`.** It began as wrong→intended mapping, which is a
+  ready-made repair table a later step could `str.replace` with — exactly the guessing this step
+  refuses. Intended spellings now live in comments. A structure that cannot be misused beats a
+  convention saying do not misuse it.
+- **The zero-`े` trap.** 500+ Devanagari chars with no `े` at all left the ratio undefined and fell
+  through to **`clean`**. Implausible for real Nepali prose, so the absence is itself evidence; now
+  `partial` with reason `no_e_matra_to_compare`. A missing-data path had quietly become the unsafe answer.
+- **False positives are the expensive direction and are bounded.** A wrong flag quarantines real
+  government content, so `severe` is documented to mean **"needs OCR verification", not "discard"** —
+  the cost is one OCR pass. Independent check over ~120 healthy HTML records: **0 lexicon hits, 0 ratio
+  fires**, ratios 1.35–2.4. `MIN_E_MATRA_FOR_SEVERE = 15` stops a document near the floor being
+  quarantined on counting noise. Boundary verified: ratio exactly 0.60 does **not** fire.
+- **Sidecar, not mutation.** Re-running extraction would wipe fields added to its records, so the verdict
+  lives beside them and joins on `body_sha256` (the content hash CLAUDE.md already requires). Writes are
+  idempotent — sorted keys, no timestamps, temp-file + `os.replace`; SHA-256 identical across three runs,
+  and 007b's records verified untouched by mtime.
+- **Consumer contract for 010/012/013:** the verdict describes the **text layer** of a hash, not the
+  document. Today `severe` and `partial` both mean "do not chunk this text layer". Once 009 writes OCR
+  text for the same hash, the chunker must prefer the repaired record or a fixed document stays
+  quarantined forever.
+- `tables` are deliberately **not** scanned separately: 007b established `tables_included_in_text: true`,
+  so the page text already contains the cells and a second scan would double-count. Recorded so nobody
+  "fixes" it later.
+- **Stated limits:** the lexicon only knows its 8 forms; thresholds are calibrated on **Nepali only**
+  (Hindi/Maithili/Bhojpuri differ, Phase 2 brings Madhesh, unmeasured); a long list of proper nouns might
+  score under 0.6 while being fine (untested). CLI closes with **"no flag means 'no evidence found',
+  NOT 'verified clean'"**, pinned by a test.
 
 ## Findings from step 008a (Preeti conversion, measured 2026-10-12)
 Converter + detector as pure functions in `processing/legacy_text.py`, table in `processing/preeti_map.py`.
