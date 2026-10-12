@@ -14,7 +14,7 @@ Each step links to its learning note. The planner updates this file at the end o
 - [x] 005 First Scrapy spider for one federal site, raw storage with crawl dates — [note](learning/005-first-spider.md) · [targets](crawl-targets.md)
 - [x] 005b Flight-payload URL discovery + page title hints — [note](learning/005b-crawler-discovery.md)
 - [x] 005c Asset-subdomain documents (the Acts and charter PDFs) — [note](learning/005c-asset-documents.md)
-- [ ] 006 Page filtering (keep service info, skip news/galleries/tenders)
+- [x] 006 Page filtering (keep service info, skip news/galleries/tenders) — [note](learning/006-page-filtering.md)
 - [ ] 007 HTML and PDF text extraction
 - [ ] 008 Preeti detection and Unicode conversion
 - [ ] 009 OCR for scanned high-value PDFs
@@ -57,12 +57,18 @@ Each step links to its learning note. The planner updates this file at the end o
 - [005 – First spider: polite, verified raw storage](learning/005-first-spider.md)
 - [005b – Finding what link-following cannot see](learning/005b-crawler-discovery.md)
 - [005c – Fetching the documents, not just the pages](learning/005c-asset-documents.md)
+- [006 – Deciding what is worth keeping](learning/006-page-filtering.md)
 
 ## Decisions
 - **No transliterator or translator subsystem** (decided 2026-10-10). Romanized Nepali queries ("passport kasari banaune") are handled with what we already build: `bge-m3` directly if it proves good enough, otherwise a hand-curated alias table for the few hundred service terms, plus optional LLM query normalisation, fused through the RRF machinery from step 015 as extra query variants rather than replacing the query. Rejected because Romanized Nepali has no standard spelling, so rule-based conversion fails on exactly the messy queries that need help, and the existing Python libraries target names/addresses.
 
 ## Next task when work resumes
-**Step 006, page filtering.** 005c is done: the documents are in the corpus (see its findings below).
+**Step 007, HTML and PDF text extraction.** 006 is done, so extraction has a work list: 119 kept items
+(112 service + 7 context) and 32 skipped, each with a reason. Two things 006 proved that 007 must honour:
+**content lives in three places** on this site (the DOM, the Next.js flight payload, and PDFs on the
+asset host), so a DOM-only extractor would silently lose the office contacts on `/concurrent-locations`;
+and the seven legal pages carry no text of their own, so their citation URL and their content come from
+different places.
 
 <details>
 <summary>Step 005c as planned, for the record (completed 2026-10-12)</summary>
@@ -100,6 +106,42 @@ near-duplicate content (step 010) and large pages to chunk (step 012).
 - **The charter PDF is the step 008 test case:** born-digital (`%PDF-1.5`, 688,766 bytes, producer
   "Microsoft Word 2013") but **84 `/Font` references against only 4 `/ToUnicode` maps**, the classic
   signature of text that extracts as gibberish. No OCR needed; Preeti/legacy-font conversion is.
+
+## Findings from step 006 (page filtering, measured 2026-10-12)
+Classified all 151 rows of run `2026-10-12T032237Z`: **112 `keep_service`, 7 `keep_context`, 32 `skip`**,
+every row with a reason code. Output is `data/processed/<domain>/<run>/classification.jsonl`, which is
+**metadata, not deletion** - `data/raw/` is never touched, so a wrong rule is reversible. Byte-identical
+across two runs (same SHA-256), and the record count is asserted against the manifest.
+- **Three classes, not a boolean** (developer's decision, 2026-10-12): `keep_service` answers a citizen's
+  question; `keep_context` is department background, **capped at 10% of kept items** (currently 7 of 119,
+  5.9%, so the cap has never bitten); `skip` carries the reason why.
+- **The rule that saved the legal corpus:** a page with almost no text but an **embedded document** is
+  `keep_service` / `shell_with_document`, and that check runs *before* any text threshold. Seven pages -
+  both charters and five legal texts - are exactly that shape, so the obvious "too little text -> skip"
+  rule would have deleted every law we have. Pinned by a regression test.
+- **Content lives in three places** (DOM, flight payload, PDF), and the filter must count payload text:
+  `/concurrent-locations` has **917 DOM chars - below the 960 chrome baseline** - yet 66,776 payload chars
+  holding real office phone numbers, so its keep rests *entirely* on the payload signal. By contrast
+  `/pages/district_list` and `/pages/mission_list` have chrome-only payloads: **measurably empty**, their
+  data fetched client-side by JS we do not have. **TODO: find that data API** (step 011 or later).
+- **Thresholds are narrow and per-site.** Chrome baselines are ~960 DOM / ~24,300 payload chars; the
+  margins are +200 DOM / +3,000 payload. The largest *empty* page is +41 DOM / +2,202 payload; the
+  smallest *real* page is +716 DOM. Calibrated on one site of fifteen, and the configured chrome (960)
+  is *above* the observed minimum (917), so it is an estimate, not a measured floor. Rules and baselines
+  live in `processing/site_rules.toml`; an unconfigured site is a hard error, never a default.
+- **`broken_source_link` is not a standalone signal.** `verification1.nepalpassport.gov.npundefined/`
+  appears in the `og:image` of **14** pages, including ones with real content and the legal pages, so it
+  only counts when the page is *also* empty. A naive rule there would have skipped the Acts. The two
+  pages it does skip are `/pages/np-public-holidays-2082` and `/pages/Self-publishing`, whose documents
+  the government site links with a literal `undefined`.
+- **5 of the 22 documents are staff property-declaration forms** ("ka.sa.mu", "Property Details") -
+  government HR paperwork, not citizen services - skipped by the developer's decision.
+- **Ground truth: `eval/filter_labels.jsonl`**, 151 hand-authored labels with reasons. Agreement is
+  **151/151, precision and recall 1.000 on all three classes - but this is in-sample, not held-out**:
+  the labels were authored from the same run, and the config was chosen with the labels visible. It
+  measures that the rules encode the stated criteria, not that they generalise. The honest test is site
+  two (step 011).
+- Tests: 206 passed, 1 skipped (opt-in real-model test); ruff clean.
 
 ## Findings from step 005c (asset documents, measured 2026-10-12)
 Run `2026-10-12T032237Z`, finished naturally in **297 s**: 151 items, 167 requests, 151x200, 12x307,

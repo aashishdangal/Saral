@@ -1,0 +1,89 @@
+# Per-site filtering rules for processing/filtering.py.
+#
+# Why TOML (not Python, not YAML): requirements.txt does not pin PyYAML, and tomllib is in the
+# standard library. Adding a site = adding a block here, no code change.
+#
+# Rules run top to bottom, FIRST MATCH WINS, before any text-based signal. Each rule has:
+#   label            keep_service | keep_context | skip
+#   reason           a short code that ends up in classification.jsonl
+#   path_regex       optional, searched in the URL path
+#   title_regex      optional, searched in the title_hint (the name the site's own menu gives)
+#   except_title_regex  optional: if this matches the title, the rule is NOT applied and the
+#                    item falls through to the next rule / the content signals.
+# If both path_regex and title_regex are given, both must match. Use TOML literal strings
+# ('...') so backslashes need no escaping.
+#
+# How a future site expresses "skip news-as-news, keep a dated notice that defines a fee"
+# (the IRD finding from step 005): skip the section but carve out by title, e.g.
+#
+#   [[sites."ird.gov.np".rules]]
+#   label = "skip"
+#   reason = "skip_section"
+#   path_regex = '^/(news|notices)'
+#   except_title_regex = '(?i)fee|rate|penalty|required documents|शुल्क|दर|कागजात'
+#
+# Titles that match the carve-out then reach the content signals and are kept like any page.
+
+[sites."nepalpassport.gov.np"]
+# Share of kept items that may be keep_context (developer decision 2026-10-12).
+context_allowance = 0.10
+
+# Chrome = the menu/footer every page carries. Measured on the 2026-10-12 run: an empty page
+# has 936 visible-DOM characters and ~24,200 payload characters. "Has content" must mean
+# MORE than this, so the baseline is subtracted before the margin test.
+chrome_dom_chars = 960
+chrome_payload_chars = 24300
+# Excess over the baseline needed to count as content. Smallest empty page we must reject:
+# /pages/np-public-holidays-2082 (+41 DOM, +2,202 payload). Smallest real page we must accept:
+# /pages/ISO-9001-2015 (+716 DOM). So 200 DOM / 3000 payload sit in the gap.
+content_dom_margin = 200
+content_payload_margin = 3000
+
+# --- staff paperwork: government HR forms, not citizen services (5 files in /uploads/) ---
+[[sites."nepalpassport.gov.np".rules]]
+label = "skip"
+reason = "staff_paperwork"
+title_regex = '(?i)ka\.sa\.mu|Property Details'
+
+# --- department background we keep for context (capped at the allowance in code) ---
+[[sites."nepalpassport.gov.np".rules]]
+label = "keep_context"
+reason = "department_background"
+title_regex = 'सङ्गठनात्मक चित्रपट'
+
+[[sites."nepalpassport.gov.np".rules]]
+label = "keep_context"
+reason = "department_background"
+path_regex = '^(/(ne|en))?/(staffs|former-director-generals|pages/introduction-of-dop)/?$'
+
+# Policy pages are background, not service content. This is a HUMAN decision (developer,
+# 2026-10-12: "intro + org chart plus roughly 10% for additional context"), not a measured
+# threshold: by text size these pages look like any other content page.
+[[sites."nepalpassport.gov.np".rules]]
+label = "keep_context"
+reason = "department_background"
+path_regex = '^(/(ne|en))?/pages/(ISO-9001-2015|privacy-policy)/?$'
+
+# --- sections that are not citizen service information ---
+[[sites."nepalpassport.gov.np".rules]]
+label = "skip"
+reason = "homepage_navigation"
+path_regex = '^(/(ne|en))?/?$'
+
+[[sites."nepalpassport.gov.np".rules]]
+label = "skip"
+reason = "skip_section"
+path_regex = '^(/(ne|en))?/(gallery|blogs|news-and-events|press-and-notice|suggestion-form|pages/page-5)(/|$)'
+
+# /downloads is only a listing; the 17 documents it links are fetched and kept on their own.
+[[sites."nepalpassport.gov.np".rules]]
+label = "skip"
+reason = "listing_page"
+path_regex = '^(/(ne|en))?/downloads/?$'
+
+# --- sections that are service content by construction ---
+# /process/ is a FAQ where the page title is the question (88 pages on the 2026-10-12 run).
+[[sites."nepalpassport.gov.np".rules]]
+label = "keep_service"
+reason = "service_section"
+path_regex = '^(/(ne|en))?/process/'

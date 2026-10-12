@@ -65,15 +65,24 @@ def _json_string(raw: str) -> str:
         return raw
 
 
-def payload_links(html: str) -> list[DiscoveredLink]:
-    found: dict[str, DiscoveredLink] = {}
+def payload_chunks(html: str) -> list[str]:
+    """Every flight chunk of the page, decoded once. Shared by link discovery (this module)
+    and by processing/filtering.py, which measures how much text the payload carries, so there
+    is only one decoder to keep correct."""
+    chunks: list[str] = []
     for match in _PUSH_RE.finditer(html):
         try:
             # The chunk is a JS string literal; JSON string syntax is close enough to decode it.
             # strict=False tolerates raw control characters.
-            chunk = json.loads(match.group(1), strict=False)
+            chunks.append(json.loads(match.group(1), strict=False))
         except ValueError:
             continue
+    return chunks
+
+
+def payload_links(html: str) -> list[DiscoveredLink]:
+    found: dict[str, DiscoveredLink] = {}
+    for chunk in payload_chunks(html):
         for name, link in _MENU_ITEM_RE.findall(chunk):
             url = _json_string(link).strip()
             if _skip(url) or url in found:
