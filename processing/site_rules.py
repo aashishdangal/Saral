@@ -198,3 +198,48 @@ def load_document_settings(domain: str, path: Path = DEFAULT_RULES_PATH) -> Docu
     if data["suspect_min_letters"] < 0:
         raise SiteConfigError(f"Site {domain!r}: suspect_min_letters must be >= 0")
     return DocumentSettings(**{key: data[key] for key in DOCUMENT_KEYS})
+
+
+# ------------------------------------------------------------------- dedup settings ------------
+
+DEDUP_KEYS = (
+    "near_duplicate_jaccard",
+    "shingle_words",
+    "min_shingles",
+    "expected_shared_blocks",
+    "expected_shared_chars",
+)
+
+
+@dataclass(frozen=True)
+class DedupSettings:
+    """Settings for processing/dedup.py, from the [sites."<domain>".dedup] table."""
+
+    near_duplicate_jaccard: float  # a pair at or above this similarity is REPORTED (never merged)
+    shingle_words: int  # words per shingle when comparing texts
+    # A record with fewer shingles than this is too short to compare (a title or a date line).
+    min_shingles: int
+    # GUARD: the shared-block set 007a wrote must be the one this plan was calibrated on.
+    expected_shared_blocks: int
+    expected_shared_chars: int
+
+
+def load_dedup_settings(domain: str, path: Path = DEFAULT_RULES_PATH) -> DedupSettings:
+    with path.open("rb") as handle:
+        site = tomllib.load(handle).get("sites", {}).get(domain)
+    data = (site or {}).get("dedup")
+    if data is None:
+        raise SiteConfigError(f'No [sites."{domain}".dedup] table in {path}.')
+    missing = [key for key in DEDUP_KEYS if key not in data]
+    if missing:
+        raise SiteConfigError(f"Site {domain!r} dedup settings are missing: {', '.join(missing)}")
+    if not 0 < data["near_duplicate_jaccard"] <= 1:
+        raise SiteConfigError(f"Site {domain!r}: near_duplicate_jaccard must be in (0, 1]")
+    if data["shingle_words"] < 1:
+        raise SiteConfigError(f"Site {domain!r}: shingle_words must be >= 1")
+    if data["min_shingles"] < 1:
+        raise SiteConfigError(f"Site {domain!r}: min_shingles must be >= 1")
+    for key in ("expected_shared_blocks", "expected_shared_chars"):
+        if data[key] < 0:
+            raise SiteConfigError(f"Site {domain!r}: {key} must be >= 0")
+    return DedupSettings(**{key: data[key] for key in DEDUP_KEYS})

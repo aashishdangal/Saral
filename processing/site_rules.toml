@@ -107,6 +107,28 @@ suspect_min_letters = 50
 # where some characters sit in map-less fonts but the flag did not fire.
 suspect_no_to_unicode_char_share = 0.5
 
+# --- dedup (processing/dedup.py): exact copies, one canonical shared body, near-duplicate REPORT ---
+[sites."nepalpassport.gov.np".dedup]
+# Two records whose page-specific text has at least this word-shingle Jaccard similarity are listed
+# in plan.json for a person to look at. They are NEVER merged automatically: several citizen
+# charters look like differently-dated versions of one document, and merging would keep the wrong
+# fee. CHOSEN (judgement), looking at the 2026-10-12 distribution: of the records long enough to
+# compare, 5 pairs score 0.3 or more (0.39 to 0.63); 0.5 keeps the 4 that read as one document.
+near_duplicate_jaccard = 0.5
+# Words per shingle. CHOSEN (judgement): 3 words is long enough that sharing a shingle means
+# sharing wording, short enough to survive small edits such as a changed date or fee.
+shingle_words = 3
+# Records with fewer shingles than this are not compared. MEASURED: on the 2026-10-12 run 77 of 119
+# records have under 20 shingles (an FAQ title, "No contents found.", an "Updated: <date>" line);
+# without a floor 39 pairs scored a perfect 1.0, which is identity of a stub, not duplication of
+# content. The exact value is CHOSEN: any bar from 20 to 50 gives the same four pairs at 0.5.
+min_shingles = 20
+# GUARD for dedup_run: the shared-block set 007a wrote on the 2026-10-12 run. MEASURED, not chosen:
+# 549 distinct blocks and 69,999 characters, all at page share 0.6378 or 0.6457. If 007a produces
+# a different set, the canonical-copy rule has not been checked for it, so the run refuses.
+expected_shared_blocks = 549
+expected_shared_chars = 69999
+
 # --- staff paperwork: government HR forms, not citizen services (5 files in /uploads/) ---
 [[sites."nepalpassport.gov.np".rules]]
 label = "skip"

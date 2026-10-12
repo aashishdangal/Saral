@@ -24,7 +24,8 @@ Each step links to its learning note. The planner updates this file at the end o
 - [x] 009b Fee-table dual-source cross-check (worksheet for a human; no fee is auto-publishable) — [note](learning/009b-fee-tables.md)
 - [x] 008d Applied 008a's converter to राहदानी निर्देशिका २०७१ — converted but QUARANTINED (`safe_to_chunk: false`) — [note](learning/008d-preeti-applied.md)
 - [x] 008e Repaired transposed `]`/`{` glyphs in the SOURCE (not 008a's matra placement — that diagnosis was withdrawn) — [note](learning/008e-transposed-glyphs.md)
-- [ ] 010 Dedup (hash + near-duplicate) and metadata tagging
+- [x] 010a Dedup: canonical copy of the shared body, fail-closed routing, near-duplicate report — [note](learning/010a-dedup.md)
+- [ ] 010b Metadata tagging (office name, government level, language, document type)
 - [ ] 011 Spiders for remaining federal sites
 
 ### RAG
@@ -73,6 +74,7 @@ Each step links to its learning note. The planner updates this file at the end o
 - [008e – Repairing transposed glyphs in the source](learning/008e-transposed-glyphs.md)
 - [009b – Two imperfect readers](learning/009b-fee-tables.md)
 - [009 – OCR: going back to the pixels](learning/009-ocr.md)
+- [010a – Dedup: one copy of each text, and a human for the rest](learning/010a-dedup.md)
 
 ## Decisions
 - **No transliterator or translator subsystem** (decided 2026-10-10). Romanized Nepali queries ("passport kasari banaune") are handled with what we already build: `bge-m3` directly if it proves good enough, otherwise a hand-curated alias table for the few hundred service terms, plus optional LLM query normalisation, fused through the RRF machinery from step 015 as extra query variants rather than replacing the query. Rejected because Romanized Nepali has no standard spelling, so rule-based conversion fails on exactly the messy queries that need help, and the existing Python libraries target names/addresses.
