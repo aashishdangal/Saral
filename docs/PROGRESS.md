@@ -21,9 +21,9 @@ Each step links to its learning note. The planner updates this file at the end o
 - [x] 008b Wrong-Unicode DETECTION + quarantine (repair deferred to 009 by OCR) — [note](learning/008b-unicode-damage.md)
 - [x] 008c Route each document to ocr / preeti_convert / usable — [note](learning/008c-document-routing.md)
 - [x] 009 OCR of the 12 routed documents (157 pages) — [note](learning/009-ocr.md)
-- [ ] 009b Fee tables from the OCR'd documents (OCR flattens them to prose; blocks quoting any fee)
+- [x] 009b Fee-table dual-source cross-check (worksheet for a human; no fee is auto-publishable) — [note](learning/009b-fee-tables.md)
 - [x] 008d Applied 008a's converter to राहदानी निर्देशिका २०७१ — converted but QUARANTINED (`safe_to_chunk: false`) — [note](learning/008d-preeti-applied.md)
-- [ ] 008e Fix 008a's matra placement, then re-run 008d until 008b rates the output `clean` (blocks indexing the Preeti document)
+- [x] 008e Repaired transposed `]`/`{` glyphs in the SOURCE (not 008a's matra placement — that diagnosis was withdrawn) — [note](learning/008e-transposed-glyphs.md)
 - [ ] 010 Dedup (hash + near-duplicate) and metadata tagging
 - [ ] 011 Spiders for remaining federal sites
 
@@ -70,72 +70,81 @@ Each step links to its learning note. The planner updates this file at the end o
 - [008b – Damage you cannot undo](learning/008b-unicode-damage.md)
 - [008c – Routing documents: four situations that looked like one](learning/008c-document-routing.md)
 - [008d – Applying the Preeti converter, and quarantining its output](learning/008d-preeti-applied.md)
+- [008e – Repairing transposed glyphs in the source](learning/008e-transposed-glyphs.md)
+- [009b – Two imperfect readers](learning/009b-fee-tables.md)
 - [009 – OCR: going back to the pixels](learning/009-ocr.md)
 
 ## Decisions
 - **No transliterator or translator subsystem** (decided 2026-10-10). Romanized Nepali queries ("passport kasari banaune") are handled with what we already build: `bge-m3` directly if it proves good enough, otherwise a hand-curated alias table for the few hundred service terms, plus optional LLM query normalisation, fused through the RRF machinery from step 015 as extra query variants rather than replacing the query. Rejected because Romanized Nepali has no standard spelling, so rule-based conversion fails on exactly the messy queries that need help, and the existing Python libraries target names/addresses.
 
 ## Next task when work resumes
-**Recommended next: 010, dedup + near-duplicate detection and metadata tagging.** It is unblocked:
-009's OCR text is trustworthy enough to dedup, and it does not depend on 008e. Federal circulars get
+**Recommended next: 010, dedup + near-duplicate detection and metadata tagging.** It is unblocked and
+independent of everything below: 009's OCR text is trustworthy enough to dedup. Federal circulars get
 reposted across sites, so 010 keeps one canonical copy and records the other URLs.
 
-**Two things are DONE since this was last written.** 009 OCR'd all 12 routed documents (157 pages,
-no failures): charter 2083_5_17 now reads `नागरिक` 25 times and `नागररक` 0 times, the exact inverse
-of 008b's measurement, and राहदानी ऐन २०७६ yields 13,092 Devanagari characters where its text layer
-had none. 008d then ran 008a's converter on the one Preeti document — see the quarantine below.
+**Done since this was last written: 008e and 009b.**
 
-**008e is the new blocker for the Preeti document, and the reason is worth remembering.** Running
-**008b's own detector on 008d's output** returns `partial` — the severity that means "do not chunk
-this text layer" — because the converted law contains `नपे ाल` ×2, one of 008b's own corpus-observed
-`KNOWN_BAD_FORMS`. `नेपाल` itself comes out misspelled, and at least 19 words carry misplaced matras
-(a floor, not a total). **Our converter emits the same class of defect it was built to repair.** The
-converter's `unmapped` counter saw none of it: it counts characters it REFUSED to map (9 here), while
-these errors are characters mapped confidently into the wrong position, which stay valid Devanagari.
-So the record is `verified: false` and `safe_to_chunk: false`, computed live from 008b's verdict
-rather than asserted, and the document does not enter the index until 008e fixes the placement and a
-human checks the text against the PDF.
+**008e repaired transposed glyphs in the source, and the Preeti document is STILL quarantined.**
+The earlier diagnosis in this file — "fix 008a's matra placement" — **was wrong and has been
+withdrawn**. The converter maps correctly (`g]kfn` -> नेपाल, plus six other words tested). The real
+cause is the PDF's text extraction emitting some Preeti glyphs transposed, with `]` one position too
+far right; the same document holds both `g]kfn` and the scrambled `gk]`. The repair fires only where
+the converted result is **provably illegal** Devanagari and leaves ambiguous cases alone: 8 words
+fixed, `नपे ाल` now 0 occurrences against `नेपाल` x19. Misplaced-matra words 19 -> 11 (a floor);
+15 illegal signs remain. **008b now reports `clean` and `safe_to_chunk` is still false**, because
+`clean` means "no evidence found" and 11 mangled words remain. That is the system working.
 
-**009b, fee tables, still blocks any answer that quotes a fee.** OCR flattened the charter's fee
-table into prose and not one fee table was parsed from the 157 pages (`tables_recovered: false`,
-reason `ocr_flattens_tables`). The Preeti document's tables are likewise unusable
-(`table_text_is_unconverted_preeti`). Fees are the highest-stakes content in the project: do not let
-one reach an answer until 009b exists. 007b's pdfplumber table extraction still works on the
-born-digital documents whose *layout* is fine even where the characters were wrong — likely starting
-point.
+**The open question that still blocks indexing the Preeti document.** Its output reads
+`प्रमाणापत्र`, `विशेषा` and `कारणावश` — a spurious ा after ण and ष — which suggests `0f` should map
+to ण and `if` to ष as **pairs**, exactly as `If` -> क्ष already does. The public Preeti charts
+**conflict** on where ष sits (variously `i`, `s`, `k`), so this was NOT acted on; it needs checking
+against the font's own glyphs, which is a few minutes' work with Preeti installed. The hypothesis and
+its evidence are recorded in comments beside the two entries in `processing/preeti_map.py`. These
+errors are legal Devanagari, so neither the repair nor 008b can see them — probably why the document
+is untrustworthy despite `clean`. Settle this, re-run 008d, then have a human compare the text with
+the PDF before chunking it.
 
-**A cross-cutting normalisation constraint, for step 015 (keyword search) and the query path:** 009
-strips ZWNJ/ZWJ before NFC, but `extract_html.normalize_text` does NFC only and keeps them. HTML text
-and OCR text can therefore differ on a joiner, and **user queries must be normalised exactly as the
-documents are, or exact and keyword matching will silently disagree.** One shared normalisation
-function, applied everywhere, is the fix.
+**009b made fees usable the only safe way: as a cross-check worksheet, not an extractor.** Cropping
+each table cell and OCR'ing it recovers the structure but **gets the money wrong** — OCR
+systematically misreads ५ as २, and once turned `रु.२५,०००` into `रु.२२५,०००`. The 007b text layer is
+the opposite: 008b's corruption wrecks its *letters* and leaves its *digits* intact. So every cell now
+carries BOTH readings, every disagreement is flagged, and no code path prefers a source. Measured:
+4,260 cells over 7 documents, 118 digit disagreements, **every document `safe_to_publish: false`** and
+only **2 of 71 tables** with no disagreement at all (`d60f6327` p11 t7 and p12 t9) — and even those
+are `verified: false`.
 
-**Deliberate decisions from 008d, so they are not "fixed" by mistake:**
-- One line of real law, `;lsg ] 5 .` (forced conversion gives `सकिन े छ ।`, a clause ending, stray
-  matra included), stays **verbatim** inside the converted page rather than being blanked. Deleting a
-  clause line from a law to tidy our output is worse than leaving it visibly unconverted, and
-  `safe_to_chunk: false` already stops it reaching an embedding. It is listed in `skipped_lines`.
-- A page counts as empty only if it has **no letters at all**, not by a character threshold. The
-  earlier `EMPTY_PAGE_CHARS = 10` was dangerous in the quiet direction: 008a's own floor is 8
-  characters, so a genuine 8-9 character Preeti heading would have failed to convert and then been
-  filed as "empty", silently dropping text from a law.
-- In Preeti `5` is **छ** and `3` is **घ**. A bare `5` (8 of them here) is undecidable between number
-  and letter without the PDF, and `घ` is exactly how Nepali clauses are lettered, so the bare `1`/`2`/`3`
-  lines left alone as page numbers are a judgement call, not a free default.
+**THE FEE TASK FOR A HUMAN, and the only thing that unblocks quoting a fee:** open the digital
+charter `aca3d4e4`'s **page-5 fee table** — structure reliable (0.0 `no_cell`), 6 digit disagreements
+all in the fee columns, each with both readings — settle each against the source PDF, and put the
+confirmed figures in hand-curated `content/` as CLAUDE.md requires for federal service pages. Until
+that happens **no fee may reach an answer.** The one-liner that lists those six cells is in the 009b
+learning note.
 
-**Known gap inherited from 009:** the OCR index is written only at the end of a run, so a crash leaves
-record files that no index names, and such an orphan still claims `supersedes_text_layer: true`.
+**A correction worth keeping, because the wrong version was published here.** The "letters cannot
+change an amount" assumption behind 009b's first gate was the planner's and it was wrong:
+`१५ दिन` vs `१५ महिना` (days vs months), `निःशुल्क` vs `शुल्क` (free vs chargeable) and
+`पाँच सय` vs `सात सय` (500 vs 700 in words) all classified as "letters differ" and **passed the gate
+as safe to publish**. Any disagreement now blocks it. Likewise, normalising digits had hidden
+`१.५%` vs `१५%` (a factor of ten) and collapsed the range `१०-१५` into `१०१५`.
 
-**Two defects review caught in 009, kept because they are the instructive kind.** A truncated
-`routes.json` parses as `{}`, which emptied the work list and made the stale-record cleanup delete
-*every* OCR record - eight minutes of work, silently. And a page where Tesseract exits 0 with empty
-output was recorded as `status: "ok"`, which would have replaced a damaged text layer with nothing
-while marking the document `complete`. Both fixed. The lesson: in a pipeline whose records claim to
-supersede earlier ones, "succeeded with no output" is the most dangerous state there is.
+**Two lessons from this round, both from review finding real defects:**
+- **A safety check must be asked of the repair's OUTPUT, not just its trigger.** Fuzzing found 008e's
+  first version turning `प्रेास` into `पे्रास` — a different kind of invalid Devanagari — and counting
+  it a success, because the acceptance test reused the trigger's narrow definition of "legal".
+- **A test that cannot fail is worse than no test.** Two 008e tests asserted guards with fixtures that
+  would have passed with the guard removed; 009b's "no chosen value" test was a deny-list that would
+  have passed if someone added a `best` or `resolved` key. Exact key-set assertions replaced it.
 
-**Forms OCR worst of all:** the MRP application form has 21% of its words below confidence 60, and
-`DISTRICT VERIFICATION SAMPLE` is in the OCR set on the strength of a single lexicon hit in 423
-Devanagari characters.
+**Known gaps left deliberately:** the OCR index is written only at the end of a run, so a crash leaves
+orphan records that no index names while still claiming `supersedes_text_layer: true`; `2167b70c`'s six
+tables are 50-60% `no_cell`, so their row/column coordinates are artefacts and their 21 digit
+disagreements are probably mostly grid noise; and the cell comparison still cannot see currency marks,
+units, brackets, punctuation outside digit runs, line breaks or word order.
+
+**A cross-cutting normalisation constraint for step 015 (keyword search) and the query path:** 009
+strips ZWNJ/ZWJ before NFC, but `extract_html.normalize_text` does NFC only and keeps them, so HTML
+and OCR text can differ on a joiner. **User queries must be normalised exactly as the documents are**,
+or exact and keyword matching will silently disagree. One shared normalisation function is the fix.
 
 Also still open, inherited:
 - The `०`–`९` vs `0`–`9` digit mixing in `नियमावली २०८१` (`208१`) needs a normalisation pass.

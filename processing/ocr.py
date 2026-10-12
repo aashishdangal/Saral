@@ -128,17 +128,22 @@ def normalise_text(text: str) -> str:
 # --------------------------------------------------------------------------- Tesseract ----------
 
 
-def run_tesseract(png: bytes, dpi: int) -> str:
+def run_tesseract(png: bytes, dpi: int, psm: int | None = None) -> str:
     """The ONE place that starts the Tesseract binary (tests monkeypatch this). Returns TSV text.
 
     TSV rather than plain text because it carries a confidence per word. The TSV mode is switched
     on with `-c tessedit_create_tsv=1` instead of the `tsv` config name: that name lives in a
     `configs/` folder which our tessdata_best download does not have.
+
+    `psm` is the Tesseract page segmentation mode. None (the default, and what page OCR passes)
+    means PAGE_SEGMENTATION_MODE, so step 009's command is unchanged. Table cells pass 6 (one block
+    of text) because a lone cell has no page layout to discover (step 009b).
     """
+    mode = PAGE_SEGMENTATION_MODE if psm is None else psm
     command = [
         "tesseract", "stdin", "stdout",
         "-l", LANGUAGES,
-        "--psm", str(PAGE_SEGMENTATION_MODE),
+        "--psm", str(mode),
         "--dpi", str(dpi),
         "-c", "tessedit_create_tsv=1",
     ]  # fmt: skip
