@@ -2,15 +2,47 @@
 
 Each step links to its learning note. The planner updates this file at the end of every step. Work goes straight onto `main` — no step branches, issues, or PRs (step 001 is the one exception, from before that decision). Steps can be split further when they turn out to be bigger than expected.
 
+## Status — updated 2026-10-12
+
+**Phase 1: 18 of 33 steps done. Phase 2: 0 of 8.** Phase 3 (753 local levels + 77 DAOs) is out of
+scope this month by decision, not by oversight.
+
+| Area | Done | Left |
+|---|---|---|
+| Setup (001–004) | 4 / 4 | — |
+| Crawling + processing (005–011) | 14 / 16 | 010b, 011 |
+| RAG (012–017) | 0 / 6 | all |
+| Website (018–024) | 0 / 7 | all |
+| Phase 2 (025–032) | 0 / 8 | all |
+
+**One site is processed end to end:** `nepalpassport.gov.np`, crawled 2026-10-12. 119 records,
+118 cleared for chunking, 5,878,631 characters of text reduced to 371,312 after dedup.
+
+**Next step: 010b** (metadata tagging). After it, **012 (chunking)** is unblocked — it is the first
+consumer of `dedup/plan.json`. **011** (more federal spiders) is independent and can go in any order.
+
+**Blocked on a human, not on code.** No amount of further coding resolves these:
+- The two `नागरिक बडापत्र` PDFs must be compared by eye. They score Jaccard 0.278 on their OCR
+  text, so no automated step can tell whether they are two different charters or one charter whose
+  two OCR readings diverged — [010a](learning/010a-dedup.md).
+- **No fee is publishable** until someone checks `tables/` against the digital PDFs. 009b produces a
+  cross-check worksheet, deliberately not an extractor — [009b](learning/009b-fee-tables.md).
+- The Preeti document (`राहदानी निर्देशिका २०७१`) stays quarantined until the `0f`/`if` mapping
+  question below is settled — [008e](learning/008e-transposed-glyphs.md).
+
 ## Phase 1 – Federal core (Days 1–18)
 
-### Setup
+Steps were completed out of numeric order where a step turned out to be bigger than planned and was
+split (009 and 009b landed before 008d and 008e). This list is in numeric order; each line links its
+learning note.
+
+### Setup — 4 / 4 done
 - [x] 001 Repo structure, venv, requirements, .gitignore, .env.example — [issue #1](https://github.com/aashishdangal/Saral/issues/1) · [PR #2](https://github.com/aashishdangal/Saral/pull/2) · [note](learning/001-project-setup.md)
 - [x] 002 Gemini API test request from Nepal (verify key, region, quota) — [note](learning/002-gemini-api-test.md)
 - [x] 003 Embedding backend on Windows (CPU baseline; GPU deliberately deferred) — [note](learning/003-embedding-backend.md)
 - [x] 004 Local PostgreSQL + pgvector setup, documents/chunks schema — [note](learning/004-db-schema.md)
 
-### Crawling and processing
+### Crawling and processing — 14 / 16 done
 - [x] 005 First Scrapy spider for one federal site, raw storage with crawl dates — [note](learning/005-first-spider.md) · [targets](crawl-targets.md)
 - [x] 005b Flight-payload URL discovery + page title hints — [note](learning/005b-crawler-discovery.md)
 - [x] 005c Asset-subdomain documents (the Acts and charter PDFs) — [note](learning/005c-asset-documents.md)
@@ -20,40 +52,58 @@ Each step links to its learning note. The planner updates this file at the end o
 - [x] 008a Preeti→Unicode converter (genuine legacy font, the one document) — [note](learning/008a-preeti-conversion.md)
 - [x] 008b Wrong-Unicode DETECTION + quarantine (repair deferred to 009 by OCR) — [note](learning/008b-unicode-damage.md)
 - [x] 008c Route each document to ocr / preeti_convert / usable — [note](learning/008c-document-routing.md)
-- [x] 009 OCR of the 12 routed documents (157 pages) — [note](learning/009-ocr.md)
-- [x] 009b Fee-table dual-source cross-check (worksheet for a human; no fee is auto-publishable) — [note](learning/009b-fee-tables.md)
 - [x] 008d Applied 008a's converter to राहदानी निर्देशिका २०७१ — converted but QUARANTINED (`safe_to_chunk: false`) — [note](learning/008d-preeti-applied.md)
 - [x] 008e Repaired transposed `]`/`{` glyphs in the SOURCE (not 008a's matra placement — that diagnosis was withdrawn) — [note](learning/008e-transposed-glyphs.md)
+- [x] 009 OCR of the 12 routed documents (157 pages) — [note](learning/009-ocr.md)
+- [x] 009b Fee-table dual-source cross-check (worksheet for a human; no fee is auto-publishable) — [note](learning/009b-fee-tables.md)
 - [x] 010a Dedup: canonical copy of the shared body, fail-closed routing, near-duplicate report — [note](learning/010a-dedup.md)
-- [ ] 010b Metadata tagging (office name, government level, language, document type)
-- [ ] 011 Spiders for remaining federal sites
+- [ ] 010b Metadata tagging — the fields step 004's schema requires
+  - [ ] `language` **measured from the text**, not taken from the crawler's `language` field (it reads `ne` for 150 of 151 records, which is the site's declared language, not a reading of the text). Measured script shares give 94 ne / 5 mixed / 4 en / 15 too short to tell
+  - [ ] a documented fallback for those 15 too-short records — the column is `NOT NULL CHECK IN ('ne','en','mixed')` and has no `unknown` value on purpose
+  - [ ] `document_type` from title patterns in `site_rules.toml` (act, rules, procedure, citizen_charter, form, brochure, org_chart, reference); unclear ones stay NULL, which is step 004's review queue
+  - [ ] `office_name` + `government_level` as per-site constants; `province` / `district` / `local_level` NULL for federal
+  - [ ] `crawl_date` from the manifest's per-record `fetched_at`; `is_ocr` from `dedup/plan.json`
+  - [ ] **open decision:** `office_name` is one `NOT NULL` column, but the office has both an English and a Nepali name and the UI is bilingual
+- [ ] 011 Spiders for the remaining federal sites (~10–20 sites) — see [targets](crawl-targets.md)
 
-### RAG
-- [ ] 012 Chunking
-- [ ] 013 Document embeddings (local) + upload to DB
-- [ ] 014 Vector search
+### RAG — 0 / 6 done
+- [ ] 012 Chunking — the first consumer of `dedup/plan.json`
+  - [ ] skip every record with `include_in_chunking: false`, and refuse to run if `counts.reasons` holds `ocr_missing`, `preeti_missing` or `route_unknown`
+  - [ ] strip each record's `strip_block_shas`; chunk the shared body once, from its owner
+  - [ ] copy the owner's `url`, `duplicate_urls` **and** `shared_body_carrier_urls` into chunk metadata, or 78 URLs vanish from citations
+  - [ ] every chunk inherits its document's metadata — retrieval filters on it, so it can never be dropped
+- [ ] 013 Document embeddings (local `bge-m3`) + upload to the hosted DB
+  - [ ] `halfvec(1024)`; drop the HNSW index, bulk load, then recreate it (migration 001 will not do this for you)
+  - [ ] only service-relevant chunks are uploaded — the hosted DB has a 500 MB hard limit
+- [ ] 014 Vector search (pgvector, cosine)
 - [ ] 015 Keyword search + hybrid with RRF
-- [ ] 016 Answer generation with Gemini, citations, "I don't know"
-- [ ] 017 Eval set (50 questions) + eval script
+  - [ ] the `simple` text search config and/or `pg_trgm` — PostgreSQL has no Nepali stemmer
+  - [ ] apply 009's joiner/normalisation constraint (recorded under "Next task" below)
+- [ ] 016 Answer generation with Gemini — citations with crawl dates, and "I don't know" when retrieval is weak or sources conflict
+- [ ] 017 Eval set (50+ real questions, including Romanized Nepali) + eval script, scoring retrieval separately from answer quality
 
-### Website
-- [ ] 018 FastAPI endpoints (search, ask, services)
+### Website — 0 / 7 done
+- [ ] 018 FastAPI endpoints (search, ask, service, office) — JSON only
 - [ ] 019 Next.js setup, layout, Nepali/English toggle
-- [ ] 020 Service page template + first curated services
-- [ ] 021 Ask box UI with sources and loading states
-- [ ] 022 Disclaimer, report-wrong-info button
-- [ ] 023 Deploy (Vercel, Render, Supabase, embedding service)
+- [ ] 020 Service page template + the first curated services in `content/` (hand-written, human-verified before publishing)
+- [ ] 021 Ask box UI with sources, a cold-start loading state, and timeout handling
+- [ ] 022 Disclaimer on every page + report-wrong-info button on every page and answer
+- [ ] 023 Deploy — Vercel (frontend), Render (API), Supabase (DB), plus the separate query-embedding service
 - [ ] 024 First real users + feedback fixes
 
-## Phase 2 – Provincial + remaining federal (Days 19–30)
+**Phase 1 is done when** 50+ federal questions are answered correctly with correct citations.
+
+## Phase 2 – Provincial + remaining federal (Days 19–30) — 0 / 8 done
 - [ ] 025 Spiders for 7 provincial governments
 - [ ] 026 Spiders for remaining federal ministries/departments
 - [ ] 027 Province metadata + location picker
 - [ ] 028 Province-filtered retrieval + eval questions per province
-- [ ] 029 Auto-generated provincial office pages
+- [ ] 029 Auto-generated provincial office pages (labelled as auto-generated)
 - [ ] 030 Scheduled re-crawls + change detection
 - [ ] 031 Answer caching + usage logging
 - [ ] 032 DB size monitoring + fixes from user feedback
+
+**Phase 2 is done when** province-specific questions return correctly different answers per province.
 
 ## Learning notes index
 <!-- learning-writer adds a line per note: - [001 – Title](learning/001-....md) -->
@@ -80,11 +130,58 @@ Each step links to its learning note. The planner updates this file at the end o
 - **No transliterator or translator subsystem** (decided 2026-10-10). Romanized Nepali queries ("passport kasari banaune") are handled with what we already build: `bge-m3` directly if it proves good enough, otherwise a hand-curated alias table for the few hundred service terms, plus optional LLM query normalisation, fused through the RRF machinery from step 015 as extra query variants rather than replacing the query. Rejected because Romanized Nepali has no standard spelling, so rule-based conversion fails on exactly the messy queries that need help, and the existing Python libraries target names/addresses.
 
 ## Next task when work resumes
-**Recommended next: 010, dedup + near-duplicate detection and metadata tagging.** It is unblocked and
-independent of everything below: 009's OCR text is trustworthy enough to dedup. Federal circulars get
-reposted across sites, so 010 keeps one canonical copy and records the other URLs.
+This section is append-only: each round's notes are kept, and superseded plans are marked rather than
+deleted, so a wrong call stays visible next to the correction. The scannable checklist is at the top.
 
-**Done since this was last written: 008e and 009b.**
+**Recommended next: 010b, metadata tagging.** It fills the columns step 004's schema requires and is
+the last thing between us and chunking. Its sub-tasks and the one open decision (`office_name` is a
+single `NOT NULL` column, but the office has an English and a Nepali name) are in the checklist above.
+
+**Done since this was last written: 010a.** 010 was planned as one step and split: 010a is dedup,
+010b is metadata tagging.
+
+**010a emits a plan and never rewrites text**, the same contract as 008c's router. Per record it
+decides which of three possible texts is authoritative (text layer, OCR, Preeti conversion), whether
+the record owns the shared body or strips it, and whether it may be chunked at all. The site is a
+Next.js app that embeds the whole FAQ in every `/process/` page's payload, so a page is ~70,000
+characters of which ~658 are its own: 5,878,631 characters become 371,312, with the 549 shared blocks
+surviving once on `/process/-12` and the other 78 carrier URLs recorded so no citation is lost.
+Exact duplicates by whole-body hash: **0** — the duplication is at block level, not document level.
+
+**The rule that came out of 010a's review, and it generalises.** Dedup is a decision about trust, not
+about text. A hash is proof, so exact duplicates collapse automatically. A similarity score is only
+evidence, so near-duplicates are reported for a human and never merged — merging two dated charters
+could publish a superseded fee. And every automatic drop must **fail closed**: a record needs
+*positive* evidence to be chunked (an explicit `usable` route, or a verified repair), because the
+absence of a problem flag is not evidence. Review found two fail-open paths of the same shape: first
+`choose_authoritative` never read 008c's routes, so a document declared damaged whose repair record
+was missing fell through to its damaged text layer; then `build_plan` still hard-coded HTML as
+`usable`. **A category-wide default like "this kind needs no route" is fail-open that nobody has
+tested yet.** Put the check at the lookup rather than exempting a class in code.
+
+**Severity rule worth reusing:** a missing input for the whole run stops it (exit 1, no plan written);
+a gap in one record excludes that record loudly (exit 2, plan still written so a human can see what
+was dropped). Exit codes are a contract for scripts: 0 clean, 1 could not run, 2 done but incomplete.
+
+**What 012 must honour from `plan.json`** (the schema is in `processing/README.md`): skip
+`include_in_chunking: false`; refuse to run if `counts.reasons` holds `ocr_missing`, `preeti_missing`
+or `route_unknown`; and copy the owner's `url`, `duplicate_urls` **and** `shared_body_carrier_urls`
+into chunk metadata, or 78 URLs vanish from citations. `authoritative_text` is meaningless when
+`include_in_chunking` is false, so check that field first.
+
+**THE CHARTER TASK FOR A HUMAN, and the only thing that settles it:** open the two
+`नागरिक बडापत्र` PDFs (`_2b55d5bdcb.pdf` and `2083_5_17_1f414175c3.pdf`) side by side and decide
+whether they are two different charters or one charter whose two OCR readings diverged. They score
+Jaccard **0.278** on their OCR text, far below the 0.5 threshold, with 1,283 and 1,388 shingles — so
+the 20-shingle floor is **not** the cause. Two OCR renderings of similar documents genuinely diverge,
+which makes Jaccard-on-OCR-text a weak detector for exactly the case that motivated "report, never
+collapse". The pair the plan *does* report at 0.5548 is the two `राहदानी नियमावली` (Passport
+Regulations), not the charters.
+
+**A limit to state plainly:** only **41 of 119** records are comparable for near-duplicates, so
+"no near-duplicate pairs" does not mean "no near-duplicates". A short duplicate, such as a one-page
+fee notice, is never reported. Dedup also cannot detect a changed fee inside two otherwise similar
+documents; that stays 009b's human check.
 
 **008e repaired transposed glyphs in the source, and the Preeti document is STILL quarantined.**
 The earlier diagnosis in this file — "fix 008a's matra placement" — **was wrong and has been
