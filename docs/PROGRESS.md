@@ -20,7 +20,9 @@ Each step links to its learning note. The planner updates this file at the end o
 - [x] 008a Preeti→Unicode converter (genuine legacy font, the one document) — [note](learning/008a-preeti-conversion.md)
 - [x] 008b Wrong-Unicode DETECTION + quarantine (repair deferred to 009 by OCR) — [note](learning/008b-unicode-damage.md)
 - [x] 008c Route each document to ocr / preeti_convert / usable — [note](learning/008c-document-routing.md)
-- [ ] 009 OCR — now MANDATORY: राहदानी ऐन २०७६ (the Act itself) is a scan with a junk text layer
+- [x] 009 OCR of the 12 routed documents (157 pages) — [note](learning/009-ocr.md)
+- [ ] 009b Fee tables from the OCR'd documents (OCR flattens them to prose; blocks quoting any fee)
+- [ ] 008d Apply 008a's Preeti converter to राहदानी निर्देशिका २०७१ (converter has no CLI yet)
 - [ ] 010 Dedup (hash + near-duplicate) and metadata tagging
 - [ ] 011 Spiders for remaining federal sites
 
@@ -66,48 +68,55 @@ Each step links to its learning note. The planner updates this file at the end o
 - [008a – A font is not an encoding](learning/008a-preeti-conversion.md)
 - [008b – Damage you cannot undo](learning/008b-unicode-damage.md)
 - [008c – Routing documents: four situations that looked like one](learning/008c-document-routing.md)
+- [009 – OCR: going back to the pixels](learning/009-ocr.md)
 
 ## Decisions
 - **No transliterator or translator subsystem** (decided 2026-10-10). Romanized Nepali queries ("passport kasari banaune") are handled with what we already build: `bge-m3` directly if it proves good enough, otherwise a hand-curated alias table for the few hundred service terms, plus optional LLM query normalisation, fused through the RRF machinery from step 015 as extra query variants rather than replacing the query. Rejected because Romanized Nepali has no standard spelling, so rule-based conversion fails on exactly the messy queries that need help, and the existing Python libraries target names/addresses.
 
 ## Next task when work resumes
-**Step 009, OCR. It is the Phase 1 blocker, and 008c has now sized it exactly: 12 documents,
-157 pages.** Not one Act, Rule, Procedure or citizen charter in the corpus has trustworthy text
-today, so "50+ federal questions with correct citations" is unreachable until OCR repairs it.
-009 stays ahead of 010 (dedup) and 011 (more spiders): crawling more federal sites before OCR
-works would scale the same font problem, and dedup over quarantined text has little to work on.
+**009 is done and the Phase 1 blocker is cleared.** All 12 routed documents (157 pages) were OCR'd
+with Tesseract `nep+eng` at 300 DPI, no failed pages. The proof it worked: charter 2083_5_17 now
+reads `नागरिक` 25 times and `नागररक` 0 times, the exact inverse of what 008b measured in its text
+layer; and राहदानी ऐन २०७६, whose text layer was Latin gibberish, now yields 13,092 Devanagari
+characters. The legal corpus is readable for the first time. Records live in
+`data/processed/<host>/<run>/ocr/<body_sha256>.json`, flagged `text_source: "ocr"` and
+`supersedes_text_layer: true`. Mean confidence 77.9-93.1 per document; worst page 69.4.
 
-**The work list is no longer a guess.** `quality/routes.json` (008c) is keyed by `body_sha256` and
-says per document what it needs: 12 `ocr`, 1 `preeti_convert`, 4 `usable`. Read it instead of
-re-deriving the list. Three of the 12 are scans rather than damaged Unicode: राहदानी ऐन २०७६
-(`junk_text_layer`, 16 pp), Sample of Application for Enlistment (`junk_text_layer`, 1 pp) and the
-MRP Offline Application Form (`no_text_layer`, 1 pp).
+**Recommended next: 010 (dedup + metadata tagging)**, which can finally run on trustworthy text,
+with **008d** (apply 008a's Preeti converter to the one Preeti document) as a cheap warm-up - 009's
+record format is now the template for it, so 008d is small.
 
-**Start 009 with a one-page spike, not a pipeline.** Render page 1 of charter `2083_5_17`
-(born-digital, so it renders correctly) and OCR it with Tesseract `nep`. If OCR returns नेपाल and
-नागरिक where the text layer gives `नपे ाल` and `नागररक`, the quarantine-then-OCR plan is proven and
-the remaining work is mechanical. If it does not, the per-font glyph remap becomes unavoidable and
-should be scoped properly.
+**009b, fee tables, is the one thing that must happen before any answer quotes a fee.** OCR
+flattened the charter's fee table into prose and not one fee table was parsed from the 157 pages.
+The records say `tables_recovered: false` with reason `ocr_flattens_tables`, so nothing downstream
+can mistake OCR'd prose for a parsed table - but that also means fees, the highest-stakes content
+in the project, are still unusable from these documents. Do not let a fee reach an answer until
+009b exists. (007b's pdfplumber table extraction still works on the born-digital documents whose
+*layout* is fine even where the characters were wrong; that is the likely starting point.)
 
-**Open question to settle first: should 008d (apply the Preeti conversion) come before 009?**
-008a's converter still has no CLI and has never been run over the corpus, so the one Preeti
-document has a route but no converted text. Doing it first would establish the "repaired text
-record" format — which 009's OCR output needs too — on one small deterministic document, before
-Tesseract's rendering, DPI and language-pack variables enter. Planner's recommendation: yes, 008d
-first. Developer to decide.
+**A cross-cutting constraint 009 introduced, for step 015 (keyword search) and the query path:**
+009 strips ZWNJ/ZWJ before NFC, but `extract_html.normalize_text` does NFC only and keeps them. So
+HTML text and OCR text can now differ on a joiner, and **user queries must be normalised the same
+way as the documents or exact and keyword matching will silently disagree**. One normalisation
+function, applied everywhere, is the fix.
 
-**The consumer contract 009 must honour** (from 008b's and 008c's docstrings): a verdict or route
-describes the extracted *text layer* of a `body_sha256`, not the document. `ocr` means "needs OCR
-verification", never "discard", and `usable` means "no evidence of a problem found", not "verified
-clean". Once 009 writes OCR text for the same hash, the chunker must prefer the repaired record, or
-a fixed document stays quarantined forever.
+**Known gap left deliberately in 009:** the OCR index is written only at the end of a run, so a
+crash leaves record files that no index names, and such an orphan still claims
+`supersedes_text_layer: true`.
 
-**From 008c, worth knowing when 009 prioritises its 157 pages:** `DISTRICT VERIFICATION SAMPLE`
-is in the queue as `unicode_damage_partial` on the strength of a single lexicon hit in 423
-Devanagari characters, with no images and no Latin. Correct under "partial means verify", but it is
-a 1-page sample form, not a legal text. And सङ्गठनात्मक चित्रपट routes `usable` despite its only
-page being an image, because it has 989 Devanagari characters and 0 Latin — "no evidence of a
-problem", nothing stronger.
+**Two defects the review caught in 009, kept here because they are the instructive kind.** A
+truncated `routes.json` parses as `{}`, which made the work list empty, which made the stale-record
+cleanup delete *every* OCR record - eight minutes of work, silently. And a page where Tesseract
+exits 0 with empty output was recorded as `status: "ok"`, which would have replaced a damaged text
+layer with nothing while marking the document `complete`. Both are fixed (abort rather than delete,
+and raise on a missing TSV header, with `empty_pages` reported separately). The lesson: in a
+pipeline whose records claim to supersede earlier ones, "succeeded with no output" is the most
+dangerous state there is.
+
+**From 008c, still worth knowing:** `DISTRICT VERIFICATION SAMPLE` was OCR'd as
+`unicode_damage_partial` on the strength of a single lexicon hit in 423 Devanagari characters. It is
+a 1-page sample form, not a legal text. Forms OCR worst of all: the MRP application form has 21% of
+its words below confidence 60.
 
 Also still open, inherited:
 - The `०`–`९` vs `0`–`9` digit mixing in `नियमावली २०८१` (`208१`) needs a normalisation pass.
