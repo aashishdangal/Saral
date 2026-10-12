@@ -19,7 +19,7 @@ Each step links to its learning note. The planner updates this file at the end o
 - [x] 007b PDF and .docx extraction, with font evidence for 008 — [note](learning/007b-document-extraction.md)
 - [x] 008a Preeti→Unicode converter (genuine legacy font, the one document) — [note](learning/008a-preeti-conversion.md)
 - [x] 008b Wrong-Unicode DETECTION + quarantine (repair deferred to 009 by OCR) — [note](learning/008b-unicode-damage.md)
-- [ ] 008c Route scans with a junk text layer to 009
+- [x] 008c Route each document to ocr / preeti_convert / usable — [note](learning/008c-document-routing.md)
 - [ ] 009 OCR — now MANDATORY: राहदानी ऐन २०७६ (the Act itself) is a scan with a junk text layer
 - [ ] 010 Dedup (hash + near-duplicate) and metadata tagging
 - [ ] 011 Spiders for remaining federal sites
@@ -65,35 +65,49 @@ Each step links to its learning note. The planner updates this file at the end o
 - [007b – Three ways a government PDF lies to you](learning/007b-document-extraction.md)
 - [008a – A font is not an encoding](learning/008a-preeti-conversion.md)
 - [008b – Damage you cannot undo](learning/008b-unicode-damage.md)
+- [008c – Routing documents: four situations that looked like one](learning/008c-document-routing.md)
 
 ## Decisions
 - **No transliterator or translator subsystem** (decided 2026-10-10). Romanized Nepali queries ("passport kasari banaune") are handled with what we already build: `bge-m3` directly if it proves good enough, otherwise a hand-curated alias table for the few hundred service terms, plus optional LLM query normalisation, fused through the RRF machinery from step 015 as extra query variants rather than replacing the query. Rejected because Romanized Nepali has no standard spelling, so rule-based conversion fails on exactly the messy queries that need help, and the existing Python libraries target names/addresses.
 
 ## Next task when work resumes
-**Step 009, OCR — and 008b's corpus result makes it a BLOCKER, not the next item on a list.** 008b
-measured that **9 of the 12 documents with usable text are damaged (75%)**, and **not one Act, Rule,
-Procedure or citizen charter is clean**: राहदानी ऐन २०७६ is a scan with no text layer,
-नियमावली २०७७ / २०७७-१ / २०८१ are `severe`, and both citizen charters plus कार्यविधि २०७८ are
-`partial`. The only 3 clean documents are peripheral info sheets. So the passport legal corpus cannot
-answer questions today, and Phase 1's "50+ federal questions with correct citations" is unreachable
-until OCR repairs it.
+**Step 009, OCR. It is the Phase 1 blocker, and 008c has now sized it exactly: 12 documents,
+157 pages.** Not one Act, Rule, Procedure or citizen charter in the corpus has trustworthy text
+today, so "50+ federal questions with correct citations" is unreachable until OCR repairs it.
+009 stays ahead of 010 (dedup) and 011 (more spiders): crawling more federal sites before OCR
+works would scale the same font problem, and dedup over quarantined text has little to work on.
 
-**Proposed resequencing, for the developer to approve:** 009 moves ahead of 010 (dedup) and 011 (more
-spiders). Crawling more federal sites before OCR works would scale the same font problem rather than
-fix it, and dedup over quarantined text has little to work on.
+**The work list is no longer a guess.** `quality/routes.json` (008c) is keyed by `body_sha256` and
+says per document what it needs: 12 `ocr`, 1 `preeti_convert`, 4 `usable`. Read it instead of
+re-deriving the list. Three of the 12 are scans rather than damaged Unicode: राहदानी ऐन २०७६
+(`junk_text_layer`, 16 pp), Sample of Application for Enlistment (`junk_text_layer`, 1 pp) and the
+MRP Offline Application Form (`no_text_layer`, 1 pp).
 
-**Start 009 with a one-page spike, not a pipeline.** Render page 1 of charter `2083_5_17` (born-digital,
-so it renders correctly) and OCR it with Tesseract `nep`. If OCR returns नेपाल and नागरिक where the
-text layer gives `नपे ाल` and `नागररक`, the quarantine-then-OCR plan is proven and the remaining
-work is mechanical. If it does not, the per-font glyph remap becomes unavoidable and should be scoped
-properly. Either way, 008c (route the no-text-layer scans) folds into this naturally — **5 documents
-already carry `insufficient_text`** and need no new detection work.
+**Start 009 with a one-page spike, not a pipeline.** Render page 1 of charter `2083_5_17`
+(born-digital, so it renders correctly) and OCR it with Tesseract `nep`. If OCR returns नेपाल and
+नागरिक where the text layer gives `नपे ाल` and `नागररक`, the quarantine-then-OCR plan is proven and
+the remaining work is mechanical. If it does not, the per-font glyph remap becomes unavoidable and
+should be scoped properly.
 
-**The consumer contract 009 must honour** (from 008b's docstrings): the damage verdict describes the
-*text layer* of a `body_sha256`, not the document. Today `severe` and `partial` both mean "do not chunk
-this text layer". Once 009 writes OCR text for the same hash, the chunker must prefer the repaired
-record, or a fixed document stays quarantined forever. And `severe` means "needs OCR verification",
-never "discard".
+**Open question to settle first: should 008d (apply the Preeti conversion) come before 009?**
+008a's converter still has no CLI and has never been run over the corpus, so the one Preeti
+document has a route but no converted text. Doing it first would establish the "repaired text
+record" format — which 009's OCR output needs too — on one small deterministic document, before
+Tesseract's rendering, DPI and language-pack variables enter. Planner's recommendation: yes, 008d
+first. Developer to decide.
+
+**The consumer contract 009 must honour** (from 008b's and 008c's docstrings): a verdict or route
+describes the extracted *text layer* of a `body_sha256`, not the document. `ocr` means "needs OCR
+verification", never "discard", and `usable` means "no evidence of a problem found", not "verified
+clean". Once 009 writes OCR text for the same hash, the chunker must prefer the repaired record, or
+a fixed document stays quarantined forever.
+
+**From 008c, worth knowing when 009 prioritises its 157 pages:** `DISTRICT VERIFICATION SAMPLE`
+is in the queue as `unicode_damage_partial` on the strength of a single lexicon hit in 423
+Devanagari characters, with no images and no Latin. Correct under "partial means verify", but it is
+a 1-page sample form, not a legal text. And सङ्गठनात्मक चित्रपट routes `usable` despite its only
+page being an image, because it has 989 Devanagari characters and 0 Latin — "no evidence of a
+problem", nothing stronger.
 
 Also still open, inherited:
 - The `०`–`९` vs `0`–`9` digit mixing in `नियमावली २०८१` (`208१`) needs a normalisation pass.

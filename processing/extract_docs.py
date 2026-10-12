@@ -33,6 +33,7 @@ SUSPECT_ENCODING = "suspect_encoding"
 # Fonts every PDF viewer has built in (the "standard 14", plus Arial). They are never given a
 # /ToUnicode map because none is needed, so they must not count as "a font that lost its map".
 _STANDARD_FONT_PREFIXES = ("Helvetica", "Times", "Courier", "Symbol", "ZapfDingbats", "Arial")
+STANDARD_FONT_PREFIXES = _STANDARD_FONT_PREFIXES  # public alias for step 008c (same object)
 _SUBSET_PREFIX_RE = re.compile(r"^[A-Z]{6}\+")  # "ABCDEE+Kalimati" -> "Kalimati"
 
 
