@@ -138,6 +138,9 @@ class RawStorePipeline:
             "referer": item["referer"],
             "etag": item["etag"],
             "last_modified": item["last_modified"],
+            "title_hint": item.get("title_hint"),
+            "discovered_via": item.get("discovered_via"),
+            "discovered_language": item.get("discovered_language"),
             "soft_200": is_soft_200(item["final_url"], item["content_type"]),
             "duplicate": duplicate,
         }

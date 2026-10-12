@@ -1,0 +1,240 @@
+"""Link/title discovery tests. Offline: they read a trimmed copy of a real page from
+tests/fixtures/ (data/ is gitignored, so tests must never depend on it)."""
+
+import json
+import os
+import unicodedata
+from pathlib import Path
+
+import pytest
+from scrapy.http import HtmlResponse, Request
+from scrapy.selector import Selector
+
+os.environ.setdefault("CRAWLER_CONTACT", "test@example.com")
+
+from crawler.discovery import DiscoveredLink, anchor_links, normalize_title, payload_links
+from crawler.items import RawResponse
+from crawler.pipelines import RawStorePipeline
+from crawler.spiders.passports import PassportsSpider
+
+FIXTURE = Path(__file__).parent / "fixtures" / "nepalpassport_home_menu.html"
+
+
+@pytest.fixture(scope="module")
+def html() -> str:
+    return FIXTURE.read_text(encoding="utf-8")
+
+
+# --- payload_links -----------------------------------------------------------------------
+
+
+def test_payload_titles_are_exact_nepali(html):
+    by_url = {link.url: link.title for link in payload_links(html)}
+    assert by_url["/ne/pages/CitizenCharter"] == "नागरिक बडापत्र"
+    assert by_url["/ne/pages/PassportAct2076"] == "राहदानी ऐन, २०७६"
+    assert by_url["/pages/passport-regulations-2081"] == "राहदानी नियमावली, २०८१"
+    assert by_url["/ne/downloads"] == "डाउनलोड"
+
+
+def test_payload_skips_dropdown_trigger_and_empty_links(html):
+    urls = [link.url for link in payload_links(html)]
+    assert "#" not in urls
+    assert "/" in urls  # "/" (a real link) is kept; only "#" was the trigger
+    # The "ऐन र नियमहरू" dropdown has link "#": its name must not appear as a title.
+    assert "ऐन र नियमहरू" not in [link.title for link in payload_links(html)]
+
+
+def test_payload_decodes_unicode_escapes(html):
+    # The fixture's last chunk is the English-homepage entry whose name is "Press \u0026 Notice".
+    # /press-and-notice also appears in the Nepali menu (first title wins), so isolate that chunk.
+    english_chunk = html[html.rindex("<script>") :]
+    by_url = {link.url: link.title for link in payload_links(english_chunk)}
+    assert by_url["/press-and-notice"] == "Press & Notice"
+
+
+def test_payload_keeps_document_order_and_marks_source(html):
+    links = payload_links(html)
+    urls = [link.url for link in links]
+    assert urls.index("/ne") < urls.index("/ne/pages/CitizenCharter")
+    assert all(link.source == "payload" for link in links)
+
+
+def _chunk(items: list[dict]) -> str:
+    # Build a flight chunk the way Next.js does: JSON, then JSON-encoded again as a JS string.
+    inner = json.dumps({"items": items}, ensure_ascii=False, separators=(",", ":"))
+    return f"<script>self.__next_f.push([1,{json.dumps(inner, ensure_ascii=False)}])</script>"
+
+
+def test_payload_dedupes_by_url_keeping_first_title():
+    page = _chunk(
+        [
+            {"name": "First", "link": "/a"},
+            {"name": "Second", "link": "/a"},
+            {"name": "Mail", "link": "mailto:x@example.com"},
+            {"name": "Empty", "link": ""},
+            {"name": "Js", "link": "javascript:void(0)"},
+        ]
+    )
+    assert payload_links(page) == [DiscoveredLink("/a", "First", "payload")]
+
+
+def test_payload_handles_escaped_quote_in_name():
+    page = _chunk([{"name": 'He said "hi"', "link": "/q"}])
+    assert payload_links(page)[0].title == 'He said "hi"'
+
+
+def test_payload_with_no_flight_data_is_empty():
+    assert payload_links("<html><body><a href='/x'>x</a></body></html>") == []
+
+
+# --- anchor_links ------------------------------------------------------------------------
+
+
+def test_anchor_text_includes_nested_span():
+    sel = Selector(text='<a href="/x"><span>Citizen</span> <span><b>Charter</b></span></a>')
+    assert anchor_links(sel) == [DiscoveredLink("/x", "Citizen Charter", "anchor")]
+
+
+def test_anchor_text_in_fixture_is_not_empty(html):
+    by_url = {link.url: link.title for link in anchor_links(Selector(text=html))}
+    # Real anchor whose text sits inside nested <p>/<span> elements.
+    assert by_url["/process/-4"] == "साधारण राहदानी बनाउन के गर्ने?"
+    assert by_url["/ne/process/-4"] == "यहाँ क्लिक गर्नुहोस"
+
+
+def test_anchor_skip_rules():
+    sel = Selector(
+        text=(
+            '<a href="#">a</a><a href="">b</a><a>c</a><a href="mailto:a@b.c">d</a>'
+            '<a href="tel:1">e</a><a href="javascript:void(0)">f</a><a href="/ok">ok</a>'
+        )
+    )
+    assert [link.url for link in anchor_links(sel)] == ["/ok"]
+
+
+def test_anchor_prefers_text_over_an_earlier_icon_only_link():
+    sel = Selector(text='<a href="/x"><svg></svg></a><a href="/x">Named</a><a href="/x">Later</a>')
+    assert anchor_links(sel) == [DiscoveredLink("/x", "Named", "anchor")]
+
+
+# --- normalize_title ---------------------------------------------------------------------
+
+
+def test_normalize_title_applies_nfc():
+    decomposed = unicodedata.normalize("NFD", "é")  # e + combining acute
+    assert decomposed != "é"
+    assert normalize_title(decomposed) == "é"
+    # Devanagari: न + nukta composes to the single letter ऩ (U+0929) under NFC.
+    assert normalize_title("ऩ") == "ऩ"
+
+
+def test_normalize_title_collapses_whitespace():
+    assert normalize_title("  राहदानी \n\t ऐन  ") == "राहदानी ऐन"
+
+
+@pytest.mark.parametrize("text", ["", "   \n\t", None])
+def test_normalize_title_empty(text):
+    assert normalize_title(text) == ""
+
+
+def test_normalize_title_is_capped():
+    assert len(normalize_title("क" * 1000)) == 300
+
+
+# --- spider wiring -----------------------------------------------------------------------
+
+
+def _parse(url: str, body: str, meta=None):
+    response = HtmlResponse(
+        url,
+        body=body.encode("utf-8"),
+        encoding="utf-8",
+        request=Request(url, meta=meta or {}),
+    )
+    return list(PassportsSpider().parse(response))
+
+
+def test_spider_requests_carry_title_and_menu_locale(html):
+    out = _parse("https://nepalpassport.gov.np/en", html)
+    requests = {r.url: r for r in out if isinstance(r, Request)}
+
+    charter = requests["https://nepalpassport.gov.np/ne/pages/CitizenCharter"]
+    assert charter.meta["title_hint"] == "नागरिक बडापत्र"
+    assert charter.meta["discovered_via"] == "payload"
+    # Found on an /en page, but the link's own /ne/ path wins.
+    assert charter.meta["discovered_language"] == "ne"
+
+    bare = requests["https://nepalpassport.gov.np/pages/passport-regulations-2081"]
+    assert bare.meta["discovered_language"] == "en"  # bare path: inherits the menu's locale
+
+    anchor = requests["https://nepalpassport.gov.np/process/-4"]
+    assert anchor.meta["discovered_via"] == "anchor"
+
+
+def test_spider_requests_payload_links_before_anchor_links(html):
+    requests = [r for r in _parse("https://nepalpassport.gov.np/", html) if isinstance(r, Request)]
+    vias = [r.meta["discovered_via"] for r in requests]
+    assert "anchor" in vias and "payload" in vias
+    assert vias.index("anchor") > max(i for i, v in enumerate(vias) if v == "payload")
+
+
+def test_spider_item_reads_discovery_meta_and_defaults_for_seeds():
+    url = "https://nepalpassport.gov.np/"
+    seed = _parse(url, "<html></html>")[0]
+    assert (seed["title_hint"], seed["discovered_via"], seed["discovered_language"]) == (
+        None,
+        "seed",
+        None,
+    )
+
+    meta = {"title_hint": "नागरिक बडापत्र", "discovered_via": "payload", "discovered_language": "ne"}
+    item = _parse(url, "<html></html>", meta=meta)[0]
+    assert item["title_hint"] == "नागरिक बडापत्र"
+    assert item["discovered_via"] == "payload"
+    assert item["discovered_language"] == "ne"
+
+
+def test_payload_link_to_subdomain_yields_no_request():
+    # payload_links() is a pure parser and does not filter by host; the policy lives in the
+    # spider. The real English homepage advertises online.nepalpassport.gov.np, a separate
+    # application with its own robots.txt, so following it would break our politeness rules.
+    page = _chunk(
+        [
+            {"name": "Apply for passport", "link": "https://online.nepalpassport.gov.np"},
+            {"name": "Downloads", "link": "/downloads"},
+        ]
+    )
+    out = _parse("https://nepalpassport.gov.np/en", page)
+
+    assert isinstance(out[0], RawResponse)  # the page itself is still recorded
+    urls = [r.url for r in out if isinstance(r, Request)]
+    assert urls == ["https://nepalpassport.gov.np/downloads"]  # same-host link still followed
+    assert not any("online." in u for u in urls)
+
+
+def test_depth_limit_is_five():
+    assert PassportsSpider.custom_settings["DEPTH_LIMIT"] == 5
+
+
+def test_new_fields_reach_manifest_and_sidecar(tmp_path, monkeypatch):
+    monkeypatch.setenv("SARAL_RAW_DIR", str(tmp_path))
+    from datetime import UTC, datetime
+
+    pipe = RawStorePipeline(domain="nepalpassport.gov.np", now=datetime(2026, 10, 10, tzinfo=UTC))
+    pipe.open_spider()
+    try:
+        item = _parse("https://nepalpassport.gov.np/x", "<html>x</html>")[0]
+        item["title_hint"] = "नागरिक बडापत्र"
+        item["discovered_via"] = "payload"
+        item["discovered_language"] = "ne"
+        pipe.process_item(item)
+    finally:
+        pipe.close_spider()
+    line = json.loads((pipe.run_dir / "manifest.jsonl").read_text(encoding="utf-8").splitlines()[0])
+    assert line["title_hint"] == "नागरिक बडापत्र"
+    assert line["discovered_via"] == "payload"
+    assert line["discovered_language"] == "ne"
+    sidecar = json.loads((pipe.run_dir / f"{line['stored_file']}.json").read_text(encoding="utf-8"))
+    assert sidecar["title_hint"] == "नागरिक बडापत्र"
+    assert sidecar["discovered_via"] == "payload"
+    assert sidecar["discovered_language"] == "ne"

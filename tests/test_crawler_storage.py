@@ -326,6 +326,27 @@ def test_duplicate_is_not_rewritten(pipeline):
     assert {"soft_200", "stored_file", "body_sha256", "redirect_urls"} <= lines[0].keys()
 
 
+def test_duplicate_body_keeps_each_urls_own_title(pipeline):
+    # The passport site serves identical bodies at different URLs (e.g. /downloads and
+    # /ne/downloads). Only one body/sidecar is kept, but each URL's manifest line must keep its
+    # own menu title, because citations read titles from the manifest.
+    body = "डाउनलोड".encode()
+    first = _item(body, url="https://nepalpassport.gov.np/ne/downloads")
+    second = _item(body, url="https://nepalpassport.gov.np/downloads")
+    first["title_hint"], second["title_hint"] = "डाउनलोड", "Downloads"
+    pipeline.process_item(first)
+    pipeline.process_item(second)
+
+    assert len(list(pipeline.run_dir.glob("*.html"))) == 1
+    sidecars = list(pipeline.run_dir.glob("*.json"))
+    assert len(sidecars) == 1
+    assert json.loads(sidecars[0].read_text(encoding="utf-8"))["title_hint"] == "डाउनलोड"
+
+    lines = _manifest(pipeline)
+    assert [line["title_hint"] for line in lines] == ["डाउनलोड", "Downloads"]
+    assert [line["duplicate"] for line in lines] == [False, True]
+
+
 def test_language_reaches_manifest(pipeline):
     pipeline.process_item(_item(b"a", language="en"))
     pipeline.process_item(_item(b"b", language="ne"))

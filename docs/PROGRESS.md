@@ -12,6 +12,7 @@ Each step links to its learning note. The planner updates this file at the end o
 
 ### Crawling and processing
 - [x] 005 First Scrapy spider for one federal site, raw storage with crawl dates — [note](learning/005-first-spider.md) · [targets](crawl-targets.md)
+- [x] 005b Flight-payload URL discovery + page title hints — [note](learning/005b-crawler-discovery.md)
 - [ ] 006 Page filtering (keep service info, skip news/galleries/tenders)
 - [ ] 007 HTML and PDF text extraction
 - [ ] 008 Preeti detection and Unicode conversion
@@ -53,30 +54,79 @@ Each step links to its learning note. The planner updates this file at the end o
 - [003 – Embedding backend (CPU baseline)](learning/003-embedding-backend.md)
 - [004 – Database schema with pgvector](learning/004-db-schema.md)
 - [005 – First spider: polite, verified raw storage](learning/005-first-spider.md)
+- [005b – Finding what link-following cannot see](learning/005b-crawler-discovery.md)
 
 ## Decisions
 - **No transliterator or translator subsystem** (decided 2026-10-10). Romanized Nepali queries ("passport kasari banaune") are handled with what we already build: `bge-m3` directly if it proves good enough, otherwise a hand-curated alias table for the few hundred service terms, plus optional LLM query normalisation, fused through the RRF machinery from step 015 as extra query variants rather than replacing the query. Rejected because Romanized Nepali has no standard spelling, so rule-based conversion fails on exactly the messy queries that need help, and the existing Python libraries target names/addresses.
 
-## Next task when work resumes (queued 2026-10-10)
-**Step 005 follow-up, before step 006.** The full crawl below proved the corpus is missing its
-authoritative documents, and a keep/skip filter written against it would be tuned to the wrong data.
-Four changes, all in `crawler/`:
-1. **Discover URLs from the embedded Next.js flight payload**, not only from `<a href>`. This is what
-   reaches the citizen charter and the Acts. No browser needed.
-2. **Capture the referring page's anchor text as a title hint** on each item. It is the only place the
-   meaning of a Nepali page exists.
-3. **Fetch linked files from the asset subdomain** (`verification1.nepalpassport.gov.np`), which the
-   exact-host rule currently skips, or at least record them as discovered-not-fetched.
-4. **Construct `/en/<path>` URLs deliberately**, since English is unreachable by link-following.
-Then step 006 (page filtering), whose rules must be anchor/content-based for Nepali, not slug-based.
+## Next task when work resumes (decided 2026-10-12)
+**Step 005c, fetch the asset-subdomain documents — before step 006.** Looking *inside* the pages that
+005b newly reached showed the authoritative text is not in any of them. All seven documents are PDFs
+on `verification1.nepalpassport.gov.np`, which the exact-host rule skips, so the corpus currently
+holds **no legal text at all**. The URLs are now known, so this is a small, defined step:
+
+| document | PDF on `verification1.nepalpassport.gov.np/uploads/` |
+| --- | --- |
+| नागरिक बडापत्र (citizen charter) | `2083_5_17_1f414175c3.pdf` |
+| राहदानी ऐन, २०७६ | `_d584ecb991.pdf` |
+| राहदानी नियमावली, २०७७ | `_3d4c0b22b2.pdf` |
+| राहदानी कार्यविधि, २०७८ | `_9e7df32bc2.pdf` |
+| राहदानी नियमावली, २०८१ | `2081_aa9800b22d.pdf` |
+| राहदानी निर्देशिका (पहिलो संशोधन), २०७१ | `Passport_Directives_First_Amendment_2071_a80a08a7fd.pdf` |
+| डिजिटल नागरिक बडापत्र | `_2b55d5bdcb.pdf` |
+
+Scope: extract `<iframe src>` and linked files, fetch them from the asset subdomain under **its own**
+robots.txt check and delay (do not weaken the exact-host rule for HTML pages), and record them with
+the referring page's `title_hint`. Then step 006.
+
+**Then step 006, page filtering** (keep service info, skip news/galleries/tenders). Unblocked by 005b:
+every Nepali page carries a `title_hint`, so the rules can be title/content-based rather than
+slug-based — which matters because 45 of 86 `/process/` slugs are bare numbers. Most of `/process/`
+turns out to be a **FAQ where the title is the question**: good for retrieval, but it means heavy
+near-duplicate content (step 010) and large pages to chunk (step 012).
+
+**Carry forward, do not forget:**
+- **Anchor-derived titles can be noisy.** `/blogs/PrivacyPolicy` picked up
+  "Privacy PolicySun Apr 20 2025 | Depa..." from concatenated card text. Payload titles are curated;
+  anchor titles are best-effort.
+- **The charter PDF is the step 008 test case:** born-digital (`%PDF-1.5`, 688,766 bytes, producer
+  "Microsoft Word 2013") but **84 `/Font` references against only 4 `/ToUnicode` maps**, the classic
+  signature of text that extracts as gibberish. No OCR needed; Preeti/legacy-font conversion is.
+
+## Findings from step 005b (discovery, measured 2026-10-12)
+Run `2026-10-12T030451Z`, previous full run in brackets. Finished naturally in **292 s** [197 s]:
+**129 items** [97], 143 requests, 128x200 (one is robots.txt), 12x307, 2x404, one 502 recovered by the
+retry policy, max depth 5, 3723 duplicate URLs filtered [743], 0 duplicate bodies, 40.7 MB stored.
+Discovery split: payload 36, anchor 91, seed 2. Language hint: ne 103, en 24, none 2.
+- **The flight payload works, and no browser was needed.** All five high-value documents are now in
+  the corpus in both languages: citizen charter, Passport Act 2076, Regulations 2077, Procedure 2078,
+  Regulations 2081, Directives 2071. **32 newly reached URLs**; English pages went **1 -> 25**.
+- **Titles: 86 of 86 `/process/` pages** now carry a `title_hint`, and 125 of 127 responses of 200.
+  The two exceptions are `/` and `/en` - the seeds, which nothing links to, so that is correct.
+- **`/en/<path>` construction would have been wrong** (the original queued plan). English pages have
+  their own slugs: `/pages/PassportAct2076-en`, `/pages/en-passport-regulations-2081`, `/pages/page-5`
+  for "Download". English is *discovered* from the `/en` seed's own payload, never constructed.
+- **5 of the 12 redirects left no trace.** `/ne/<path>` 307-redirects to `/<path>`; 7 produced manifest
+  rows, but 5 landed on an already-fetched URL, so Scrapy's dupefilter dropped the redirected request.
+  `/ne/downloads` appears **nowhere** in the manifest although we hold its content under `/downloads`.
+  **Consequence for step 016:** a URL a citizen typed can be absent from our records while the page is
+  in the corpus. Revisit when crawl status moves into the DB (step 011).
+- **`discovered_language` is a menu claim, not a body claim - and the run proves it.** The `/downloads`
+  row carries `en` because the English menu reached it first, while the page itself serves Nepali.
+  The body's real language is decided later, in `processing/`.
+- **The two 404s are the government site's own broken links**, unchanged from the last run: an `href`
+  with a stray Devanagari virama, and `info@nepalpassport.gov.np` written as a relative link.
+- Tests: 159 passed, 1 skipped (opt-in real-model test); ruff clean.
 
 ## Findings from the first full crawl (nepalpassport.gov.np, 2026-10-10)
-Ran uncapped (`-s DEPTH_LIMIT=0`) and **finished naturally in 197 s**: 97 pages, 6.9 MB, 95x200,
+Ran uncapped (`-s DEPTH_LIMIT=0`) and **finished naturally in 197 s**: 97 pages, 6.9 MB **on the wire**
+(the files on disk measure 38.7 MB: we store decompressed bodies, and the 2026-10-12 run measured the
+factor exactly - 7.3 MB wire vs 40.8 MB decoded, 5.6x. Plan HDD space from the disk figure), 95x200,
 2x404, max depth 5, 743 duplicate URLs filtered, 0 duplicates stored, 0 soft-200s, 0 errors.
 Sections: `/process` 88, `/pages` 3, homepage 2, then `/gallery`, `/suggestion-form`,
 `/online-payment`, `/concurrent-locations` (1 each). All `text/html` - not one PDF.
-**"0 errors" hid five real problems:**
-- **15 high-value pages were never fetched.** The nav items for नागरिक बडापत्र (citizen charter),
+**"0 errors" hid five real problems** (the first, third and fourth were fixed by step 005b)**:**
+- ~~**15 high-value pages were never fetched.**~~ Fixed in 005b. The nav items for नागरिक बडापत्र (citizen charter),
   ऐन र नियमहरू (acts and rules) and हाम्रो बारे are Radix dropdown triggers and a bare
   `<div role="button">` with **no `href`**, so link-following cannot see them. Their URLs **are** in the
   embedded Next.js flight payload: `/pages/CitizenCharter`, `/pages/PassportAct2076`,
@@ -88,13 +138,13 @@ Sections: `/process` 88, `/pages` 3, homepage 2, then `/gallery`, `/suggestion-f
   measured: `%PDF-1.5`, 688,766 bytes, producer "Microsoft Word 2013", so born-digital - **no OCR
   needed**. But **84 `/Font` references against only 4 `/ToUnicode` maps**, the classic signature of
   fonts that extract as gibberish. **This document is the test case for step 008 (Preeti/legacy fonts).**
-- **Nothing on a page states what the page is.** 45 of 86 `/process/` slugs are bare numbers (`-6`,
+- ~~**Nothing on a page states what the page is.**~~ Title hints added in 005b. 45 of 86 `/process/` slugs are bare numbers (`-6`,
   `-44`); every page carries the identical `<title>` "Department of Passports"; there are **no `<h1>`-`<h6>`
   tags at all** (Tailwind `div`s). The meaning exists only in the **referring page's anchor text** -
   e.g. `/process/-41` is "राहदानीका लागि लाग्ने दस्तुर" (passport fees). Consequences: step 006 cannot
   filter Nepali pages by URL, step 012 cannot chunk on headings, and step 016 would otherwise cite 86
   different pages all titled "Department of Passports".
-- **English is unreachable by link-following.** The `/en` page's own internal links are all bare paths,
+- ~~**English is unreachable by link-following.**~~ Discovered from the `/en` payload in 005b (25 pages). The `/en` page's own internal links are all bare paths,
   which now correctly serve Nepali, so the crawl came out 96 `ne` / 1 `en`. English needs deliberately
   constructed `/en/<path>` URLs. This and the cookie bug are the same root cause: the site holds the
   language in a cookie, not in the URL.

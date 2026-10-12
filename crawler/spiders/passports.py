@@ -16,6 +16,7 @@ from urllib.parse import urldefrag, urlparse
 import scrapy
 from scrapy.http import HtmlResponse
 
+from crawler.discovery import anchor_links, payload_links
 from crawler.items import RawResponse
 from crawler.settings import delay_for
 
@@ -37,6 +38,17 @@ def language_for(url: str) -> str:
     return "en" if path == "/en" or path.startswith("/en/") else "ne"
 
 
+def _menu_locale(page_url: str, link_url: str) -> str:
+    # The locale of the menu that advertised a link: the page it was found on, unless the
+    # link's own path says /ne or /en. Not a claim about the target's body language.
+    path = urlparse(link_url).path
+    if path == "/ne" or path.startswith("/ne/"):
+        return "ne"
+    if path == "/en" or path.startswith("/en/"):
+        return "en"
+    return language_for(page_url)
+
+
 def _header(message, name: str) -> str | None:
     value = message.headers.get(name)
     return value.decode("latin-1") if value else None
@@ -49,7 +61,9 @@ class PassportsSpider(scrapy.Spider):
     start_urls: ClassVar[list[str]] = [*_NEPALI_SEEDS, *_ENGLISH_SEEDS]
     custom_settings: ClassVar[dict] = {
         "DOWNLOAD_DELAY": delay_for(_HOST),
-        "DEPTH_LIMIT": 3,
+        # The last uncapped run finished naturally at max depth 5 (197 s), so 5 is the site's
+        # real depth, not a guess. A cap of 3 would cut off pages the menu reaches deeper.
+        "DEPTH_LIMIT": 5,
     }
 
     def __init__(self, *args, **kwargs):
@@ -92,16 +106,19 @@ class PassportsSpider(scrapy.Spider):
             referer=_header(response.request, "Referer"),
             etag=_header(response, "ETag"),
             last_modified=_header(response, "Last-Modified"),
+            # Seeds carry no meta, hence the defaults.
+            title_hint=response.meta.get("title_hint"),
+            discovered_via=response.meta.get("discovered_via", "seed"),
+            discovered_language=response.meta.get("discovered_language"),
         )
 
         # Links only from a successful HTML page: never from a PDF or an error page.
         if not (is_html and response.status == 200):
             return
-        for href in response.css("a::attr(href)").getall():
-            href = href.strip()
-            if not href or href.lower().startswith(_SKIP_SCHEMES):
-                continue
-            url, _fragment = urldefrag(response.urljoin(href))
+        # Menu (payload) links first: Scrapy's dupefilter drops the second request for a URL, so
+        # the curated menu name wins over anchor text such as "यहाँ क्लिक गर्नुहोस" ("click here").
+        for link in [*payload_links(response.text), *anchor_links(response)]:
+            url, _fragment = urldefrag(response.urljoin(link.url))
             host = urlparse(url).hostname or ""
             if host != _HOST:
                 # allowed_domains would let subdomains through; skip them, noting each once.
@@ -109,4 +126,13 @@ class PassportsSpider(scrapy.Spider):
                     self._skipped_hosts.add(host)
                     self.logger.info("Skipping separate subdomain system: %s", host)
                 continue
-            yield response.follow(url, callback=self.parse, errback=self.on_error)
+            yield response.follow(
+                url,
+                callback=self.parse,
+                errback=self.on_error,
+                meta={
+                    "title_hint": link.title or None,
+                    "discovered_via": link.source,
+                    "discovered_language": _menu_locale(response.url, url),
+                },
+            )
