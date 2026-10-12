@@ -23,7 +23,15 @@ import sys
 from pathlib import Path
 
 from processing.classify_run import processed_root
-from processing.extract_run import ExtractionError, delete_stale, previous_hashes, write_index
+from processing.extract_run import (
+    ROUTES_NAME,
+    SIDECAR_INDEX_NAME,
+    ExtractionError,
+    delete_stale,
+    load_json,
+    previous_hashes,
+    write_index,
+)
 from processing.ocr import (
     OcrError,
     build_record,
@@ -33,17 +41,7 @@ from processing.ocr import (
     record_is_current,
 )
 
-INDEX_NAME = "index.jsonl"
-ROUTES_NAME = "routes.json"
 _HEAVY = ("pages",)  # the index keeps everything except the page texts
-
-
-def load_json(path: Path, hint: str) -> object:
-    """Read one of our own JSON files; any problem names the file and the step that makes it."""
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:  # ValueError covers JSONDecodeError
-        raise ExtractionError(f"cannot read {path} ({type(exc).__name__}); {hint}") from exc
 
 
 def work_list(quality_dir: Path) -> dict[str, dict]:
@@ -122,7 +120,7 @@ def run(run_dir: Path, out_root: Path | None = None, force: bool = False) -> lis
     work = work_list(out_dir / "quality")
     ocr_dir = out_dir / "ocr"
     ocr_dir.mkdir(parents=True, exist_ok=True)
-    previous = previous_hashes(ocr_dir / INDEX_NAME)
+    previous = previous_hashes(ocr_dir / SIDECAR_INDEX_NAME)
     if previous and not work:
         # A truncated or emptied routes.json parses as {} and would make every finished record look
         # stale. Minutes of OCR per document are not worth risking on a damaged input file.
@@ -174,7 +172,7 @@ def run(run_dir: Path, out_root: Path | None = None, force: bool = False) -> lis
         json.dumps({k: v for k, v in r.items() if k not in _HEAVY}, ensure_ascii=False) + "\n"
         for r in records
     )
-    write_index(ocr_dir, INDEX_NAME, index)
+    write_index(ocr_dir, SIDECAR_INDEX_NAME, index)
     report(records, skipped)
     return records
 

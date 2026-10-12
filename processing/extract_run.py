@@ -100,6 +100,20 @@ class ExtractionError(RuntimeError):
     """The inputs do not reconcile or the settings do not fit; nothing should be trusted."""
 
 
+# Sidecar names shared by the steps that read 008c's routes and write per-route record folders
+# (ocr/, preeti/). Defined once here so no step can drift to a different spelling.
+ROUTES_NAME = "routes.json"  # written by 008c under quality/
+SIDECAR_INDEX_NAME = "index.jsonl"  # the index inside ocr/ and preeti/ (007b's differs on purpose)
+
+
+def load_json(path: Path, hint: str) -> object:
+    """Read one of our own JSON files; any problem names the file and the step that makes it."""
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:  # ValueError covers JSONDecodeError
+        raise ExtractionError(f"cannot read {path} ({type(exc).__name__}); {hint}") from exc
+
+
 def read_classification(path: Path) -> list[dict]:
     with path.open(encoding="utf-8") as handle:
         return [json.loads(line) for line in handle if line.strip()]
