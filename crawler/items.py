@@ -31,7 +31,8 @@ class RawResponse(scrapy.Item):
     # numeric slugs), so this is the only record of what a page means. Filtering (006),
     # chunking (012) and citations (016) all depend on it.
     title_hint = scrapy.Field()
-    # "seed", "payload" (menu in the Next.js flight data) or "anchor" (a plain <a href>).
+    # "seed", "payload" (menu in the Next.js flight data), "anchor" (a plain <a href>), "iframe" /
+    # "document" (an embedded or linked file) or "sitemap" (listed in the site's sitemap.xml).
     discovered_via = scrapy.Field()
     # "ne"/"en"/None: the locale of the MENU that advertised the link. NOT a claim about the
     # body's language: with COOKIES_ENABLED = False an English menu's bare-path link (e.g.

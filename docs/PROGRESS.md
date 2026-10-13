@@ -4,13 +4,20 @@ Each step links to its learning note. The planner updates this file at the end o
 
 ## Status — updated 2026-10-13
 
-**Phase 1: 19 of 33 steps done. Phase 2: 0 of 8.** Phase 3 (753 local levels + 77 DAOs) is out of
+**Phase 1: 20 of 34 steps done. Phase 2: 0 of 8.** Phase 3 (753 local levels + 77 DAOs) is out of
 scope this month by decision, not by oversight.
+
+**Crawl coverage is the honest headline: Phase 1 targets 15 federal sites and about 3½ are crawled.**
+`nepalpassport` 151 pages (complete) · `ssf` 417 (complete) · `moha` 1,442 (**~10%**, budget
+exhausted, 12,661 URLs behind the depth wall) · `nepalpolice` 759 (**partial**, hard-killed, must be
+re-crawled because a hard kill cannot be resumed) · `nepal.gov.np` **1 page** (JS shell, needs its own
+discovery work) · `donidcr` + `dotm` crawling now · `immigration` + `election` blocked on CA
+intermediates · 6 not started.
 
 | Area | Done | Left |
 |---|---|---|
 | Setup (001–004) | 4 / 4 | — |
-| Crawling + processing (005–011) | 15 / 16 | 011 |
+| Crawling + processing (005–011) | 16 / 17 | 011b (crawling the sites) |
 | RAG (012–017) | 0 / 6 | all |
 | Website (018–024) | 0 / 7 | all |
 | Phase 2 (025–032) | 0 / 8 | all |
@@ -75,7 +82,20 @@ learning note.
   - [ ] **carried to 013:** which name fills the single `office_name` column
   - [ ] **carried to 016:** `fees` is T&C text, not a fee schedule — never a source for an actual amount
   - [ ] **considered, not added:** a `contact` type for `नियोगमा सम्पर्क` (office contact info, which CLAUDE.md's keep-list names); it stays NULL and is still chunked
-- [ ] 011 Spiders for the remaining federal sites (~10–20 sites) — see [targets](crawl-targets.md)
+- [x] 011a One config-driven spider, with a budget, priority ordering and honest coverage reporting — [note](learning/011-config-driven-crawler.md)
+  - [x] `passports.py` 165 lines → a 15-line alias of `gov_site`; all 15 Phase 1 domains in `crawler/sites.toml`
+  - [x] `crawler/replay.py` proves a refactor against a *stored* crawl with no network: 0 manifest rows unrequested, 0 decision differences
+  - [x] request budget + `coverage.json`, with `stopped_because` separating stopped-early from finished
+  - [x] priority ordering (HTML/PDF before images) — ordering, never skipping, because scanned circulars are posted as JPEGs
+  - [x] snapshots + `recover_coverage`, so a killed crawl still has a report; unknowns are `null`, never `0`/`false`
+  - [x] 64 MB response cap (oversize is *recorded*, not silently dropped) and a per-run disk-backed `JOBDIR` with explicit-only resume
+  - [x] `no_links_discovered`, so a site we could not reach is not reported as one we finished
+- [ ] 011b Crawl the 15 Phase 1 federal sites — **3½ done**, see the coverage line in Status
+  - [ ] re-crawl `nepalpolice` (hard kill is not resumable) and finish `moha` (~10%)
+  - [ ] `nepal.gov.np` needs its own discovery work: payload present (6 chunks, 5,542 chars) but **0 links**; content is behind client-side API calls, like 005b solved for the passport site
+  - [ ] save the CA intermediates for `immigration` + `election`, and check whether election's leaf expired on 2026-10-10 (no intermediate fixes an expired leaf)
+  - [ ] 6 sites not yet started: `ird`, `ocr`, `dofe`, `mofa`, `nepalconsular`, `customs`
+- [ ] 011c `schema_version` is stuck at 1 across three report shapes — add one tested classifier in `crawl_report.py` so 012 and 006 cannot misread moha (which has `in_progress: None`) as unfinished
 
 ### RAG — 0 / 6 done
 - [ ] 012 Chunking — the first consumer of **both** `dedup/plan.json` and `metadata/tags.json`
@@ -138,6 +158,7 @@ learning note.
 - [009 – OCR: going back to the pixels](learning/009-ocr.md)
 - [010a – Dedup: one copy of each text, and a human for the rest](learning/010a-dedup.md)
 - [010b – Metadata tagging: measure the language, don't copy the label](learning/010b-metadata.md)
+- [011 – One config-driven crawler, and an honest account of what it did not crawl](learning/011-config-driven-crawler.md)
 
 ## Decisions
 - **No transliterator or translator subsystem** (decided 2026-10-10). Romanized Nepali queries ("passport kasari banaune") are handled with what we already build: `bge-m3` directly if it proves good enough, otherwise a hand-curated alias table for the few hundred service terms, plus optional LLM query normalisation, fused through the RRF machinery from step 015 as extra query variants rather than replacing the query. Rejected because Romanized Nepali has no standard spelling, so rule-based conversion fails on exactly the messy queries that need help, and the existing Python libraries target names/addresses.

@@ -26,7 +26,8 @@ from crawler.pipelines import (
     raw_root,
     run_dir_name,
 )
-from crawler.settings import CrawlerConfigError, build_user_agent, delay_for
+from crawler.settings import CrawlerConfigError, build_user_agent
+from crawler.site_config import load_crawl_config
 from crawler.spiders.passports import PassportsSpider, language_for
 
 HOME = "https://nepalpassport.gov.np/en"
@@ -90,9 +91,11 @@ def test_is_soft_200():
     assert not is_soft_200("https://x.gov.np/form.doc", "application/msword")
 
 
-def test_delay_for():
-    assert delay_for("ird.gov.np") == 10.0
-    assert delay_for("nepalpassport.gov.np") == 2.0
+def test_per_site_delay_comes_from_the_crawl_config():
+    # Delays moved from settings.CRAWL_DELAYS into crawler/sites.toml; same values.
+    assert load_crawl_config("ird.gov.np").download_delay == 10.0
+    assert load_crawl_config("nepalpassport.gov.np").download_delay == 2.0
+    assert settings.DEFAULT_DELAY == 2.0
 
 
 def test_delay_has_no_jitter():

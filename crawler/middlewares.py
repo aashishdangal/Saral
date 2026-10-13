@@ -5,6 +5,8 @@ from urllib.parse import urlparse
 
 from scrapy.exceptions import IgnoreRequest
 
+from crawler.crawl_report import BudgetRefused
+
 logger = logging.getLogger(__name__)
 
 
@@ -46,3 +48,33 @@ class RecordContentEncoding:
         # hop must not be attributed to the final response.
         request.meta["content_encoding"] = value.decode("latin-1") if value else None
         return response
+
+
+class BudgetGate:
+    """Refuse new requests once the site's `max_requests` is spent.
+
+    Why a downloader middleware and not a check in the spider: this is the last point before the
+    network, AFTER the duplicate filter, depth limit and offsite filter. Every request that
+    reaches it is one the crawl would genuinely have made, so refusing it is an honest "we stopped
+    early", and a crawl that simply ran out of links never refuses anything. The queue then
+    drains by refusal (quickly, no network, no download delay), the request in flight finishes,
+    and the spider closes normally: no exception ends the run.
+
+    Order 102: after the robots middlewares (100/101), so a robots-forbidden request is not
+    counted as sent, and before retry (550) and redirect (600). Those re-enter this gate as
+    continuations of an admitted request, which CoverageTracker.admit lets through.
+    """
+
+    def __init__(self, crawler):
+        self.crawler = crawler
+
+    @classmethod
+    def from_crawler(cls, crawler):
+        return cls(crawler)
+
+    def process_request(self, request):
+        tracker = getattr(self.crawler.spider, "coverage", None)
+        # Tools and tests that run another spider have no tracker: nothing to enforce.
+        if tracker is None or tracker.admit(request.url, request.meta):
+            return
+        raise BudgetRefused(f"max_requests={tracker.max_requests} spent")

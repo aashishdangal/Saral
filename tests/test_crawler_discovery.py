@@ -219,7 +219,8 @@ def test_payload_link_to_subdomain_yields_no_request():
 
 
 def test_depth_limit_is_five():
-    assert PassportsSpider.custom_settings["DEPTH_LIMIT"] == 5
+    # Measured on the last uncapped run; now configured in crawler/sites.toml, not on the class.
+    assert PassportsSpider().config.depth_limit == 5
 
 
 def test_new_fields_reach_manifest_and_sidecar(tmp_path, monkeypatch):

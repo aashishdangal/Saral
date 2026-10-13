@@ -9,6 +9,13 @@ import os
 import certifi
 from dotenv import load_dotenv
 
+from crawler.site_config import (
+    BYTES_PER_MB,
+    DEFAULT_DOWNLOAD_DELAY,
+    DEFAULT_DOWNLOAD_MAXSIZE_MB,
+    DEFAULT_DOWNLOAD_WARNSIZE_MB,
+)
+
 load_dotenv()
 
 # OpenSSL (which Twisted verifies through) has no CA roots on this Windows machine: its default
@@ -50,28 +57,14 @@ ROBOTSTXT_OBEY = True
 # That is the correct outcome, not a regression.
 DOWNLOAD_VERIFY_CERTIFICATES = True
 
-# Why this exists: these sites declare "Crawl-delay: 10" in robots.txt, and Scrapy does NOT
-# honour Crawl-delay. Verified in the installed scrapy 2.19.0: scrapy/robotstxt.py defines a
+# Per-site delays live in crawler/sites.toml (`download_delay`), applied by the spider. Why they
+# exist at all: eight sites declare "Crawl-delay: 10" in robots.txt, and Scrapy does NOT honour
+# Crawl-delay. Verified in the installed scrapy 2.19.0: scrapy/robotstxt.py defines a
 # crawl_delay() method, but nothing in scrapy/downloadermiddlewares/, scrapy/core/ or
-# scrapy/extensions/ ever calls it, so ROBOTSTXT_OBEY enforces allow/disallow only. If we did
-# not set this ourselves we would hit those servers 5x faster than they asked while
-# appearing obedient.
-CRAWL_DELAYS: dict[str, float] = {
-    "donidcr.gov.np": 10.0,
-    "dotm.gov.np": 10.0,
-    "ird.gov.np": 10.0,
-    "ocr.gov.np": 10.0,
-    "dofe.gov.np": 10.0,
-    "nepalconsular.gov.np": 10.0,
-    "mofa.gov.np": 10.0,
-    "customs.gov.np": 10.0,
-}
-DEFAULT_DELAY = 2.0
-
-
-def delay_for(domain: str) -> float:
-    return CRAWL_DELAYS.get(domain, DEFAULT_DELAY)
-
+# scrapy/extensions/ ever calls it, so ROBOTSTXT_OBEY enforces allow/disallow only. Without a
+# per-site value we would hit those servers 5x faster than they asked while appearing obedient.
+# This global value is only the floor for a site whose config says nothing.
+DEFAULT_DELAY = DEFAULT_DOWNLOAD_DELAY
 
 DOWNLOAD_DELAY = DEFAULT_DELAY
 # Scrapy's default jitter is 0.5, i.e. every delay is randomised +/-50%: a 10 s Crawl-delay
@@ -80,6 +73,23 @@ DOWNLOAD_DELAY = DEFAULT_DELAY
 DOWNLOAD_DELAY_JITTER = 0
 CONCURRENT_REQUESTS = 1
 CONCURRENT_REQUESTS_PER_DOMAIN = 1
+
+# Response size cap. Scrapy's default DOWNLOAD_MAXSIZE is 1 GB and we never set it, which on this
+# machine is "no cap". The values come from crawler/site_config.py (CHOSEN, NOT MEASURED; basis:
+# the largest file ever fetched was 35.9 MB) and can be overridden per site in sites.toml, which
+# the spider applies in apply_site_settings. A response over the cap is cancelled by Scrapy and
+# the spider RECORDS it in coverage.json (`oversize`); it is not silently lost.
+DOWNLOAD_MAXSIZE = DEFAULT_DOWNLOAD_MAXSIZE_MB * BYTES_PER_MB
+DOWNLOAD_WARNSIZE = DEFAULT_DOWNLOAD_WARNSIZE_MB * BYTES_PER_MB
+
+# NO MEMORY CEILING ON THIS MACHINE. Scrapy ships MEMUSAGE_ENABLED = True, so the setting reads
+# as if a guard were on, but the MemoryUsage extension imports the stdlib `resource` module, which
+# does not exist on Windows (verified here: `import resource` -> ModuleNotFoundError), so the
+# extension silently disables itself. MEMUSAGE_LIMIT_MB is 0 anyway ("no limit"). Setting
+# MEMUSAGE_LIMIT_MB here would change nothing, so we do not pretend to: nothing stops a runaway
+# crawl except the machine itself. What bounds memory instead is the response size cap above,
+# the single request in flight, and the disk-backed frontier (JOBDIR, set per run by the spider;
+# see crawler/jobdir.py).
 
 AUTOTHROTTLE_ENABLED = True
 AUTOTHROTTLE_START_DELAY = 2.0
@@ -101,6 +111,8 @@ HTTPERROR_ALLOW_ALL = True
 # HttpCompressionMiddleware is 590, so 595 sees the response first, while it is still encoded.
 DOWNLOADER_MIDDLEWARES = {
     "crawler.middlewares.FailedRobotsBlocker": 101,
+    # Right after the two robots checks: see BudgetGate for why this exact spot.
+    "crawler.middlewares.BudgetGate": 102,
     "crawler.middlewares.RecordContentEncoding": 595,
 }
 

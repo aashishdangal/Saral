@@ -1,0 +1,140 @@
+# Per-site crawl configuration for crawler/spiders/gov_site.py.
+#
+# Run one site:   scrapy crawl gov_site -a domain=ird.gov.np
+# Resume a run:   scrapy crawl gov_site -a domain=ird.gov.np -a resume=2026-10-13T064131Z
+#                 Only a run that stopped CLEANLY (Ctrl-C once, a normal finish) can be resumed; a
+#                 hard-killed one cannot, and the spider refuses loudly. See crawler/jobdir.py.
+# Add a site:     add a [sites."<domain>"] block. No new Python module.
+#
+# Keys (see crawler/site_config.py; unknown keys are an error):
+#   host             REQUIRED. The one host crawled in full. Seeded at https://<host>/ .
+#   extra_seeds      more start URLs, only ones someone has actually opened. Never guess a path.
+#   asset_hosts      hosts that serve documents only (pdf, doc, xls ...). HTML there is not followed.
+#   allowed_hosts    further hosts crawled like `host`. Every other subdomain is skipped.
+#   download_delay   seconds between requests. Default 2.0 (the floor; lower values are rejected).
+#   depth_limit      default 7. CHOSEN, NOT MEASURED: only nepalpassport.gov.np has a measured depth
+#                    (5, pinned below). Elsewhere it is a trap guard; the moha pilot was still
+#                    widening at 5, hence 7.
+#   max_requests     default 5000: page requests a run may spend, then the run stops cleanly and
+#                    coverage.json says budget_exhausted. CHOSEN, NOT MEASURED: only the passport
+#                    site's size is known (~156 requests). It is a time bound (5000 x 10 s ~ 14 h
+#                    on the Crawl-delay sites), not a content judgement. Content is NOT skipped at
+#                    crawl time, not even news or images: a recorded finding for ird.gov.np says
+#                    the PAN/VAT material lives in PDFs and dated notices, and a scanned notice may
+#                    be a JPEG. Within the budget, requests are ORDERED (text and documents first,
+#                    images last, service-looking paths slightly earlier: crawler/priority.py);
+#                    nothing is excluded. Step 006 decides what is service content.
+#   download_maxsize_mb   default 64 (MiB). The largest single response we will download; a bigger one
+#                    is cancelled and RECORDED in coverage.json under `oversize` (url + size), never
+#                    silently dropped, so a human can fetch it by hand. CHOSEN, NOT MEASURED: the
+#                    only observation behind it is that the largest file ever fetched was 35.9 MB.
+#                    Scrapy's own default is 1 GB, i.e. effectively no cap. Must be >= 1 (0 would
+#                    switch the cap off, which is what this guards against).
+#   download_warnsize_mb  default 16 (MiB). Scrapy logs a warning above this size. CHOSEN, NOT
+#                    MEASURED (several real files sit at 24-36 MB, so 16 warns on the big ones).
+#                    Must not exceed download_maxsize_mb.
+#   sitemap          true = also fetch https://<host>/sitemap.xml, but only where one was seen.
+#   extra_ca_bundle  repo-relative .pem with the intermediate certificate a server fails to send.
+#                    It adds trust paths for this run's chain; TLS verification itself is never off.
+#
+# Nothing here is a fact about a government service. Hosts, delays and sitemap flags come from
+# docs/crawl-targets.md "Recon results" (measured 2026-10-10); anything not measured is left at
+# its default rather than guessed. For a site nobody has inspected the homepage is the only seed:
+# a guessed /citizen-charter would be a made-up fact about that site. Such sites rely on the
+# path-priority in crawler/priority.py instead.
+
+[sites."nepalpassport.gov.np"]
+host = "nepalpassport.gov.np"
+# English homepage: the site has /en alongside Nepali bare paths and we want both halves.
+extra_seeds = ["https://nepalpassport.gov.np/en"]
+# The charter, Act and Regulations pages only embed a PDF in an <iframe>; the file lives on this
+# separate upload host (recon 2026-10-12).
+asset_hosts = ["verification1.nepalpassport.gov.np"]
+# PINNED, do not raise to the new default of 7. 5 is MEASURED here (the last uncapped run ended
+# naturally at depth 5), and `python -m crawler.replay` compares the spider against that stored
+# crawl: a deeper limit would change the baseline that regression proves. Its ~156-request crawl
+# is far below the default 5000 budget, so the budget needs no pin.
+depth_limit = 5
+# sitemap stays false: /sitemap.xml answers HTTP 200 with the homepage HTML.
+
+# The eight sites below run the same CMS and declare "Crawl-delay: 10" in robots.txt. Scrapy
+# ignores Crawl-delay, so the delay is ours to set (docs/crawl-targets.md findings 1 and 2).
+# Their /sitemap.xml was a real sitemap index in recon. Its children include news/gallery
+# sections. They ARE followed (decision 2026-10-13): max_requests bounds the time, step 006 filters.
+
+[sites."donidcr.gov.np"]
+host = "donidcr.gov.np"
+download_delay = 10.0
+sitemap = true
+
+[sites."dotm.gov.np"]
+host = "dotm.gov.np"
+download_delay = 10.0
+sitemap = true
+
+[sites."ird.gov.np"]
+host = "ird.gov.np"
+download_delay = 10.0
+sitemap = true
+# No extra_seeds on purpose. docs/crawl-targets.md note 4 records only the SLUGS citizen-charter-3,
+# fee-scope-7 and branch-offices-4 as listed in sitemap-pages.xml, not the URL path they live
+# under, so writing a full URL here would be a guess. The sitemap flag above already fetches
+# sitemap-pages.xml (sitemap seeds are queued first), which delivers the exact URLs.
+
+[sites."ocr.gov.np"]
+host = "ocr.gov.np"
+download_delay = 10.0
+sitemap = true
+
+[sites."dofe.gov.np"]
+host = "dofe.gov.np"
+download_delay = 10.0
+sitemap = true
+
+[sites."mofa.gov.np"]
+host = "mofa.gov.np"
+download_delay = 10.0
+sitemap = true
+
+[sites."nepalconsular.gov.np"]
+host = "nepalconsular.gov.np"
+download_delay = 10.0
+sitemap = true
+
+[sites."customs.gov.np"]
+host = "customs.gov.np"
+download_delay = 10.0
+sitemap = true
+
+# Sites without a Crawl-delay: the 2 s default plus AutoThrottle. Link-following only, because
+# recon found no sitemap (404 on moha, ssf and nepalpolice; a soft-200 on nepalpassport).
+
+[sites."moha.gov.np"]
+host = "moha.gov.np"
+
+[sites."ssf.gov.np"]
+host = "ssf.gov.np"
+
+[sites."nepalpolice.gov.np"]
+host = "nepalpolice.gov.np"
+
+# nepal.gov.np is client-rendered (31 visible characters without JavaScript): plain Scrapy will
+# store an empty shell. Configured so the pipeline is uniform; deprioritised in crawl-targets.md.
+[sites."nepal.gov.np"]
+host = "nepal.gov.np"
+
+# robots.txt, Crawl-delay and sitemap for the next two are UNKNOWN: recon could not connect
+# because both send an incomplete certificate chain. Verification stays on, so a crawl fails
+# closed until the missing intermediate is saved at the path below (the spider says so and stops
+# before any request). Obtain the intermediate from the CA's published repository (SSL.com for
+# immigration, Sectigo for election), check its fingerprint against the CA's page, and save it as
+# PEM. election.gov.np's leaf certificate was due to expire 2026-10-10: if it has not been
+# renewed, verification will correctly keep failing.
+
+[sites."immigration.gov.np"]
+host = "immigration.gov.np"
+extra_ca_bundle = "crawler/certs/immigration.gov.np.pem"
+
+[sites."election.gov.np"]
+host = "election.gov.np"
+extra_ca_bundle = "crawler/certs/election.gov.np.pem"

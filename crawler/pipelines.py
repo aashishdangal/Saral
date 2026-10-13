@@ -98,9 +98,18 @@ class RawStorePipeline:
         # through the crawler. Tests pass the domain directly instead.
         domain = self._domain or self._crawler.spider.domain
         now = self._now or datetime.now(UTC)
-        self.run_dir = raw_root() / domain / run_dir_name(now)
+        # The spider decides the run's name before the crawl starts, because its JOBDIR (crawler/
+        # jobdir.py) is named after it and a resumed crawl must keep writing into the SAME raw run.
+        # A pipeline built by hand (tests) has no such spider and names the run from the clock.
+        spider = self._crawler.spider if self._crawler else None
+        run_name = getattr(spider, "run_name", None) or run_dir_name(now)
+        self.run_dir = raw_root() / domain / run_name
         self.run_dir.mkdir(parents=True, exist_ok=True)
         self._manifest = (self.run_dir / "manifest.jsonl").open("a", encoding="utf-8")
+        # The spider writes coverage.json when it closes; it needs to know where this run lives.
+        coverage = getattr(self._crawler.spider, "coverage", None) if self._crawler else None
+        if coverage is not None:
+            coverage.run_dir = self.run_dir
 
     def process_item(self, item):
         try:
