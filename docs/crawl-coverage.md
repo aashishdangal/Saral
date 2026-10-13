@@ -10,41 +10,48 @@ target is not a site we have.
 Whether their contents are correct, current, or safe to publish is decided later in the pipeline, and
 no fee is publishable without the human check in [009b](learning/009b-fee-tables.md).
 
-**Totals on disk:** 1,473 MB across 6,030 files.
+<!-- BEGIN GENERATED: measured -->
 
-## How to regenerate
+**Generated 2026-10-13** by `scripts/update_crawl_coverage.py`, from the files on disk. Re-run it after every crawl; do not hand-edit anything between the generated markers.
 
-```powershell
-.venv\Scripts\Activate.ps1
-$env:PYTHONUTF8 = "1"
-# Per-run verdict, straight from the report the crawl wrote:
-.venv\Scripts\python.exe -c "import json,glob,pathlib; [print(pathlib.Path(p).parent.parent.name, json.load(open(p,encoding='utf-8'))['stopped_because']) for p in glob.glob('data/raw/*/*/coverage.json')]"
-# A run with no coverage.json (killed, or crawled before the report existed):
-.venv\Scripts\python.exe -m crawler.recover_coverage data\raw\<domain>\<run>
-```
+**Totals on disk:** 1,584 MB across 7,624 files.
 
-## Phase 1 at a glance — 15 federal sites
+**Phase 1 is 15 federal sites: 2 complete, 2 partial, 7 not started.** A site is called complete only when its own report says the frontier was genuinely exhausted — never because it has data.
 
 | # | Site | Service | Pages | MB | State |
 |---|---|---|---|---|---|
-| 1 | `nepalpassport.gov.np` | passport | 151 | 53 | **complete**, and fully processed |
-| 2 | `donidcr.gov.np` | national ID, birth/death/marriage | 58+ | 7+ | **crawling now** |
-| 3 | `dotm.gov.np` | driving licence | 58+ | 8+ | **crawling now** |
+| 1 | `nepalpassport.gov.np` | passport | 151 | 53 | crawled, no report |
+| 2 | `donidcr.gov.np` | national ID, birth/death/marriage | 643 | 85 | **crawling now** |
+| 3 | `dotm.gov.np` | driving licence | 275 | 41 | **complete** |
 | 4 | `ird.gov.np` | PAN, VAT | — | — | not started |
-| 5 | `moha.gov.np` | citizenship rules | 1,442 | 854 | **~10%** — budget exhausted |
+| 5 | `moha.gov.np` | citizenship rules | 1,442 | 854 | **partial** — budget exhausted |
 | 6 | `ocr.gov.np` | company registration | — | — | not started |
 | 7 | `dofe.gov.np` | labour permit | — | — | not started |
-| 8 | `immigration.gov.np` | visas | 0 | 0 | **blocked** — TLS chain |
-| 9 | `nepal.gov.np` | national portal | **1** | 0 | **unreachable** — JS shell |
+| 8 | `immigration.gov.np` | visas | 0 | 0 | **failed** — no seed answered |
+| 9 | `nepal.gov.np` | national portal | 1 | 0 | **unreachable** — only 1–2 pages fetched |
 | 10 | `mofa.gov.np` | attestation | — | — | not started |
 | 11 | `nepalconsular.gov.np` | attestation | — | — | not started |
-| 12 | `nepalpolice.gov.np` | police clearance | 759 | 190 | **partial** — hard-killed |
-| 13 | `election.gov.np` | voter registration | — | — | **blocked** — TLS chain |
+| 12 | `nepalpolice.gov.np` | police clearance | 759 | 190 | **partial** — process died |
+| 13 | `election.gov.np` | voter registration | — | — | not started |
 | 14 | `ssf.gov.np` | social security | 417 | 263 | **complete** |
 | 15 | `customs.gov.np` | customs, baggage | — | — | not started |
 
-**Honest summary: about 3½ of 15 sites are genuinely crawled.** Two are complete, one is a tenth
-done, one is partial, one is unreachable, two are blocked, two are in progress, six are untouched.
+### Measured per site
+
+| Site | Run | HTML | PDF | Images | Budget | Behind depth | Refused |
+|---|---|---|---|---|---|---|---|
+| `nepalpassport.gov.np` | `2026-10-12T032237Z` | 129 | 16 | 0 | unknown | unknown | unknown |
+| `donidcr.gov.np` | `2026-10-13T083328Z` | 632 | 0 | 0 | 5,000 | 265 | 0 |
+| `dotm.gov.np` | `2026-10-13T083330Z` | 266 | 0 | 0 | 5,000 | 413 | 0 |
+| `moha.gov.np` | `2026-10-13T050442Z` | 750 | 301 | 389 | 1,500 | 12,661 | 145 |
+| `immigration.gov.np` | `2026-10-13T090920Z` | 0 | 0 | 0 | 50,000 | 0 | 0 |
+| `nepal.gov.np` | `2026-10-13T074724Z` | 1 | 0 | 0 | 5,000 | 0 | 0 |
+| `nepalpolice.gov.np` | `2026-10-13T064131Z` | 511 | 247 | 0 | unknown | unknown | unknown |
+| `ssf.gov.np` | `2026-10-13T074727Z` | 237 | 158 | 22 | 5,000 | 0 | 0 |
+
+`unknown` is not zero. Those counters lived only in a crawl process that died, so the report records them as `null` rather than asserting a value.
+
+<!-- END GENERATED: measured -->
 
 ## Per-site detail
 
