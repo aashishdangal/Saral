@@ -243,3 +243,119 @@ def load_dedup_settings(domain: str, path: Path = DEFAULT_RULES_PATH) -> DedupSe
         if data[key] < 0:
             raise SiteConfigError(f"Site {domain!r}: {key} must be >= 0")
     return DedupSettings(**{key: data[key] for key in DEDUP_KEYS})
+
+
+# ----------------------------------------------------------------- metadata settings ------------
+
+METADATA_KEYS = (
+    "office_name_ne",
+    "office_name_en",
+    "government_level",
+    "language_ne_min_share",
+    "language_en_max_share",
+    "language_min_letters",
+    "language_title_min_letters",
+    "language_site_default",
+)
+GOVERNMENT_LEVELS = ("federal", "provincial", "district", "local")
+# The values the documents.language CHECK constraint allows (db/migrations/001_initial_schema.sql).
+LANGUAGES = ("ne", "en", "mixed")
+
+
+@dataclass(frozen=True)
+class DocumentTypeRule:
+    """One title/path pattern -> document_type. Both patterns must match when both are given."""
+
+    document_type: str
+    title_regex: re.Pattern | None = None
+    path_regex: re.Pattern | None = None
+
+
+@dataclass(frozen=True)
+class MetadataSettings:
+    """Settings for processing/metadata.py, from the [sites."<domain>".metadata] table."""
+
+    office_name_ne: str
+    office_name_en: str
+    government_level: str
+    # Place columns: all None for a federal site. A provincial site must name its province.
+    province: str | None
+    district: str | None
+    local_level: str | None
+    # Devanagari share of (Devanagari + ASCII letters): >= ne_min is "ne", <= en_max is "en".
+    language_ne_min_share: float
+    language_en_max_share: float
+    language_min_letters: int  # a body with fewer letters is too short to judge
+    language_title_min_letters: int  # the same bar, for a title (titles are short by nature)
+    language_site_default: str  # the last resort when neither body nor title can be judged
+    document_types: tuple[DocumentTypeRule, ...] = field(default_factory=tuple)
+
+
+def load_metadata_settings(domain: str, path: Path = DEFAULT_RULES_PATH) -> MetadataSettings:
+    with path.open("rb") as handle:
+        site = tomllib.load(handle).get("sites", {}).get(domain)
+    data = (site or {}).get("metadata")
+    if data is None:
+        raise SiteConfigError(f'No [sites."{domain}".metadata] table in {path}.')
+    missing = [key for key in METADATA_KEYS if key not in data]
+    if missing:
+        raise SiteConfigError(
+            f"Site {domain!r} metadata settings are missing: {', '.join(missing)}"
+        )
+    for key in ("office_name_ne", "office_name_en"):
+        # documents.office_name is NOT NULL and non-empty: an empty name fails at upload time.
+        if not str(data[key]).strip():
+            raise SiteConfigError(f"Site {domain!r}: {key} must not be empty")
+    if data["government_level"] not in GOVERNMENT_LEVELS:
+        raise SiteConfigError(
+            f"Site {domain!r}: government_level must be one of {GOVERNMENT_LEVELS}"
+        )
+    place = {key: data.get(key) for key in ("province", "district", "local_level")}
+    if data["government_level"] == "provincial" and not place["province"]:
+        raise SiteConfigError(f"Site {domain!r}: a provincial site must set province")
+    if data["government_level"] == "federal" and any(place.values()):
+        raise SiteConfigError(f"Site {domain!r}: a federal site belongs to no province or district")
+    if not 0 <= data["language_en_max_share"] < data["language_ne_min_share"] <= 1:
+        raise SiteConfigError(
+            f"Site {domain!r}: need 0 <= language_en_max_share < language_ne_min_share <= 1"
+        )
+    for key in ("language_min_letters", "language_title_min_letters"):
+        if data[key] < 1:
+            raise SiteConfigError(f"Site {domain!r}: {key} must be >= 1")
+    if data["language_site_default"] not in LANGUAGES:
+        raise SiteConfigError(f"Site {domain!r}: language_site_default must be one of {LANGUAGES}")
+    rules = []
+    for raw in data.get("document_types", []):
+        if not raw.get("document_type"):
+            raise SiteConfigError(f"Site {domain!r}: a document_types rule has no document_type")
+        if not (raw.get("title_regex") or raw.get("path_regex")):
+            raise SiteConfigError(
+                f"Site {domain!r}: document_types rule {raw['document_type']!r} has no "
+                "title_regex or path_regex"
+            )
+        try:
+            rules.append(
+                DocumentTypeRule(
+                    document_type=raw["document_type"],
+                    title_regex=_rx(raw.get("title_regex")),
+                    path_regex=_rx(raw.get("path_regex")),
+                )
+            )
+        except re.error as exc:
+            raise SiteConfigError(
+                f"Site {domain!r}: bad regex in document_types rule {raw['document_type']!r}: {exc}"
+            ) from exc
+    return MetadataSettings(
+        office_name_ne=data["office_name_ne"],
+        office_name_en=data["office_name_en"],
+        government_level=data["government_level"],
+        province=place["province"],
+        district=place["district"],
+        local_level=place["local_level"],
+        language_ne_min_share=data["language_ne_min_share"],
+        language_en_max_share=data["language_en_max_share"],
+        language_min_letters=data["language_min_letters"],
+        language_title_min_letters=data["language_title_min_letters"],
+        language_site_default=data["language_site_default"],
+        document_types=tuple(rules),
+    )

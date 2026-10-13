@@ -129,6 +129,137 @@ min_shingles = 20
 expected_shared_blocks = 549
 expected_shared_chars = 69999
 
+# --- metadata tagging (processing/metadata.py): the columns step 004's documents/chunks need ---
+[sites."nepalpassport.gov.np".metadata]
+# Both office names were VERIFIED against the crawled text (2026-10-12 run): the Nepali name appears
+# in 94 of 132 records, the English one in 6. Do not respell or translate them. documents.office_name
+# is ONE NOT NULL column but the UI is bilingual, so 010b carries both and step 013 picks which one
+# fills the column (developer decision, 2026-10-12). परराष्ट्र मन्त्रालय (Ministry of Foreign Affairs)
+# also appears in 13 records: that is the PARENT ministry, not this office, so it is not used here.
+office_name_ne = "राहदानी विभाग"
+office_name_en = "Department of Passports"
+# A fact about the site, not a measurement: the Department of Passports is a federal office. A
+# federal record has no province, district or local level (they stay null).
+government_level = "federal"
+
+# LANGUAGE IS MEASURED FROM THE TEXT. Do not "simplify" this to the crawler's `language` field:
+# the raw manifest's `language` is the language the SITE DECLARES (it reads "ne" for 150 of 151
+# records, including the English PDFs), and `discovered_language` is only the menu path a URL was
+# found through. Retrieval filters on `language`, so trusting either would mislabel the English
+# documents and every mixed one.
+#
+# Share = Devanagari characters / (Devanagari + ASCII letters), measured on the text 012 will chunk
+# (the authoritative text with the record's shared FAQ blocks already stripped) for each of the 118
+# records (2026-10-13). The sorted shares of the 92 records with a body of >= 50 letters are:
+#   0.0 0.0 0.0 0.051 | 0.297 | 0.629 0.719 0.778 0.81 0.863 0.868 0.874 0.881 0.886 0.886 0.898
+#   | 0.906 ... 1.0
+# The other 26 are too short to judge and are decided by their title. The widest real gap is
+# 0.297..0.629. The cut-offs are CHOSEN values, not measured ones.
+#
+# ne cut-off 0.6 (developer decision, 2026-10-13; it was 0.9). 0.9 sat 0.002 from real data (the
+# highest `mixed` was 0.898, the lowest `ne` 0.906..0.908), so a trivial text change flipped
+# labels. The 7 records from 0.863 to 0.898 are Nepali pages that carry English terms
+# ("ePassport", "NIN", "Place of Birth", "Submit"); `ne` is the more useful label for them, because
+# retrieval filters on this column and a Nepali reader wants those pages.
+# HONEST LIMIT: 0.6 is NOT mid-gap. It sits 0.029 from the nearest value (0.629), better than 0.9's
+# 0.002 but still close. 0.5 would sit well inside the gap (0.297..0.629 -- 0.203 from one end,
+# 0.129 from the other; the true midpoint is about 0.463) and give identical labels today; it
+# was not chosen. The `en` cut-off 0.1 sits 0.049 from the nearest value (0.051). Every record
+# stores its `language_share` and the CLI prints how many are within 0.02 of a cut-off.
+language_ne_min_share = 0.6
+language_en_max_share = 0.1
+# Fewer Devanagari+Latin letters than this and the body is too short to judge. CHOSEN (the same
+# bar as suspect_min_letters above). 26 records fall under it once the shared FAQ is stripped: the
+# 14 stubs ("No contents found." and "Updated: <date>" for a PDF shown in an <iframe>) plus 12
+# /process/ pages whose own text is only a short title.
+language_min_letters = 50
+# The same rule on a TITLE needs a much lower bar: a real title like "नागरिक बडापत्र" has 13
+# letters. CHOSEN; the shortest title among the 14 short bodies has 13, so any value up to 13 gives
+# the same answer on this run.
+language_title_min_letters = 5
+# LAST RESORT (CHOSEN, not measured; developer decision 2026-10-12). documents.language is NOT NULL
+# with no "unknown" value on purpose, so a record whose body AND title cannot be judged still needs
+# one. The site is a Nepali-language government site, so "ne". Any record that lands here is a pure
+# guess: `language_source` says "site_default" and the CLI exits 2 so a person looks at it.
+language_site_default = "ne"
+
+# document_type from the title (and, for HTML, the URL path). Rules run top to bottom, FIRST MATCH
+# WINS; title_regex is searched in the title_hint, path_regex in the URL path, and when both are
+# given both must match. NO MATCH = null, on purpose: step 004 reads null as "not yet classified"
+# and makes it a review queue, so an unclear record is never guessed into "other". Every pattern
+# below was written for a title that actually exists in the 2026-10-12 run.
+[[sites."nepalpassport.gov.np".metadata.document_types]]
+document_type = "act"
+title_regex = '^राहदानी ऐन'
+
+[[sites."nepalpassport.gov.np".metadata.document_types]]
+document_type = "rules"
+title_regex = '^राहदानी नियमावली'
+
+[[sites."nepalpassport.gov.np".metadata.document_types]]
+document_type = "procedure"
+title_regex = '^राहदानी कार्यविधि'
+
+[[sites."nepalpassport.gov.np".metadata.document_types]]
+document_type = "directive"
+title_regex = '^राहदानी निर्देशिका'
+
+# Also catches "डिजिटल नागरिक बडापत्र" (Digital Citizen Charter): a citizen charter by name.
+[[sites."nepalpassport.gov.np".metadata.document_types]]
+document_type = "citizen_charter"
+title_regex = 'नागरिक बडापत्र'
+
+[[sites."nepalpassport.gov.np".metadata.document_types]]
+document_type = "form"
+title_regex = 'Application Form|^Sample of Application|VERIFICATION SAMPLE'
+
+[[sites."nepalpassport.gov.np".metadata.document_types]]
+document_type = "brochure"
+title_regex = 'Brochure|^Important information on ePassports'
+
+[[sites."nepalpassport.gov.np".metadata.document_types]]
+document_type = "org_chart"
+title_regex = 'सङ्गठनात्मक चित्रपट'
+
+[[sites."nepalpassport.gov.np".metadata.document_types]]
+document_type = "reference"
+title_regex = '^ISO 3166'
+
+[[sites."nepalpassport.gov.np".metadata.document_types]]
+document_type = "disclosure"
+title_regex = 'Proactive Disclosure'
+
+[[sites."nepalpassport.gov.np".metadata.document_types]]
+document_type = "requirements"
+title_regex = '^Documents required for'
+
+# Department background pages: the SAME pages the "department_background" filtering rules above
+# keep as context (the organisation chart is already `org_chart` by its title). Same patterns as
+# those rules, and this rule must come BEFORE the /pages/ rule below. They are not service pages,
+# and leaving them null would mix "known background" with "genuinely unclassified".
+[[sites."nepalpassport.gov.np".metadata.document_types]]
+document_type = "department_background"
+path_regex = '^(/(ne|en))?/(staffs|former-director-generals|pages/(introduction-of-dop|ISO-9001-2015|privacy-policy))/?$'
+
+# CAVEAT: this is the online-payment TERMS AND CONDITIONS page, not a fee schedule. The type is
+# `fees` only so the page is findable as payment information. It holds no fee amount that may be
+# quoted: step 016 must not use a `fees`-typed chunk as the source of an actual fee, and no fee is
+# publishable without 009b's human check. (Developer decision, 2026-10-13.)
+[[sites."nepalpassport.gov.np".metadata.document_types]]
+document_type = "fees"
+title_regex = '^अनलाइन भुक्तानी$'
+
+# The /process/ FAQ pages: the page title is the question (88 pages on the 2026-10-12 run).
+[[sites."nepalpassport.gov.np".metadata.document_types]]
+document_type = "service_page"
+path_regex = '^(/(ne|en))?/process/'
+
+# The remaining /pages/ pages are service pages. The three background pages (ISO 9001, the privacy
+# policy, the department introduction) were already taken by the department_background rule above.
+[[sites."nepalpassport.gov.np".metadata.document_types]]
+document_type = "service_page"
+path_regex = '^(/(ne|en))?/pages/'
+
 # --- staff paperwork: government HR forms, not citizen services (5 files in /uploads/) ---
 [[sites."nepalpassport.gov.np".rules]]
 label = "skip"

@@ -2,24 +2,32 @@
 
 Each step links to its learning note. The planner updates this file at the end of every step. Work goes straight onto `main` — no step branches, issues, or PRs (step 001 is the one exception, from before that decision). Steps can be split further when they turn out to be bigger than expected.
 
-## Status — updated 2026-10-12
+## Status — updated 2026-10-13
 
-**Phase 1: 18 of 33 steps done. Phase 2: 0 of 8.** Phase 3 (753 local levels + 77 DAOs) is out of
+**Phase 1: 19 of 33 steps done. Phase 2: 0 of 8.** Phase 3 (753 local levels + 77 DAOs) is out of
 scope this month by decision, not by oversight.
 
 | Area | Done | Left |
 |---|---|---|
 | Setup (001–004) | 4 / 4 | — |
-| Crawling + processing (005–011) | 14 / 16 | 010b, 011 |
+| Crawling + processing (005–011) | 15 / 16 | 011 |
 | RAG (012–017) | 0 / 6 | all |
 | Website (018–024) | 0 / 7 | all |
 | Phase 2 (025–032) | 0 / 8 | all |
 
 **One site is processed end to end:** `nepalpassport.gov.np`, crawled 2026-10-12. 119 records,
-118 cleared for chunking, 5,878,631 characters of text reduced to 371,312 after dedup.
+118 cleared for chunking and tagged, 5,878,631 characters of text reduced to 371,312 after dedup.
 
-**Next step: 010b** (metadata tagging). After it, **012 (chunking)** is unblocked — it is the first
-consumer of `dedup/plan.json`. **011** (more federal spiders) is independent and can go in any order.
+**Next step: 012 (chunking)** — the first consumer of both `dedup/plan.json` and
+`metadata/tags.json`. **011** (more federal spiders) is independent and can go in any order.
+
+**Open follow-up (`chore:`, not yet done).** Nine CLIs take only `<domain>/<run>` from their
+run-directory argument and silently work under the configured processed root: `ocr_run`,
+`preeti_run`, `routing_run`, `tables_run`, `unicode_damage_run`, `extract_run`, `extract_docs_run`,
+`classify_run` and `dedup_run`. Testing hit this on 010b, where the CLI rewrote the real output while
+pointed at a scratch copy. `metadata_run` now refuses such a path. Review's advice: add **one** shared
+helper next to `processed_root()` in `classify_run.py` and apply it to all nine in a single commit
+with one test — not nine piecemeal edits, and not folded into step 011 or 012.
 
 **Blocked on a human, not on code.** No amount of further coding resolves these:
 - The two `नागरिक बडापत्र` PDFs must be compared by eye. They score Jaccard 0.278 on their OCR
@@ -57,21 +65,25 @@ learning note.
 - [x] 009 OCR of the 12 routed documents (157 pages) — [note](learning/009-ocr.md)
 - [x] 009b Fee-table dual-source cross-check (worksheet for a human; no fee is auto-publishable) — [note](learning/009b-fee-tables.md)
 - [x] 010a Dedup: canonical copy of the shared body, fail-closed routing, near-duplicate report — [note](learning/010a-dedup.md)
-- [ ] 010b Metadata tagging — the fields step 004's schema requires
-  - [ ] `language` **measured from the text**, not taken from the crawler's `language` field (it reads `ne` for 150 of 151 records, which is the site's declared language, not a reading of the text). Measured script shares give 94 ne / 5 mixed / 4 en / 15 too short to tell
-  - [ ] a documented fallback for those 15 too-short records — the column is `NOT NULL CHECK IN ('ne','en','mixed')` and has no `unknown` value on purpose
-  - [ ] `document_type` from title patterns in `site_rules.toml` (act, rules, procedure, citizen_charter, form, brochure, org_chart, reference); unclear ones stay NULL, which is step 004's review queue
-  - [ ] `office_name` + `government_level` as per-site constants; `province` / `district` / `local_level` NULL for federal
-  - [ ] `crawl_date` from the manifest's per-record `fetched_at`; `is_ocr` from `dedup/plan.json`
-  - [ ] **open decision:** `office_name` is one `NOT NULL` column, but the office has both an English and a Nepali name and the UI is bilingual
+- [x] 010b Metadata tagging — the fields step 004's schema requires — [note](learning/010b-metadata.md)
+  - [x] `language` **measured from the post-strip text**, never from the crawler's `language` field (it reads `ne` for 150 of 151 records: the site's *declared* language, not a reading of the text). Result: 106 ne / 11 en / 1 mixed
+  - [x] fallback chain body → title → site default, with `language_source` recording which link fired (92 body, 26 title, **0** site_default) and exit 2 if any record is a pure guess
+  - [x] `ne` cut-off moved 0.9 → **0.6** (developer decision 2026-10-13): 0.9 sat 0.002 from real data. 0.6 sits 0.029 from the nearest value — better, still not mid-gap; `language_share` is stored per record so drift is visible
+  - [x] `document_type` from first-match-wins title/path patterns in `site_rules.toml`; 14 types matched, **1 NULL** (`नियोगमा सम्पर्क`), never guessed into `other`
+  - [x] `office_name_ne` **and** `office_name_en` both carried (developer decision 2026-10-13); 013 picks one, no migration here. Both verified present in the crawled text
+  - [x] `crawl_date` from the manifest's **latest** `fetched_at` (the schema says "when we last fetched it"); a missing or non-ISO date fails the run rather than being invented
+  - [ ] **carried to 013:** which name fills the single `office_name` column
+  - [ ] **carried to 016:** `fees` is T&C text, not a fee schedule — never a source for an actual amount
+  - [ ] **considered, not added:** a `contact` type for `नियोगमा सम्पर्क` (office contact info, which CLAUDE.md's keep-list names); it stays NULL and is still chunked
 - [ ] 011 Spiders for the remaining federal sites (~10–20 sites) — see [targets](crawl-targets.md)
 
 ### RAG — 0 / 6 done
-- [ ] 012 Chunking — the first consumer of `dedup/plan.json`
+- [ ] 012 Chunking — the first consumer of **both** `dedup/plan.json` and `metadata/tags.json`
   - [ ] skip every record with `include_in_chunking: false`, and refuse to run if `counts.reasons` holds `ocr_missing`, `preeti_missing` or `route_unknown`
-  - [ ] strip each record's `strip_block_shas`; chunk the shared body once, from its owner
+  - [ ] strip each record's `strip_block_shas` by calling **`dedup.remove_lines`**, never a new line filter of its own: the plan records *which* blocks to strip, not what stripping means, so a second implementation would drift from 010a and 010b (review, 2026-10-13)
+  - [ ] chunk the shared body once, from its owner
   - [ ] copy the owner's `url`, `duplicate_urls` **and** `shared_body_carrier_urls` into chunk metadata, or 78 URLs vanish from citations
-  - [ ] every chunk inherits its document's metadata — retrieval filters on it, so it can never be dropped
+  - [ ] every chunk inherits its document's metadata from `tags.json` — retrieval filters on it, so it can never be dropped. `authoritative_text` is meaningless when `include_in_chunking` is false, so check that field first
 - [ ] 013 Document embeddings (local `bge-m3`) + upload to the hosted DB
   - [ ] `halfvec(1024)`; drop the HNSW index, bulk load, then recreate it (migration 001 will not do this for you)
   - [ ] only service-relevant chunks are uploaded — the hosted DB has a 500 MB hard limit
@@ -125,6 +137,7 @@ learning note.
 - [009b – Two imperfect readers](learning/009b-fee-tables.md)
 - [009 – OCR: going back to the pixels](learning/009-ocr.md)
 - [010a – Dedup: one copy of each text, and a human for the rest](learning/010a-dedup.md)
+- [010b – Metadata tagging: measure the language, don't copy the label](learning/010b-metadata.md)
 
 ## Decisions
 - **No transliterator or translator subsystem** (decided 2026-10-10). Romanized Nepali queries ("passport kasari banaune") are handled with what we already build: `bge-m3` directly if it proves good enough, otherwise a hand-curated alias table for the few hundred service terms, plus optional LLM query normalisation, fused through the RRF machinery from step 015 as extra query variants rather than replacing the query. Rejected because Romanized Nepali has no standard spelling, so rule-based conversion fails on exactly the messy queries that need help, and the existing Python libraries target names/addresses.
