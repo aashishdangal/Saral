@@ -65,34 +65,47 @@ def run_dirs(domain: str) -> list[pathlib.Path]:
     return sorted((p for p in base.glob("*/") if p.is_dir()), key=lambda p: p.name) if base.is_dir() else []
 
 
+def read_manifest(manifest: pathlib.Path) -> tuple[list[dict], int]:
+    """Parsed rows, and how many lines could not be read.
+
+    Read as BYTES and decoded per line. A real crawl produced a manifest with binary garbage and
+    NUL bytes written mid-file (donidcr, 2026-10-13), and a whole-file `open(encoding="utf-8")`
+    raises on it -- which crashed this script instead of reporting the damage. A tool whose job is
+    to say what we have must survive damaged input and count it, not die on it.
+    """
+    if not manifest.is_file():
+        return [], 0
+    rows: list[dict] = []
+    unreadable = 0
+    for raw in manifest.read_bytes().split(b"\n"):
+        if not raw.strip():
+            continue
+        try:
+            rows.append(json.loads(raw.decode("utf-8")))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            unreadable += 1  # damaged or torn: counted, never guessed at
+    return rows, unreadable
+
+
 def facts(domain: str) -> dict:
     """Everything we can say about a domain, read only from disk."""
     runs = run_dirs(domain)
     best: pathlib.Path | None = None
     best_rows = -1
     for run in runs:
-        manifest = run / "manifest.jsonl"
-        rows = sum(1 for _ in manifest.open(encoding="utf-8")) if manifest.is_file() else 0
-        if rows > best_rows:
-            best, best_rows = run, rows
+        rows, _ = read_manifest(run / "manifest.jsonl")
+        # >= so that on a tie (commonly 0 rows for a site that never answered) the most recent
+        # attempt wins, since runs are sorted by name and names are timestamps.
+        if len(rows) >= best_rows:
+            best, best_rows = run, len(rows)
     if best is None:
         return {"domain": domain, "runs": 0, "rows": 0, "mb": 0.0, "state": "not started"}
-    # On a tie (commonly 0 rows for a site that never answered), prefer the most recent attempt.
-    for run in runs:
-        manifest = run / "manifest.jsonl"
-        rows = sum(1 for _ in manifest.open(encoding="utf-8")) if manifest.is_file() else 0
-        if rows == best_rows:
-            best = run
 
+    parsed, unreadable = read_manifest(best / "manifest.jsonl")
+    best_rows = len(parsed)
     kinds: collections.Counter[str] = collections.Counter()
-    manifest = best / "manifest.jsonl"
-    if manifest.is_file():
-        for line in manifest.open(encoding="utf-8"):
-            try:
-                row = json.loads(line)
-            except json.JSONDecodeError:
-                continue  # a torn last line: counted as unreadable, never guessed at
-            kinds[(row.get("content_type") or "").split(";")[0]] += 1
+    for row in parsed:
+        kinds[(row.get("content_type") or "").split(";")[0]] += 1
 
     size = sum(f.stat().st_size for f in best.iterdir() if f.is_file())
     report = best / "coverage.json"
@@ -138,7 +151,14 @@ def facts(domain: str) -> dict:
         "html": kinds.get("text/html", 0),
         "pdf": kinds.get("application/pdf", 0),
         "img": sum(v for k, v in kinds.items() if k.startswith("image/")),
-        "state": state,
+        "state": (
+            # Damaged lines outrank every other verdict: a run whose records cannot be read is
+            # not a run we have, whatever its crawl report says.
+            f"**DAMAGED** — {unreadable:,} unreadable manifest line(s)"
+            if unreadable and not coverage.get("in_progress")
+            else state
+        ),
+        "unreadable": unreadable,
         "stopped": stopped,
         "reconstructed": coverage.get("reconstructed"),
         "in_progress": coverage.get("in_progress"),
