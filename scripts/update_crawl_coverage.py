@@ -112,6 +112,22 @@ def facts(domain: str) -> dict:
             coverage.get("pages_fetched") or 0
         ) <= 2:
             state = "**unreachable** — only 1–2 pages fetched"
+        # "The frontier ran dry" still is not "we got the site" if WE threw URLs away. Two ways
+        # that happens, both real: the depth limit, and our own host policy. donidcr and dotm both
+        # reported a clean finish with zero PDFs, because their documents sit on a shared CDN
+        # (giwmscdnone.gov.np) that was not in asset_hosts -- 302 document links discarded in
+        # silence. Never print "complete" over a known discard.
+        if state.startswith("**complete**"):
+            discarded = []
+            if (coverage.get("dropped") or {}).get("by_depth"):
+                discarded.append(f"{coverage['dropped']['by_depth']:,} past the depth limit")
+            discovery = coverage.get("discovery") or {}
+            found = (discovery.get("links_found") or {}).get("total")
+            followed = discovery.get("links_followed")
+            if isinstance(found, int) and isinstance(followed, int) and found > followed:
+                discarded.append(f"{found - followed:,} by the host policy")
+            if discarded:
+                state = "**partial** — " + ", ".join(discarded)
 
     return {
         "domain": domain,

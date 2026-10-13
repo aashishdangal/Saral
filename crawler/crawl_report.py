@@ -155,10 +155,25 @@ Schema (schema_version 1; keys are sorted, so two reports diff cleanly)
                               flight payload the pages carried. Payload present with
                               links_found.by_source.payload 0 means the payload was there and held
                               no menu data our parser reads.
+                          rejected_by_host_policy: the finds the host policy THREW AWAY, so
+                              links_found.total - links_followed is explained and attributed
+                              instead of silent. (Nothing else shows it: the spider filters hosts
+                              before yielding a request, so Scrapy's own offsite counter,
+                              dropped.offsite, reads 0.)
+                              total: rejected finds. documents: those whose path ends in a
+                              document extension. by_host: the busiest rejected hosts, a LIST
+                              (busiest first, since keys are sorted on write), each
+                              {host, links, documents}; hosts_total is how many distinct hosts
+                              were rejected, so a list cut at REJECTED_HOSTS_REPORTED is visible.
+                              sample / document_sample: first few {url, source, host} of each.
+                              A site whose PDFs live on a host missing from asset_hosts shows up
+                              as documents > 0 with that host on top (donidcr.gov.np and
+                              dotm.gov.np: giwmscdnone.gov.np, 2026-10-13). null in a
+                              reconstruction, never 0.
                           This process only, like the counters above. null throughout in a
                           reconstruction (the dead process's counters are gone). Added after
                           schema_version 1 was first written; purely additive.
-    priority_classes      per class (text, document, image, other): requests (admitted, so they
+    priority_classes     per class (text, document, image, other): requests (admitted, so they
                           sum to requests.counted_against_budget), fetched (responses stored,
                           sum to pages_fetched) and refused (refused_by_budget). It shows what
                           the budget bought. Classes come from the URL (crawler/priority.py), so
@@ -186,6 +201,7 @@ from urllib.parse import urlparse
 
 from scrapy.exceptions import DownloadCancelledError, IgnoreRequest
 
+from crawler.discovery import looks_like_document
 from crawler.priority import PRIORITY_CLASSES, priority_class
 from crawler.site_config import SNAPSHOT_EVERY_RESPONSES, SNAPSHOT_EVERY_SECONDS
 
@@ -197,6 +213,14 @@ COVERAGE_FILENAME = "coverage.json"
 # own "sitemap". Listed so a report always has all keys (a 0 beside "payload" is evidence).
 LINK_SOURCES = ("payload", "anchor", "iframe", "document", "sitemap")
 SAMPLE_LIMIT = 10  # evidence lists are capped so a 50,000-URL queue cannot bloat the report
+# Rejected hosts: the report lists this many (busiest first); the tracker remembers at most
+# MAX_TRACKED_HOSTS distinct ones, after which new hosts are pooled under OTHER_HOSTS, so a page
+# full of unique hostnames cannot grow memory without bound. Both CHOSEN, NOT MEASURED: a real
+# site links a few dozen outside hosts, not thousands.
+REJECTED_HOSTS_REPORTED = 20
+MAX_TRACKED_HOSTS = 1000
+OTHER_HOSTS = "(other hosts)"
+NO_HOST = "(no host)"
 
 SCHEMA_NOTES = {
     "budget_exhausted": (
@@ -216,6 +240,13 @@ SCHEMA_NOTES = {
         "links found per source and links queued, plus how much Next.js payload the pages "
         "carried. Counts are finds (not unique URLs) for THIS process only; null in a "
         "reconstruction, never 0."
+    ),
+    "rejected_by_host_policy": (
+        "links discovery found that the host policy discarded before any request was made, by "
+        "host, with the document links counted separately. total always equals "
+        "discovery.links_found.total - discovery.links_followed for this process. Documents here "
+        "are files this crawl never fetched: a host holding many of them probably belongs in "
+        "asset_hosts. null in a reconstruction, never 0."
     ),
     "outage": (
         "no seed got any HTTP answer: the site was unreachable or blocked. It says nothing "
@@ -338,6 +369,14 @@ class CoverageTracker:
     payload_pages: int = 0
     payload_chunks: int = 0
     payload_chars: int = 0
+    # What the host policy rejected, by the host it rejected. Always equals links_found.total -
+    # links_followed, because the spider derives both from the same loop.
+    rejected_total: int = 0
+    rejected_documents: int = 0
+    rejected_by_host: Counter = field(default_factory=Counter)
+    rejected_documents_by_host: Counter = field(default_factory=Counter)
+    rejected_sample: list[dict] = field(default_factory=list)
+    rejected_document_sample: list[dict] = field(default_factory=list)
     # Per priority class (crawler/priority.py): what the budget was spent on, and what it refused.
     class_requests: Counter = field(default_factory=Counter)
     class_fetched: Counter = field(default_factory=Counter)
@@ -419,21 +458,65 @@ class CoverageTracker:
         sources: Iterable[str],
         followed: int,
         payload_chunks: Sequence[str] = (),
+        rejected: Iterable[tuple[str, str]] = (),
     ) -> None:
         """One page (or sitemap) was searched for links.
 
         `sources` has one entry per link discovery returned, `followed` is how many of those
         passed the host policy, `payload_chunks` the page's decoded Next.js payload (empty if it
-        has none). Recorded even when the answer is zero: a page that yielded nothing is the
-        evidence "no_links_discovered" rests on.
+        has none), `rejected` the (absolute url, source) of each find the host policy threw away.
+        Recorded even when the answer is zero: a page that yielded nothing is the evidence
+        "no_links_discovered" rests on.
         """
         self.documents_scanned += 1
         self.links_found.update(sources)
         self.links_followed += followed
+        for url, source in rejected:
+            self.record_rejected(url, source)
         if payload_chunks:
             self.payload_pages += 1
             self.payload_chunks += len(payload_chunks)
             self.payload_chars += sum(len(chunk) for chunk in payload_chunks)
+
+    def record_rejected(self, url: str, source: str) -> None:
+        """The host policy refused to queue this link. Counted per host, never silently dropped.
+
+        Why here and not in Scrapy's offsite middleware: the spider filters hosts BEFORE yielding
+        a request, so Scrapy never sees these links and `dropped.offsite` reads 0. This is the only
+        place the discard can be counted.
+        """
+        host = urlparse(url).hostname or NO_HOST
+        if host not in self.rejected_by_host and len(self.rejected_by_host) >= MAX_TRACKED_HOSTS:
+            host = OTHER_HOSTS
+        self.rejected_total += 1
+        self.rejected_by_host[host] += 1
+        entry = {"url": url, "source": source, "host": host}
+        if len(self.rejected_sample) < SAMPLE_LIMIT:
+            self.rejected_sample.append(entry)
+        # "Document" = the same URL test the policy itself applies to asset hosts, so the number
+        # means "links to files we would have fetched had the host been allowed". Plain anchors
+        # are skipped here because discovery reports every PDF anchor a SECOND time as a
+        # "document" find; counting both would double every PDF. (Same reason the brief's 302 is
+        # links_found.document.) Anchors still count in `total` and `by_host[].links`.
+        if source != "anchor" and looks_like_document(url):
+            self.rejected_documents += 1
+            self.rejected_documents_by_host[host] += 1
+            if len(self.rejected_document_sample) < SAMPLE_LIMIT:
+                self.rejected_document_sample.append(entry)
+
+    def top_rejected_hosts(self, limit: int, by_documents: bool = False) -> list[dict]:
+        """Busiest rejected hosts first: [{host, links, documents}]. Ties break on the host name
+        so two reports of the same crawl are identical."""
+        counter = self.rejected_documents_by_host if by_documents else self.rejected_by_host
+        ranked = sorted(counter.items(), key=lambda item: (-item[1], item[0]))[:limit]
+        return [
+            {
+                "host": host,
+                "links": self.rejected_by_host[host],
+                "documents": self.rejected_documents_by_host[host],
+            }
+            for host, _count in ranked
+        ]
 
     def record_oversize(self, url: str, size: int, bytes_are: str) -> None:
         """A response was refused for its size. Not a failure and not a budget refusal: a third
@@ -604,6 +687,14 @@ class CoverageTracker:
                     "by_source": {name: self.links_found[name] for name in LINK_SOURCES},
                 },
                 "links_followed": self.links_followed,
+                "rejected_by_host_policy": {
+                    "total": self.rejected_total,
+                    "documents": self.rejected_documents,
+                    "by_host": self.top_rejected_hosts(REJECTED_HOSTS_REPORTED),
+                    "hosts_total": len(self.rejected_by_host),
+                    "sample": list(self.rejected_sample),
+                    "document_sample": list(self.rejected_document_sample),
+                },
                 "payload": {
                     "pages_with_payload": self.payload_pages,
                     "chunks": self.payload_chunks,

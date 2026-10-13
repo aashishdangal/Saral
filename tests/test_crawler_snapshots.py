@@ -418,6 +418,8 @@ def test_a_reconstruction_writes_null_for_discovery_never_zero(dead_run):
     assert discovery["links_found"]["total"] is None
     assert discovery["links_found"]["by_source"] is None
     assert discovery["links_followed"] is None
+    # Null as a whole, not {"total": 0, ...}: 0 would claim the host policy discarded nothing.
+    assert discovery["rejected_by_host_policy"] is None
     assert discovery["payload"] == {
         "pages_with_payload": None,
         "chunks": None,

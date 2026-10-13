@@ -14,15 +14,15 @@ no fee is publishable without the human check in [009b](learning/009b-fee-tables
 
 **Generated 2026-10-13** by `scripts/update_crawl_coverage.py`, from the files on disk. Re-run it after every crawl; do not hand-edit anything between the generated markers.
 
-**Totals on disk:** 1,584 MB across 7,624 files.
+**Totals on disk:** 1,587 MB across 7,658 files.
 
-**Phase 1 is 15 federal sites: 2 complete, 2 partial, 7 not started.** A site is called complete only when its own report says the frontier was genuinely exhausted — never because it has data.
+**Phase 1 is 15 federal sites: 1 complete, 4 partial, 7 not started.** A site is called complete only when its own report says the frontier was genuinely exhausted — never because it has data.
 
 | # | Site | Service | Pages | MB | State |
 |---|---|---|---|---|---|
 | 1 | `nepalpassport.gov.np` | passport | 151 | 53 | crawled, no report |
-| 2 | `donidcr.gov.np` | national ID, birth/death/marriage | 643 | 85 | **crawling now** |
-| 3 | `dotm.gov.np` | driving licence | 275 | 41 | **complete** |
+| 2 | `donidcr.gov.np` | national ID, birth/death/marriage | 661 | 88 | **partial** — 318 past the depth limit, 4,016 by the host policy |
+| 3 | `dotm.gov.np` | driving licence | 275 | 41 | **partial** — 413 past the depth limit, 1,413 by the host policy |
 | 4 | `ird.gov.np` | PAN, VAT | — | — | not started |
 | 5 | `moha.gov.np` | citizenship rules | 1,442 | 854 | **partial** — budget exhausted |
 | 6 | `ocr.gov.np` | company registration | — | — | not started |
@@ -41,7 +41,7 @@ no fee is publishable without the human check in [009b](learning/009b-fee-tables
 | Site | Run | HTML | PDF | Images | Budget | Behind depth | Refused |
 |---|---|---|---|---|---|---|---|
 | `nepalpassport.gov.np` | `2026-10-12T032237Z` | 129 | 16 | 0 | unknown | unknown | unknown |
-| `donidcr.gov.np` | `2026-10-13T083328Z` | 632 | 0 | 0 | 5,000 | 265 | 0 |
+| `donidcr.gov.np` | `2026-10-13T083328Z` | 650 | 0 | 0 | 5,000 | 318 | 0 |
 | `dotm.gov.np` | `2026-10-13T083330Z` | 266 | 0 | 0 | 5,000 | 413 | 0 |
 | `moha.gov.np` | `2026-10-13T050442Z` | 750 | 301 | 389 | 1,500 | 12,661 | 145 |
 | `immigration.gov.np` | `2026-10-13T090920Z` | 0 | 0 | 0 | 50,000 | 0 | 0 |

@@ -75,6 +75,15 @@ BYTES_PER_MB = 1024 * 1024
 SNAPSHOT_EVERY_RESPONSES = 25
 SNAPSHOT_EVERY_SECONDS = 30.0
 
+# When a run's host policy threw away this many links to document files (pdf, doc, xls ...),
+# crawler/spiders/gov_site.py logs it as an ERROR at close, naming the hosts. CHOSEN, NOT MEASURED.
+# The only observations behind it: donidcr.gov.np discarded 302 document links to a CDN that was
+# not in asset_hosts, and a sample of dotm.gov.np's stored pages showed 7 in 120 pages. A site
+# that merely links one or two PDFs on someone else's server is normal and must not shout; a
+# handful or more is a missing asset host until proven otherwise. The report itself
+# (discovery.rejected_by_host_policy) is written whatever the count, so nothing depends on this.
+REJECTED_DOCUMENTS_ALERT = 10
+
 REQUIRED_KEYS = ("host",)
 OPTIONAL_KEYS = (
     "extra_seeds",

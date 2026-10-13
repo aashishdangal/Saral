@@ -72,11 +72,23 @@ depth_limit = 5
 [sites."donidcr.gov.np"]
 host = "donidcr.gov.np"
 download_delay = 10.0
+# Documents-only, NOT a crawl of this host. giwmscdnone.gov.np is a shared government CDN.
+# Observed in this site's own stored HTML on 2026-10-13: document links to it (40 in 120
+# sampled donidcr pages, 7 in dotm's). The first crawl discarded every one (302 document links
+# on donidcr) and finished 'cleanly' with zero PDFs. Added ONLY to the sites where it was
+# observed; no other crawled site links to it, so do not add it elsewhere without evidence.
+asset_hosts = ["giwmscdnone.gov.np"]
 sitemap = true
 
 [sites."dotm.gov.np"]
 host = "dotm.gov.np"
 download_delay = 10.0
+# Documents-only, NOT a crawl of this host. giwmscdnone.gov.np is a shared government CDN.
+# Observed in this site's own stored HTML on 2026-10-13: document links to it (40 in 120
+# sampled donidcr pages, 7 in dotm's). The first crawl discarded every one (302 document links
+# on donidcr) and finished 'cleanly' with zero PDFs. Added ONLY to the sites where it was
+# observed; no other crawled site links to it, so do not add it elsewhere without evidence.
+asset_hosts = ["giwmscdnone.gov.np"]
 sitemap = true
 
 [sites."ird.gov.np"]

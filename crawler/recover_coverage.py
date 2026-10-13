@@ -80,6 +80,7 @@ UNKNOWN_FIELDS = (
     "discovery.links_found.total",
     "discovery.links_found.by_source",
     "discovery.links_followed",
+    "discovery.rejected_by_host_policy",
     "discovery.payload.pages_with_payload",
     "discovery.payload.chunks",
     "discovery.payload.decoded_chars",
@@ -191,6 +192,9 @@ def reconstruct(run_dir: Path, now: datetime | None = None) -> dict:
             "documents_scanned": None,
             "links_found": {"total": None, "by_source": None},
             "links_followed": None,
+            # Null as a whole: the hosts the dead process rejected died with it. A zero total here
+            # would say "the host policy threw nothing away", the claim this field exists to test.
+            "rejected_by_host_policy": None,
             "payload": {"pages_with_payload": None, "chunks": None, "decoded_chars": None},
         },
         "priority_classes": {

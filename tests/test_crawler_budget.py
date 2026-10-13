@@ -369,6 +369,15 @@ def test_a_seed_that_answers_but_yields_no_followable_link_is_not_nothing_left_t
             "by_source": {"payload": 0, "anchor": 1, "iframe": 0, "document": 0, "sitemap": 0},
         },
         "links_followed": 0,
+        # This call passed no rejected URLs, so the block exists and is all zeros (not null).
+        "rejected_by_host_policy": {
+            "total": 0,
+            "documents": 0,
+            "by_host": [],
+            "hosts_total": 0,
+            "sample": [],
+            "document_sample": [],
+        },
         "payload": {"pages_with_payload": 1, "chunks": 3, "decoded_chars": 500},
     }
     assert "no_links_discovered" in report["schema_notes"]
@@ -494,3 +503,173 @@ def test_crawl_that_genuinely_exhausts_its_frontier_still_says_nothing_left_to_f
     assert report["stopped_because"] == "nothing_left_to_fetch"
     assert report["discovery"]["links_followed"] >= 3
     assert "NO LINKS DISCOVERED" not in done.stderr
+
+
+# --- the host policy's discards are counted, attributed and reported ---------------------------
+# donidcr.gov.np (4,016 links) and dotm.gov.np (1,413) finished "cleanly" with zero PDFs: their
+# files sit on a shared CDN that was not in asset_hosts, and `dropped.offsite` read 0 because the
+# spider filters hosts before it yields a request. The CDN below is that host.
+
+CDN = "giwmscdnone.gov.np"
+CDN_SITES = {"donidcr.gov.np", "dotm.gov.np"}  # the two where it was OBSERVED in stored pages
+
+
+def _cdn_page(count: int = 3) -> bytes:
+    pdfs = "".join(f'<a href="https://{CDN}/uploads/form{i}.pdf">f</a>' for i in range(count))
+    return (
+        f'<a href="/services">s</a>{pdfs}<a href="https://{CDN}/index.html">cdn page</a>'
+        '<a href="https://www.facebook.com/dept">fb</a>'
+    ).encode()
+
+
+def _requested(spider, body: bytes, url: str) -> list[str]:
+    return [r.url for r in _parse(spider, body, url) if isinstance(r, Request)]
+
+
+def test_a_rejected_host_is_counted_and_attributed_not_silently_dropped():
+    # moha.gov.np has no asset host, so the CDN is just another outside host to it.
+    spider = GovSiteSpider(domain="moha.gov.np")
+    followed = _requested(spider, _cdn_page(3), "https://moha.gov.np/")
+    assert followed == ["https://moha.gov.np/services"]  # nothing on the CDN was requested
+    c = spider.coverage
+    # Each PDF is found twice (as a "document" and as an anchor); the cdn html page and
+    # facebook once each. Finds, not unique URLs, like links_found. Documents count once per PDF.
+    assert (c.rejected_total, c.rejected_documents) == (8, 3)
+    assert c.rejected_by_host == {CDN: 7, "www.facebook.com": 1}
+    assert c.rejected_documents_by_host == {CDN: 3}
+    # The discard is fully explained: found - followed == rejected, so no find is unaccounted for.
+    assert sum(c.links_found.values()) - c.links_followed == c.rejected_total
+    block = c.build_report("finished")["discovery"]["rejected_by_host_policy"]
+    assert block["total"] == 8 and block["documents"] == 3 and block["hosts_total"] == 2
+    assert block["by_host"][0] == {"host": CDN, "links": 7, "documents": 3}  # busiest first
+    assert block["document_sample"][0] == {
+        "url": f"https://{CDN}/uploads/form0.pdf",
+        "source": "document",
+        "host": CDN,
+    }
+
+
+def test_sitemap_rejections_are_counted_too():
+    spider = GovSiteSpider(domain="moha.gov.np")
+    sitemap = (
+        b'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+        b"<url><loc>https://moha.gov.np/a</loc></url>"
+        b"<url><loc>https://other.example/b.pdf</loc></url></urlset>"
+    )
+    url = "https://moha.gov.np/sitemap.xml"
+    response = HtmlResponse(url, body=sitemap, encoding="utf-8", request=Request(url))
+    list(spider.parse_sitemap(response))
+    c = spider.coverage
+    assert c.rejected_by_host == {"other.example": 1} and c.rejected_documents == 1
+    assert sum(c.links_found.values()) - c.links_followed == c.rejected_total == 1
+
+
+def test_rejected_samples_and_host_list_are_bounded():
+    from crawler.crawl_report import (
+        MAX_TRACKED_HOSTS,
+        OTHER_HOSTS,
+        REJECTED_HOSTS_REPORTED,
+        SAMPLE_LIMIT,
+    )
+
+    t = tracker()
+    for i in range(MAX_TRACKED_HOSTS + 50):
+        t.record_rejected(f"https://h{i}.example/x.pdf", "document")
+    block = t.build_report(None, in_progress=True)["discovery"]["rejected_by_host_policy"]
+    assert block["total"] == MAX_TRACKED_HOSTS + 50  # every find is still counted
+    assert block["hosts_total"] == MAX_TRACKED_HOSTS + 1  # ... but hosts are pooled past the cap
+    assert len(block["by_host"]) == REJECTED_HOSTS_REPORTED
+    assert len(block["sample"]) == len(block["document_sample"]) == SAMPLE_LIMIT
+    assert t.rejected_by_host[OTHER_HOSTS] == 50
+
+
+def test_a_snapshot_carries_the_rejected_hosts_too():
+    spider = GovSiteSpider(domain="moha.gov.np")
+    _parse(spider, _cdn_page(2), "https://moha.gov.np/")
+    snap = spider.coverage.build_report(None, in_progress=True)
+    assert snap["stopped_because"] == "running"
+    assert snap["discovery"]["rejected_by_host_policy"]["documents"] == 2
+
+
+def test_the_cdn_is_an_asset_host_for_exactly_the_two_sites_that_use_it():
+    for domain in known_domains():
+        hosts = load_crawl_config(domain).asset_hosts
+        assert (CDN in hosts) == (domain in CDN_SITES), domain
+    for domain in CDN_SITES:
+        config = load_crawl_config(domain)
+        assert CDN in config.asset_hosts
+        assert CDN not in config.crawlable_hosts  # documents only: the CDN is never crawled
+
+
+def test_nepalpassport_keeps_its_measured_depth_limit():
+    assert load_crawl_config("nepalpassport.gov.np").depth_limit == 5
+
+
+def test_a_cdn_document_is_followed_for_the_sites_that_list_it_and_not_for_others():
+    page = _cdn_page(2)
+    for domain in sorted(CDN_SITES):
+        spider = GovSiteSpider(domain=domain)
+        urls = _requested(spider, page, f"https://{domain}/")
+        # Both PDFs are followed; the CDN's HTML page is not (documents only); and no rejected
+        # link is a document any more.
+        assert f"https://{CDN}/uploads/form0.pdf" in urls, domain
+        assert f"https://{CDN}/uploads/form1.pdf" in urls, domain
+        assert f"https://{CDN}/index.html" not in urls, domain
+        assert spider.coverage.rejected_documents == 0, domain
+    other = GovSiteSpider(domain="ird.gov.np")  # no evidence it uses the CDN, so it must not
+    assert not [u for u in _requested(other, page, "https://ird.gov.np/") if CDN in u]
+    assert other.coverage.rejected_documents == 2
+
+
+def test_a_cdn_response_yields_no_links_even_for_a_site_that_lists_it():
+    spider = GovSiteSpider(domain="dotm.gov.np")
+    # A soft-200: the CDN answers a .pdf URL with HTML. It is stored but never walked.
+    out = _parse(spider, b'<a href="/more">m</a>', f"https://{CDN}/uploads/form0.pdf")
+    assert [r for r in out if isinstance(r, Request)] == []
+
+
+def test_closing_loudly_names_the_rejected_host_when_documents_were_thrown_away(tmp_path, caplog):
+    from crawler.site_config import REJECTED_DOCUMENTS_ALERT
+
+    spider = GovSiteSpider(domain="moha.gov.np")
+    spider.coverage.run_dir = tmp_path
+    answered(spider.coverage)  # a seed answered, so this is not an outage
+    _parse(spider, _cdn_page(REJECTED_DOCUMENTS_ALERT), "https://moha.gov.np/")
+    with caplog.at_level(logging.ERROR):
+        spider.closed("finished")
+    assert "DOCUMENT LINKS DISCARDED for moha.gov.np" in caplog.text
+    assert f"{CDN} ({REJECTED_DOCUMENTS_ALERT})" in caplog.text
+    assert "NOT ONE document was fetched" in caplog.text  # nothing was fetched from allowed hosts
+    assert "asset_hosts" in caplog.text
+    data = json.loads((tmp_path / COVERAGE_FILENAME).read_text(encoding="utf-8"))
+    assert data["stopped_because"] == "nothing_left_to_fetch"  # the verdicts keep their meaning
+    assert data["discovery"]["rejected_by_host_policy"]["by_host"][0]["host"] == CDN
+
+
+def test_closing_says_when_some_documents_were_fetched_anyway(tmp_path, caplog):
+    from crawler.site_config import REJECTED_DOCUMENTS_ALERT
+
+    spider = GovSiteSpider(domain="moha.gov.np")
+    spider.coverage.run_dir = tmp_path
+    answered(spider.coverage)  # a seed answered, so this is not an outage
+    _parse(spider, _cdn_page(REJECTED_DOCUMENTS_ALERT), "https://moha.gov.np/")
+    spider.coverage.admit("https://moha.gov.np/a.pdf", {})
+    spider.coverage.record_response(200, "document", False, "https://moha.gov.np/a.pdf")
+    with caplog.at_level(logging.ERROR):
+        spider.closed("finished")
+    assert "DOCUMENT LINKS DISCARDED" in caplog.text
+    assert "NOT ONE document" not in caplog.text
+    assert "1 document(s) were fetched" in caplog.text
+
+
+def test_closing_does_not_shout_about_ordinary_outside_links(tmp_path, caplog):
+    # Every site links Facebook and a few other agencies' PDFs; that must not look like a defect.
+    spider = GovSiteSpider(domain="moha.gov.np")
+    spider.coverage.run_dir = tmp_path
+    answered(spider.coverage)  # a seed answered, so this is not an outage
+    _parse(spider, _cdn_page(2), "https://moha.gov.np/")
+    with caplog.at_level(logging.INFO):
+        spider.closed("finished")
+    assert "DOCUMENT LINKS DISCARDED" not in caplog.text
+    assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
+    assert "Host policy rejected" in caplog.text and CDN in caplog.text  # still visible, quietly

@@ -54,6 +54,7 @@ from crawler.pipelines import is_soft_200, raw_root
 from crawler.priority import DISCOVERY_PRIORITY, request_priority
 from crawler.site_config import (
     BYTES_PER_MB,
+    REJECTED_DOCUMENTS_ALERT,
     CrawlConfig,
     CrawlConfigError,
     known_domains,
@@ -454,6 +455,7 @@ class GovSiteSpider(scrapy.Spider):
                 "nothing about its content. Do not treat this run as coverage.",
                 self.domain,
             )
+        self._log_rejected_links()
         if report_says == "no_links_discovered":
             c = self.coverage
             self.logger.error(
@@ -479,6 +481,46 @@ class GovSiteSpider(scrapy.Spider):
                 len(self.failed_urls),
                 self.failed_urls[0],
             )
+
+    def _log_rejected_links(self) -> None:
+        """Say so when the host policy threw away the site's documents.
+
+        donidcr.gov.np and dotm.gov.np finished "cleanly" with zero PDFs because their files sit on
+        a shared CDN that was not in asset_hosts: 4,016 and 1,413 links discarded in silence. The
+        trigger is DOCUMENT links, not the raw count: every site rejects social-media and
+        other-agency links by the hundred, and a warning that always fires teaches nobody anything.
+        """
+        c = self.coverage
+        if not c.rejected_total:
+            return
+        if c.rejected_documents < REJECTED_DOCUMENTS_ALERT:
+            # Quiet, but never absent: a reader of the log can still see where links went.
+            self.logger.info(
+                "Host policy rejected %d link(s) on %d host(s); top: %s",
+                c.rejected_total,
+                len(c.rejected_by_host),
+                ", ".join(f"{h['host']} ({h['links']})" for h in c.top_rejected_hosts(3)),
+            )
+            return
+        # The documents of this run, fetched from anywhere we ARE allowed (the main host or an
+        # asset host). Zero beside a pile of rejected ones is the donidcr/dotm signature.
+        fetched = c.class_fetched["document"]
+        self.logger.error(
+            "DOCUMENT LINKS DISCARDED for %s: %d link(s) to document files were found and thrown "
+            "away by the host policy (%d rejected link(s) in all), %s. Top hosts by documents: %s. "
+            "If one of these is a government document host, add it to asset_hosts in "
+            "crawler/sites.toml. See discovery.rejected_by_host_policy in coverage.json.",
+            self.domain,
+            c.rejected_documents,
+            c.rejected_total,
+            "and NOT ONE document was fetched, so this site's documents are missing"
+            if not fetched
+            else f"while {fetched} document(s) were fetched from allowed hosts",
+            ", ".join(
+                f"{h['host']} ({h['documents']})"
+                for h in c.top_rejected_hosts(5, by_documents=True)
+            ),
+        )
 
     # --- link policy -------------------------------------------------------------------
 
@@ -552,16 +594,24 @@ class GovSiteSpider(scrapy.Spider):
         # the curated menu name wins over anchor text such as "यहाँ क्लिक गर्नुहोस" ("click here").
         links = [*payload_links(response.text), *document_links(response), *anchor_links(response)]
         followable = []
+        rejected = []
         for link in links:
             url, _fragment = urldefrag(response.urljoin(link.url))
             if self._policy(url) != "skip":
                 followable.append((link, url))
+            else:
+                # Scrapy never sees a link we do not yield, so its offsite counter cannot tell us
+                # about this one. Remember what was thrown away and which host it was on.
+                rejected.append((url, link.source))
         # Recorded BEFORE anything is yielded, and recorded even when it is all zeros: a page that
         # gave us nothing to follow is the evidence behind "no_links_discovered" in coverage.json.
         # payload_chunks() is the same decoder payload_links() just used, called again only to
         # measure how much payload the page carried (a payload with no links is a diagnosis).
         self.coverage.record_discovery(
-            [link.source for link in links], len(followable), payload_chunks(response.text)
+            [link.source for link in links],
+            len(followable),
+            payload_chunks(response.text),
+            rejected=rejected,
         )
         for link, url in followable:
             # A document found by iframe/anchor inherits the referring page's name and locale
@@ -599,12 +649,17 @@ class GovSiteSpider(scrapy.Spider):
             self.logger.warning("%s is not a real sitemap (soft-200?); ignoring it", response.url)
             return
         followable = []
+        rejected = []
         for location in locations:
             url, _fragment = urldefrag(response.urljoin(location))
             if self._policy(url) != "skip":
                 followable.append(url)
+            else:
+                rejected.append((url, "sitemap"))
         # A sitemap that lists real pages IS a frontier even when the homepage links nothing.
-        self.coverage.record_discovery(["sitemap"] * len(locations), len(followable))
+        self.coverage.record_discovery(
+            ["sitemap"] * len(locations), len(followable), rejected=rejected
+        )
         for url in followable:
             # An index lists more sitemaps; a urlset lists pages. A sitemap carries no menu name
             # and no language claim, so title_hint and discovered_language stay empty.
