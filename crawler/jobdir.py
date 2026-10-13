@@ -47,6 +47,16 @@ nothing downstream should ever have to know to skip them. Raw data is permanent 
 crawl state is disposable bookkeeping that can be deleted once a run has finished. The name is the
 raw run's name, so the pair is easy to match by eye. (`crawl_state/` and `data/` are gitignored.)
 
+A DIFFERENT MECHANISM FOR A KILLED RUN: RECONSTRUCT, DON'T RESUME
+-----------------------------------------------------------------
+Everything above stands: a killed job's Scrapy state is never resumed, and `resume_job` still
+refuses it. What `reconstruct_job` below offers is NOT a way around that refusal. It never opens
+the dead queue or the dead seen-set. It moves the dead state aside, makes a brand-new JOBDIR with
+the same name, and fills it with one thing: a seen-set built from the manifest, which is the one
+record that survived. The crawl is then seeded with a frontier worked out from the stored pages
+(crawler/frontier.py, which lists exactly what that can and cannot know). The pages land in the
+same raw run, and the coverage report says so (`resume.kind == "reconstructed_frontier"`).
+
 Pure Python, no Scrapy import, so tests and tools can use it without a crawl.
 """
 
@@ -55,6 +65,8 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -66,6 +78,20 @@ JOB_FILENAME = "saral-job.json"
 QUEUE_STATE_FILE = Path("requests.queue") / "active.json"
 MANIFEST_FILENAME = "manifest.jsonl"
 COVERAGE_FILENAME = "coverage.json"
+
+# How long a run's manifest and coverage.json must have been silent before we believe its process
+# is dead. A job marked "running" is either killed or STILL RUNNING, and rebuilding the frontier of
+# a live crawl would corrupt it, so this is the only evidence we have. CHOSEN, NOT MEASURED: a live
+# crawl writes the manifest on every response and a snapshot at least every 30 s of activity; the
+# slowest gaps we know of are a 60 s AutoThrottle delay or a 30 s timeout retried 3 times, a few
+# minutes at most. 15 minutes is a comfortable multiple. (Windows also refuses to move a state
+# directory a live process holds open, a second, accidental guard.)
+MIN_IDLE_SECONDS = 15 * 60
+# Scrapy's duplicate filter stores each fingerprint as a 2-byte big-endian length + the bytes.
+# That file format is a Scrapy implementation detail; tests/test_crawler_frontier.py loads our file
+# through Scrapy's real RFPDupeFilter, so a Scrapy change turns a test red instead of silently
+# re-downloading every page.
+SEEN_FILE = "requests.seen"
 
 RUNNING = "running"
 INTERRUPTED = "interrupted"
@@ -87,6 +113,9 @@ class Job:
     path: Path  # what Scrapy gets as JOBDIR
     resumed: bool
     segment: int  # 1 for a fresh run, 2 for its first resume, ...
+    # True when the frontier was reassembled from the manifest after a hard kill, rather than a
+    # saved queue being continued. Implies resumed.
+    reconstructed: bool = False
 
 
 def state_root(raw: Path | None = None) -> Path:
@@ -197,8 +226,10 @@ def resume_job(
             f"Run {run_name} is marked {status!r}, not 'interrupted'. Either that crawl is STILL "
             "RUNNING (resuming would corrupt it), or it was killed hard. Scrapy saves its queue "
             "only on a clean close, so a killed crawl's frontier cannot be recovered and a resume "
-            "would fetch nothing and report a finished crawl. Start a new run, or use "
-            "`python -m crawler.replay` to list what the dead run had not fetched yet."
+            "would fetch nothing and report a finished crawl. This refusal stands. If the "
+            "process really is dead, `-a reconstruct_from=<run>` starts a FRESH crawl from a "
+            "frontier rebuilt out of the stored pages (it does not revive this job's queue; "
+            "preview it with `python -m crawler.frontier`). Otherwise start a new run."
         )
     if not (path / QUEUE_STATE_FILE).is_file():
         raise JobDirError(
@@ -226,7 +257,7 @@ def mark_status(job: Job, status: str) -> None:
     _write_meta(job.path, meta)
 
 
-def begin_resumed_report(raw_run: Path, job: Job) -> dict:
+def begin_resumed_report(raw_run: Path, job: Job, frontier_facts: dict | None = None) -> dict:
     """Keep the earlier coverage report, and return the baselines a resumed tracker starts from.
 
     A coverage report counts ONE process. If the resumed process wrote over coverage.json the
@@ -238,6 +269,10 @@ def begin_resumed_report(raw_run: Path, job: Job) -> dict:
       - rows already stored, charged against the budget as a lower bound on requests spent, so a
         resume cannot hand out a second full budget. (A lower bound: robots.txt fetches and
         retries are not in the manifest.)
+
+    `frontier_facts` is given only for a RECONSTRUCTED resume (see reconstruct_job). The block's
+    `kind` then reads "reconstructed_frontier" instead of "graceful", so a reader of coverage.json
+    can tell a continued queue from a reassembled one.
     """
     # Local import: recover_coverage pulls in Scrapy via crawl_report; start_new_job should not.
     from crawler.recover_coverage import _read_manifest
@@ -250,7 +285,9 @@ def begin_resumed_report(raw_run: Path, job: Job) -> dict:
 
     rows, _unreadable = _read_manifest(raw_run / MANIFEST_FILENAME)
     seeds = sum(1 for row in rows if row.get("discovered_via") == "seed")
-    return {
+    baseline = {
+        "kind": "reconstructed_frontier" if frontier_facts is not None else "graceful",
+        "frontier_reconstructed": frontier_facts is not None,
         "segment": job.segment,
         "previous_reports": previous,
         "manifest_rows_before": len(rows),
@@ -263,3 +300,145 @@ def begin_resumed_report(raw_run: Path, job: Job) -> dict:
             "manifest; earlier processes' reports are in previous_reports."
         ),
     }
+    if frontier_facts is not None:
+        baseline["frontier"] = frontier_facts
+        baseline["frontier_note"] = RECONSTRUCTED_NOTE
+    return baseline
+
+
+RECONSTRUCTED_NOTE = (
+    "The previous process was killed, so its queue was lost. This run's frontier was "
+    "RECONSTRUCTED (not recovered) by replaying the stored pages and collecting every URL they "
+    "link to that is not in the manifest (crawler/frontier.py). It holds only what is "
+    "discoverable from stored pages, under today's parser, host policy and depth limit. The dead "
+    "process's counters (failures, oversize, refused, dropped, discovery) are gone. A URL that "
+    "failed, was too big or was refused before the kill looks identical to one never tried, so "
+    "it was queued again. A finish is therefore nothing_left_in_reconstructed_frontier, never "
+    "nothing_left_to_fetch."
+)
+
+
+def check_reconstructable(
+    domain: str,
+    run_name: str,
+    root: Path | None = None,
+    raw: Path | None = None,
+    now: float | None = None,
+) -> dict | None:
+    """Raise JobDirError unless `run_name` is a dead run we may rebuild a frontier for.
+
+    Returns the dead job's record (None if its state directory is gone). Changes nothing. Cheap,
+    so callers run it BEFORE the slow replay, and reconstruct_job runs it again.
+    """
+    root = root or state_root()
+    raw = raw or raw_root()
+    if not _RUN_NAME_RE.match(run_name):
+        raise JobDirError(
+            f"reconstruct_from={run_name!r} is not a run name. Use the folder name of the raw "
+            "run, e.g. 2026-10-13T064131Z."
+        )
+    raw_run = raw / domain / run_name
+    if not (raw_run / MANIFEST_FILENAME).is_file():
+        raise JobDirError(
+            f"{raw_run / MANIFEST_FILENAME} does not exist, so there are no stored pages to "
+            f"rebuild a frontier from (is {run_name} a {domain} run?). Refusing."
+        )
+    path = root / domain / run_name
+    meta = None
+    if path.is_dir():
+        meta = _read_meta(path)
+        if meta.get("domain") != domain or meta.get("run_name") != run_name:
+            raise JobDirError(
+                f"{path} says it belongs to domain {meta.get('domain')!r}, run "
+                f"{meta.get('run_name')!r}; you asked about {domain!r}, run {run_name!r}. Refusing."
+            )
+        status = meta.get("status")
+        if status == FINISHED:
+            raise JobDirError(
+                f"Run {run_name} finished cleanly: its frontier was empty, so there is nothing "
+                "to rebuild. Start a new run instead."
+            )
+        if status == INTERRUPTED and (path / QUEUE_STATE_FILE).is_file():
+            raise JobDirError(
+                f"Run {run_name} stopped CLEANLY and its queue was saved. Continue it with "
+                f"-a resume={run_name}: that loses nothing, whereas reconstruct_from= only "
+                "guesses the frontier from the stored pages."
+            )
+    # Marked running, interrupted without a queue, or no state at all: killed, as far as the disk
+    # can say. But "running" also describes a crawl that is going on right now.
+    times = [
+        p.stat().st_mtime
+        for p in (raw_run / MANIFEST_FILENAME, raw_run / COVERAGE_FILENAME)
+        if p.is_file()
+    ]
+    idle = (now if now is not None else time.time()) - max(times)
+    if idle < MIN_IDLE_SECONDS:
+        raise JobDirError(
+            f"Run {run_name} wrote to its manifest or coverage.json {int(idle)} s ago (under "
+            f"{MIN_IDLE_SECONDS // 60} minutes). It may STILL BE RUNNING, and rebuilding the "
+            "frontier of a live crawl would corrupt it. If it really is dead, wait and retry."
+        )
+    return meta
+
+
+def reconstruct_job(
+    domain: str,
+    run_name: str,
+    seen_keys: Iterable[str],
+    root: Path | None = None,
+    raw: Path | None = None,
+    now: float | None = None,
+) -> Job:
+    """A brand-new JOBDIR for a killed run, pre-loaded with the pages it had already fetched.
+
+    The dead run's state directory (if any) is moved to `<run>.dead-N`, never reused and never
+    deleted: Scrapy would otherwise open its half-written queue and seen-set as if they were
+    good, the exact trap this module exists to prevent. The new directory takes the run's name so
+    the raw run and its crawl state still pair up by eye, and the crawl appends to the same raw
+    run. `seen_keys` are hex request fingerprints (crawler.replay.url_key); they become the
+    duplicate filter's starting set, which is what stops fetched pages being fetched again.
+    """
+    root = root or state_root()
+    old_meta = check_reconstructable(domain, run_name, root, raw, now)
+    path = root / domain / run_name
+    archived = None
+    if path.is_dir():
+        n = 1
+        while (root / domain / f"{run_name}.dead-{n}").exists():
+            n += 1
+        archived = f"{run_name}.dead-{n}"
+        try:
+            os.replace(path, root / domain / archived)
+        except OSError as error:  # on Windows: a live process still holds files in there
+            raise JobDirError(
+                f"Could not move the old crawl state {path} aside ({error}). Is that crawl still "
+                "running? Nothing was changed."
+            ) from error
+    path.mkdir(parents=True)
+    with (path / SEEN_FILE).open("wb") as handle:
+        for key in seen_keys:
+            fingerprint = bytes.fromhex(key)
+            handle.write(len(fingerprint).to_bytes(2, "big") + fingerprint)
+    segment = int((old_meta or {}).get("segment", 1)) + 1
+    _write_meta(
+        path,
+        {
+            "schema_version": 1,
+            "domain": domain,
+            "run_name": run_name,
+            "status": RUNNING,
+            "segment": segment,
+            "reconstructed_frontier": True,
+            "dead_state_moved_to": archived,
+            "created_at": _now_iso(),
+            "updated_at": _now_iso(),
+        },
+    )
+    return Job(
+        domain=domain,
+        run_name=run_name,
+        path=path,
+        resumed=True,
+        segment=segment,
+        reconstructed=True,
+    )

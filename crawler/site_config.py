@@ -28,20 +28,28 @@ DEFAULT_DOWNLOAD_DELAY = 2.0
 # CHOSEN, NOT MEASURED. nepalpassport.gov.np is the only site whose depth we measured (an
 # uncapped crawl ended naturally at depth 5), and it pins depth_limit = 5 in sites.toml so the
 # offline regression in crawler/replay.py keeps comparing like with like. For every other site
-# this is a developer decision (2026-10-13), made because the moha.gov.np pilot was still
-# widening at depth 5 (600 pages there, 12,661 URLs dropped by the cap). It is also the guard
-# against crawl traps (calendars, endless pagination). Revisit it once a site's coverage.json
-# shows where that site actually ends.
-DEFAULT_DEPTH_LIMIT = 7
+# this is a developer decision (2026-10-13: crawl all 15 sites to completion). The basis: the
+# moha.gov.np pilot was still widening at depth 5 (12,661 URLs sat behind that wall), so a small
+# cap is what truncated it. The depth limit is now only a guard against crawl traps (calendars,
+# endless pagination), whose depth grows without bound; the request budget below is the real
+# bound, so this can be generous. 15 is a generous guess, not a finding.
+# Anything it does cut is counted in coverage.json under dropped.by_depth, so a site that
+# really is deeper shows up there instead of ending quietly. Revisit once reports show it.
+DEFAULT_DEPTH_LIMIT = 15
 # Requests a site may spend per run (see crawler/crawl_report.py for what happens at the limit).
-# CHOSEN, NOT MEASURED (developer decision 2026-10-13, raised from 1500). The moha.gov.np pilot
-# spent all 1500 and was still widening, i.e. roughly a tenth of that site. The only size we
-# actually know is nepalpassport.gov.np: a full crawl made ~156 requests, so 5000 cannot change
-# its behaviour. It is also the time bound: at the sites with `Crawl-delay: 10`, 5000 requests x
-# 10 s = ~13.9 hours at most, so plan those runs as overnight jobs. A site that hits the budget
-# is reported as budget_exhausted (partial coverage); tune it per site once a coverage report
-# shows how big that site really is.
-DEFAULT_MAX_REQUESTS = 5000
+# CHOSEN, NOT MEASURED (developer decision 2026-10-13, raised from 5000 so a site is normally
+# crawled OUT rather than truncated). The basis is the largest site we have measured: moha.gov.np
+# had 1,442 pages fetched + 12,661 URLs behind the depth wall + 145 refused, i.e. roughly 14,000
+# known URLs and an unknown tail beyond them. 50,000 is about 3.5x that, so a site of that size
+# finishes with room to spare, while a crawl trap still cannot run forever.
+# WALL CLOCK, because this is a time bound as much as a size bound: at `Crawl-delay: 10` the full
+# 50,000 requests is 50,000 x 10 s = 500,000 s = ~139 hours (~5.8 days); at the 2 s floor it is
+# ~28 hours. AutoThrottle can only make that slower. So a big site is a MULTI-DAY run, which is
+# exactly why a stopped crawl must be resumable (crawler/jobdir.py, crawler/frontier.py). A site
+# that still hits the budget is reported as budget_exhausted (partial coverage); tune it per
+# site once a coverage report shows how big that site really is. nepalpassport.gov.np made ~156
+# requests in a full crawl, so the larger default cannot change its behaviour.
+DEFAULT_MAX_REQUESTS = 50_000
 
 # Largest single response a crawl will download, and the size above which Scrapy logs a warning.
 # CHOSEN, NOT MEASURED. The only observation behind these numbers: the largest file we have ever
@@ -61,7 +69,7 @@ BYTES_PER_MB = 1024 * 1024
 # leaves no report at all. A snapshot is whichever of these comes first:
 #   - every 25 responses/failures, and
 #   - every 30 seconds (the time rule matters at Crawl-delay: 10, where 25 pages = ~4 minutes).
-# The file is a few KB, so 5000 requests / 25 = ~200 writes is negligible next to the 190 MB of
+# The file is a few KB, so 50,000 requests / 25 = ~2,000 writes is negligible next to the GBs of
 # pages being stored. CHOSEN, NOT MEASURED: the aim is "lose at most a few minutes of counters",
 # not an optimum. Per run, not per site, because the cost does not depend on the site.
 SNAPSHOT_EVERY_RESPONSES = 25

@@ -43,7 +43,9 @@ from crawler.jobdir import (
     INTERRUPTED,
     JobDirError,
     begin_resumed_report,
+    check_reconstructable,
     mark_status,
+    reconstruct_job,
     resume_job,
     start_new_job,
     state_root,
@@ -167,11 +169,27 @@ class GovSiteSpider(scrapy.Spider):
     # Subclasses (e.g. the legacy `passports` spider) may pin a domain so `-a domain=` is optional.
     default_domain: ClassVar[str | None] = None
 
-    def __init__(self, domain: str | None = None, resume: str | None = None, *args, **kwargs):
+    def __init__(
+        self,
+        domain: str | None = None,
+        resume: str | None = None,
+        reconstruct_from: str | None = None,
+        *args,
+        **kwargs,
+    ):
         super().__init__(*args, **kwargs)
         # `-a resume=<run name>` continues an interrupted run (crawler/jobdir.py). Without it,
         # a crawl is always a fresh one: there is no implicit resume.
         self.resume_run = resume.strip() if resume else None
+        # `-a reconstruct_from=<run name>` is the OTHER mechanism, for a run that was hard-killed:
+        # a fresh crawl seeded with a frontier rebuilt from the stored pages (crawler/frontier.py).
+        self.reconstruct_run = reconstruct_from.strip() if reconstruct_from else None
+        if self.resume_run and self.reconstruct_run:
+            raise JobDirError(
+                "Give resume= (continue a run that stopped CLEANLY) or reconstruct_from= (rebuild "
+                "the frontier of a run that was KILLED), not both."
+            )
+        self.frontier = None  # set by _begin_job for a reconstructed run
         self.run_name: str | None = None  # set by _begin_job; the raw run directory's name
         self.job = None
         wanted = (domain or self.default_domain or "").strip().lower()
@@ -245,6 +263,23 @@ class GovSiteSpider(scrapy.Spider):
             self.coverage.seeds_answered = baseline["seeds_answered_before"]
             self.coverage.budget_carried_over = baseline["budget_carried_over"]
             self.coverage.resume = baseline
+        elif self.reconstruct_run:
+            # NOT a resume of the dead job: its Scrapy state is never read (jobdir.py explains).
+            # The frontier is worked out from the stored pages, then a brand-new JOBDIR is made
+            # that already knows which URLs were fetched.
+            from crawler.frontier import rebuild_frontier  # local: frontier imports this module
+
+            run = raw / self.domain / self.reconstruct_run
+            # Refusals first, because the replay below can take minutes on a big run.
+            check_reconstructable(self.domain, self.reconstruct_run, root, raw)
+            self.frontier = rebuild_frontier(type(self)(domain=self.domain), run)
+            job = reconstruct_job(
+                self.domain, self.reconstruct_run, self.frontier.seen_keys, root, raw
+            )
+            baseline = begin_resumed_report(run, job, self.frontier.facts())
+            self.coverage.seeds_answered = baseline["seeds_answered_before"]
+            self.coverage.budget_carried_over = baseline["budget_carried_over"]
+            self.coverage.resume = baseline
         else:
             job = start_new_job(self.domain, datetime.now(UTC), root)
         self.job = job
@@ -253,7 +288,14 @@ class GovSiteSpider(scrapy.Spider):
         self.logger.info(
             "JOBDIR %s (%s)",
             job.path,
-            f"RESUMED, segment {job.segment}" if job.resumed else "fresh",
+            (
+                f"RECONSTRUCTED FRONTIER, segment {job.segment}: {len(self.frontier.pending)} "
+                "URL(s) rebuilt from stored pages; the dead queue is gone"
+                if job.reconstructed
+                else f"RESUMED, segment {job.segment}"
+            )
+            if job.resumed
+            else "fresh",
         )
 
     # --- start -------------------------------------------------------------------------
@@ -281,10 +323,43 @@ class GovSiteSpider(scrapy.Spider):
             )
         return requests
 
+    def frontier_requests(self) -> list[scrapy.Request]:
+        """The rebuilt frontier as requests, carrying the depth and discovery metadata the live
+        spider would have given them, so the manifest rows they produce look like any others."""
+        requests = []
+        for pending in self.frontier.pending:
+            fields = pending.fields
+            requests.append(
+                scrapy.Request(
+                    pending.url,
+                    callback=getattr(self, pending.callback),
+                    errback=self.on_error,
+                    priority=pending.priority,
+                    headers={"Referer": fields["referer"]} if fields["referer"] else None,
+                    # depth is read by Scrapy's DepthMiddleware, which adds 1 for this page's links.
+                    meta={
+                        "depth": fields["depth"],
+                        "title_hint": fields["title_hint"],
+                        "discovered_via": fields["discovered_via"],
+                        "discovered_language": fields["discovered_language"],
+                    },
+                )
+            )
+        return requests
+
     async def start(self):
-        # Overridden only to attach the errback to the start requests too.
-        seeds = self.seed_requests()
-        self.coverage.begin(seeds_total=len(seeds))
+        # Overridden only to attach the errback to the start requests too. A reconstructed run
+        # starts from its rebuilt frontier INSTEAD of the seeds: any seed that was fetched is in
+        # the manifest (so not requested again) and any that was not is already in the frontier.
+        seeds = self.frontier_requests() if self.frontier is not None else self.seed_requests()
+        # In a reconstructed run only the frontier's own seed entries (seeds the dead process had
+        # not yet answered) count as seeds; the other requests are ordinary discovered links.
+        seeds_total = (
+            sum(r.meta["discovered_via"] == "seed" for r in seeds)
+            if self.frontier is not None
+            else len(seeds)
+        )
+        self.coverage.begin(seeds_total=seeds_total)
         # Snapshots written mid-crawl read `dropped` from Scrapy's live stats, like the final
         # report. crawler.stats exists only once the crawl has started (not in from_crawler), and
         # a spider built by hand in a test has no crawler: then `dropped` stays null.

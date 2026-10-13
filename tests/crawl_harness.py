@@ -1,7 +1,7 @@
 """Runs a REAL Scrapy crawl against a fake in-memory site. Not a test module: pytest runs it as a
 subprocess (tests/test_crawler_budget.py), because Twisted's reactor can start once per process.
 
-    python tests/crawl_harness.py <raw_dir> <many|exact|down|mixed|tight|hang|oversize|resumable|empty|shell> [run]
+    python tests/crawl_harness.py <raw_dir> <many|exact|down|mixed|tight|hang|oversize|resumable|empty|shell|revive> [run [reconstruct]]
 
 Nothing here touches the network: the https/http download handlers are replaced by FakeHandler,
 the host is under the reserved `.example` TLD, and DNS lookups are made to raise as a second
@@ -26,6 +26,9 @@ PAGES = 3  # /p1../p3 under the homepage in "exact"; 30 in "many"
 MODE = sys.argv[2] if len(sys.argv) > 2 else "many"
 # Optional: the name of a run to resume (-a resume=<run>), as the real command line would.
 RESUME = sys.argv[3] if len(sys.argv) > 3 else None
+# Optional 4th argument "reconstruct": argv[3] names a run that was HARD-KILLED, to be continued
+# with -a reconstruct_from= (a frontier rebuilt from its stored pages) rather than -a resume=.
+RECONSTRUCT = len(sys.argv) > 4 and sys.argv[4] == "reconstruct"
 os.environ["SARAL_RAW_DIR"] = sys.argv[1]
 # Crawl state (JOBDIR) goes beside the fake raw tree, not next to it: by default it would land in the
 # shared parent directory, where unrelated tests started in the same second would collide.
@@ -45,6 +48,8 @@ MIXED_HOME_LINKS = "".join(
 # would; a second run, given the first one's name, must fetch the other pages into the same run.
 RESUMABLE_PAGES = 10
 RESUMABLE_STOP_AFTER = 4
+# "revive": a plain 3-page site that never stalls or stops early, used as the SECOND process after a
+# "hang" crawl was killed (same pages as "hang": the homepage and /p1../p3).
 # "oversize": the homepage links two files Scrapy would refuse for their size, then a normal page.
 OVERSIZE_HOME_LINKS = '<a href="/big.pdf">big</a><a href="/huge.pdf">huge</a><a href="/p1">p1</a>'
 
@@ -168,7 +173,10 @@ def main() -> int:
         settings.set("CLOSESPIDER_PAGECOUNT", RESUMABLE_STOP_AFTER, priority="cmdline")
     process = CrawlerProcess(settings, install_root_handler=True)
     crawler = process.create_crawler(gov_site.GovSiteSpider)
-    process.crawl(crawler, domain=HOST, resume=RESUME)
+    if RECONSTRUCT:
+        process.crawl(crawler, domain=HOST, reconstruct_from=RESUME)
+    else:
+        process.crawl(crawler, domain=HOST, resume=RESUME)
     process.start()
     reason = crawler.stats.get_value("finish_reason")
     print(f"finish_reason={reason}")

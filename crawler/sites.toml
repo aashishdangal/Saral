@@ -2,8 +2,13 @@
 #
 # Run one site:   scrapy crawl gov_site -a domain=ird.gov.np
 # Resume a run:   scrapy crawl gov_site -a domain=ird.gov.np -a resume=2026-10-13T064131Z
-#                 Only a run that stopped CLEANLY (Ctrl-C once, a normal finish) can be resumed; a
-#                 hard-killed one cannot, and the spider refuses loudly. See crawler/jobdir.py.
+#                 Only a run that stopped CLEANLY (Ctrl-C once, a normal finish) can be resumed this
+#                 way; a hard-killed one cannot, and the spider refuses loudly. See crawler/jobdir.py.
+# Rebuild a killed run: scrapy crawl gov_site -a domain=nepalpolice.gov.np -a reconstruct_from=<run>
+#                 For a run that was HARD-KILLED. It does not continue the dead queue (that is gone);
+#                 it rebuilds a frontier from the stored pages and appends to the same raw run.
+#                 Preview first, writing nothing: python -m crawler.frontier <domain> <run dir>.
+#                 What this can and cannot know: crawler/frontier.py.
 # Add a site:     add a [sites."<domain>"] block. No new Python module.
 #
 # Keys (see crawler/site_config.py; unknown keys are an error):
@@ -12,13 +17,15 @@
 #   asset_hosts      hosts that serve documents only (pdf, doc, xls ...). HTML there is not followed.
 #   allowed_hosts    further hosts crawled like `host`. Every other subdomain is skipped.
 #   download_delay   seconds between requests. Default 2.0 (the floor; lower values are rejected).
-#   depth_limit      default 7. CHOSEN, NOT MEASURED: only nepalpassport.gov.np has a measured depth
-#                    (5, pinned below). Elsewhere it is a trap guard; the moha pilot was still
-#                    widening at 5, hence 7.
-#   max_requests     default 5000: page requests a run may spend, then the run stops cleanly and
-#                    coverage.json says budget_exhausted. CHOSEN, NOT MEASURED: only the passport
-#                    site's size is known (~156 requests). It is a time bound (5000 x 10 s ~ 14 h
-#                    on the Crawl-delay sites), not a content judgement. Content is NOT skipped at
+#   depth_limit      default 15. CHOSEN, NOT MEASURED: only nepalpassport.gov.np has a measured depth
+#                    (5, pinned below). Elsewhere it is a crawl-trap guard, not a size limit: the
+#                    moha pilot was still widening at depth 5 (12,661 URLs behind the wall), so the
+#                    default was raised from 7. URLs it still cuts are counted (dropped.by_depth).
+#   max_requests     default 50,000: page requests a run may spend, then the run stops cleanly and
+#                    coverage.json says budget_exhausted. CHOSEN, NOT MEASURED: the biggest site
+#                    measured (moha) showed ~14,000 known URLs plus an unknown tail. It is a time
+#                    bound: 50,000 x 10 s = ~139 hours on the Crawl-delay sites (~28 h at 2 s), so
+#                    a big site is a multi-day run. Content is NOT skipped at
 #                    crawl time, not even news or images: a recorded finding for ird.gov.np says
 #                    the PAN/VAT material lives in PDFs and dated notices, and a scanned notice may
 #                    be a JPEG. Within the budget, requests are ORDERED (text and documents first,
@@ -50,10 +57,10 @@ extra_seeds = ["https://nepalpassport.gov.np/en"]
 # The charter, Act and Regulations pages only embed a PDF in an <iframe>; the file lives on this
 # separate upload host (recon 2026-10-12).
 asset_hosts = ["verification1.nepalpassport.gov.np"]
-# PINNED, do not raise to the new default of 7. 5 is MEASURED here (the last uncapped run ended
+# PINNED, do not raise to the default (15). 5 is MEASURED here (the last uncapped run ended
 # naturally at depth 5), and `python -m crawler.replay` compares the spider against that stored
 # crawl: a deeper limit would change the baseline that regression proves. Its ~156-request crawl
-# is far below the default 5000 budget, so the budget needs no pin.
+# is far below the default 50,000 budget, so the budget needs no pin.
 depth_limit = 5
 # sitemap stays false: /sitemap.xml answers HTTP 200 with the homepage HTML.
 

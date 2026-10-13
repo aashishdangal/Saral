@@ -61,7 +61,7 @@ done, one is partial, one is unreachable, two are blocked, two are in progress, 
 - Run `2026-10-13T050442Z`: **1,442 pages, 854 MB** (750 HTML, 301 PDF, 389 images).
 - `stopped_because: budget_exhausted`, with **12,661 URLs left behind the depth-5 limit** and 145
   refused by the budget. 0 failures.
-- It ran under the **old 1,500 budget and depth 5**; both were raised afterwards (5,000 / depth 7),
+- It ran under the **old 1,500 budget and depth 5**; both were raised afterwards (now 50,000 / depth 15),
   and priority ordering did not exist yet — which is why **27% of its budget went to images**.
 - Needs re-crawling under the current settings to get past that wall.
 
@@ -109,8 +109,9 @@ done, one is partial, one is unreachable, two are blocked, two are in progress, 
 
 ### 4, 6, 7, 10, 11, 15 — not started
 `ird.gov.np`, `ocr.gov.np`, `dofe.gov.np`, `mofa.gov.np`, `nepalconsular.gov.np`, `customs.gov.np`.
-All six set `Crawl-delay: 10` in their own robots.txt, so at the 5,000-request cap each is up to
-~14 hours. Expect some to be JS-driven like `nepal.gov.np`; the `no_links_discovered` verdict exists
+All six set `Crawl-delay: 10` in their own robots.txt, so at the 50,000-request cap each is up to
+~139 hours (about 5.8 days) if it runs to the cap. Crawls are resumable, so these are meant to be
+stopped and continued rather than finished in one sitting. Expect some to be JS-driven like `nepal.gov.np`; the `no_links_discovered` verdict exists
 so that shows up instead of passing for a finished crawl.
 
 ## Reading the reports
@@ -141,7 +142,7 @@ Two rules for any code that reads these:
   no report at all; `moha` has no `in_progress` field; the rest are current. A reader testing
   `in_progress is False` **misclassifies moha as unfinished**, though it closed cleanly at its budget.
   Tracked as step 011c.
-- **`max_requests = 5000` and `depth_limit = 7` are chosen, not measured.** Only the passport site's
+- **`max_requests = 50000` and `depth_limit = 15` are chosen, not measured.** Only the passport site's
   depth was ever measured, which is why it stays pinned at 5.
 - **No memory ceiling on this machine.** Scrapy's `MEMUSAGE` guard cannot fire without the `resource`
   module, which Windows lacks.

@@ -56,10 +56,12 @@ def fetch(t, n, start=0):
 # --- config ------------------------------------------------------------------------------
 
 
-def test_default_budget_is_5000_and_every_site_has_one():
-    assert DEFAULT_MAX_REQUESTS == 5000
+def test_default_budget_is_50000_and_every_site_has_one():
+    # CHOSEN, NOT MEASURED (2026-10-13): ~3.5x the ~14,000 URLs known for moha, the biggest site
+    # measured. At Crawl-delay 10 that is ~139 hours, which is why runs must be resumable.
+    assert DEFAULT_MAX_REQUESTS == 50_000
     for domain in known_domains():
-        assert load_crawl_config(domain).max_requests == 5000, domain
+        assert load_crawl_config(domain).max_requests == 50_000, domain
 
 
 def test_a_site_can_set_its_own_budget():

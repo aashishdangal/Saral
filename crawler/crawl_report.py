@@ -55,12 +55,18 @@ THE DISTINCTION THIS FILE EXISTS TO PROTECT
     `stopped_because` == "running"               A SNAPSHOT: the crawl was still going when this
                                                  was written. Not a result. Only ever seen with
                                                  `in_progress: true`.
+    `stopped_because` == "nothing_left_in_reconstructed_frontier"
+                                                 A run resumed after a HARD KILL from a frontier
+                                                 reassembled from the stored pages (crawler/
+                                                 frontier.py) ran that frontier dry. Weaker than
+                                                 "nothing_left_to_fetch": the dead queue is gone.
     `stopped_because` == "unknown_process_died"  RECONSTRUCTED from the manifest after the process
                                                  was killed. Coverage is PARTIAL by an unknown
                                                  amount; see `reconstruction.unknown_fields`.
 
 The first four keep the meaning they were written with. "no_links_discovered" was added later
-(first real multi-site crawl, 2026-10-13) and IS produced by a live spider's final write;
+(first real multi-site crawl, 2026-10-13) and IS produced by a live spider's final write, as is
+"nothing_left_in_reconstructed_frontier" (added with crawler/frontier.py);
 "running" and "unknown_process_died" were added later too and are never produced by closed().
 
 WHY "no_links_discovered" IS NOT "nothing_left_to_fetch"
@@ -121,6 +127,12 @@ Schema (schema_version 1; keys are sorted, so two reports diff cleanly)
                               (kept as coverage.segment-N.json) and the baselines carried over.
                               Every other counter is THIS process only; the whole run's page
                               count is the manifest's row count.
+                          kind: "graceful" (a saved queue was continued) or
+                              "reconstructed_frontier" (the earlier process was hard-killed and
+                              this one was seeded with a frontier rebuilt from the stored pages,
+                              crawler/frontier.py). frontier_reconstructed is the same fact as a
+                              bool. A reconstructed resume also carries `frontier` (how it was
+                              assembled) and `frontier_note` (what it cannot know).
     pages_fetched         responses stored in the manifest, any HTTP status
     responses_by_status   {"200": n, "404": n, ...}
     soft_200              responses that are HTTP 200 but the wrong kind of file
@@ -221,7 +233,15 @@ SCHEMA_NOTES = {
     ),
     "resume": (
         "null for a fresh run. A resumed run has one report per process: this file covers the "
-        "last one only and earlier ones are coverage.segment-N.json. The manifest is the whole run."
+        "last one only and earlier ones are coverage.segment-N.json. The manifest is the whole run. "
+        "resume.kind is 'graceful' (a saved queue was continued) or 'reconstructed_frontier' "
+        "(the process was killed and the frontier was rebuilt from the stored pages)."
+    ),
+    "nothing_left_in_reconstructed_frontier": (
+        "the run was resumed after a hard kill from a frontier REASSEMBLED from the stored pages "
+        "(resume.kind is reconstructed_frontier), and that frontier ran dry. It is not "
+        "nothing_left_to_fetch: the dead process's queue is gone, so anything it knew that no "
+        "stored page links to is unknown. See resume.frontier_note."
     ),
     "unknown_process_died": (
         "rebuilt from manifest.jsonl after the process was killed (reconstructed is true). Every "
@@ -483,9 +503,18 @@ class CoverageTracker:
             return "interrupted"
         if self.refused_by_budget:
             return "budget_exhausted"
+        if self.frontier_was_reconstructed():
+            # The queue ran dry, but it was a queue we reassembled after a kill, so "nothing left
+            # to fetch" would claim more than we know. A value of its own says what is true.
+            return "nothing_left_in_reconstructed_frontier"
         if self.found_no_frontier():
             return "no_links_discovered"
         return "nothing_left_to_fetch"
+
+    def frontier_was_reconstructed(self) -> bool:
+        """True for a resume that started from a frontier rebuilt after a hard kill (see
+        crawler/frontier.py), as opposed to a graceful resume that continued a saved queue."""
+        return bool(self.resume and self.resume.get("frontier_reconstructed"))
 
     def found_no_frontier(self) -> bool:
         """True if a seed answered and not one followable link was ever found.

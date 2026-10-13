@@ -120,7 +120,8 @@ under "Problems we hit" are why the report exists.
 1. **moha.gov.np: the budget ran out.** The pilot (budget 1,500) stored 1,442 pages and 854 MB. It
    left 12,661 URLs behind the depth-5 limit and refused 145 requests. Images took 389 of the 1,442
    pages (27%), so the budget bought photographs ahead of pages. That is why priority ordering exists.
-   The coder estimates the pilot covered roughly a tenth of this site. The default budget is now 5,000.
+   The coder estimates the pilot covered roughly a tenth of this site. The default budget was then
+   raised to 5,000, and later to 50,000 with depth 15, once the goal became crawling every site out.
 2. **nepalpolice.gov.np: killed outright.** Claude Code's background-process reaper stopped the crawl
    when the machine ran low on memory. Its own note says the kill says nothing about the command's
    memory use. `closed()` never ran, so **no coverage report was written**: 759 pages and 190 MB on
@@ -196,7 +197,7 @@ What to expect, and where each figure comes from:
   passport runs with no report at all, moha without `in_progress`, and the current shape. Testing
   `in_progress is False` therefore **misclassifies moha as unfinished**, even though it closed cleanly
   at its budget. This is a known defect and it is not fixed yet.
-- **`max_requests = 5000` and `depth_limit = 7` are chosen, not measured.** Only the passport site's
+- **`max_requests = 50000` and `depth_limit = 15` are chosen, not measured.** Only the passport site's
   depth and size are known. Its depth stays pinned at 5, because raising it would change the replay
   baseline.
 - **There is no memory ceiling on this machine.** The size cap and the disk queue bound the exposure.

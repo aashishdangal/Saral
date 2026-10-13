@@ -34,10 +34,15 @@ _DECIDED_FIELDS = ("depth", "referer", "title_hint", "discovered_via", "discover
 
 
 @dataclass
-class _Prediction:
+class Prediction:
+    """A request the spider would make, with everything needed to make it again."""
+
     url: str
     callback: str
     fields: dict
+    # Scrapy's queue order. Kept so a frontier rebuilt from a replay (crawler/frontier.py) is
+    # queued in the same order the live spider would have used.
+    priority: int = 0
 
 
 @dataclass
@@ -46,6 +51,9 @@ class ReplayReport:
     enqueued: list[str] = field(default_factory=list)  # distinct URLs asked for, in order
     not_predicted: list[str] = field(default_factory=list)  # in the manifest, spider never asked
     never_fetched: list[str] = field(default_factory=list)  # spider asked, manifest lacks it
+    # The same set as never_fetched, with its metadata: this is what a hard-killed crawl had in
+    # flight or queued, and what crawler/frontier.py turns back into requests.
+    unfetched: list[Prediction] = field(default_factory=list)
     field_differences: list[str] = field(default_factory=list)
     dropped_by_depth: int = 0
     dropped_offsite: int = 0
@@ -56,7 +64,7 @@ class ReplayReport:
         return not (self.not_predicted or self.never_fetched or self.field_differences)
 
 
-def _key(url: str) -> str:
+def url_key(url: str) -> str:
     # The scheduler's duplicate filter uses this same fingerprint, so "already seen" means
     # exactly what it meant during the crawl (fragment dropped, query order ignored).
     return fingerprint(Request(url)).hex()
@@ -97,17 +105,20 @@ def _offsite(url: str, allowed_domains: list[str]) -> bool:
     return not any(host == d or host.endswith("." + d) for d in allowed_domains)
 
 
-def replay(spider: GovSiteSpider, run_dir: Path) -> ReplayReport:
+def replay(spider: GovSiteSpider, run_dir: Path, rows: list[dict] | None = None) -> ReplayReport:
+    """Replay `run_dir`. `rows` lets a caller that has already read the manifest (tolerating a
+    half-written last line, as crawler/frontier.py must) hand over the rows it trusts."""
     report = ReplayReport()
-    rows = load_manifest(run_dir)
+    if rows is None:
+        rows = load_manifest(run_dir)
     report.rows = len(rows)
     limit = spider.config.depth_limit
 
     seen: set[str] = set()
-    predicted: dict[str, _Prediction] = {}
+    predicted: dict[str, Prediction] = {}
     for request in spider.seed_requests():
-        seen.add(_key(request.url))
-        predicted[_key(request.url)] = _Prediction(
+        seen.add(url_key(request.url))
+        predicted[url_key(request.url)] = Prediction(
             request.url,
             request.callback.__name__,
             {
@@ -117,12 +128,13 @@ def replay(spider: GovSiteSpider, run_dir: Path) -> ReplayReport:
                 "discovered_via": "seed",
                 "discovered_language": None,
             },
+            request.priority,
         )
 
     fetched: set[str] = set()
     # File order is fetch order, so a page's producer always comes before the page itself.
     for row in rows:
-        key = _key(row["url"])
+        key = url_key(row["url"])
         fetched.add(key)
         guess = predicted.get(key)
         if guess is None:
@@ -143,7 +155,7 @@ def replay(spider: GovSiteSpider, run_dir: Path) -> ReplayReport:
                         f"manifest has {row[name]!r}"
                     )
         # A redirect target enters the duplicate filter when the redirect is issued.
-        seen.add(_key(row["final_url"]))
+        seen.add(url_key(row["final_url"]))
 
         response = response_from_row(row, run_dir)
         for out in getattr(spider, callback)(response):
@@ -154,11 +166,11 @@ def replay(spider: GovSiteSpider, run_dir: Path) -> ReplayReport:
                 report.dropped_by_depth += 1
             elif _offsite(out.url, spider.allowed_domains):
                 report.dropped_offsite += 1
-            elif _key(out.url) in seen:
+            elif url_key(out.url) in seen:
                 report.dropped_as_seen += 1
             else:
-                seen.add(_key(out.url))
-                predicted[_key(out.url)] = _Prediction(
+                seen.add(url_key(out.url))
+                predicted[url_key(out.url)] = Prediction(
                     out.url,
                     out.callback.__name__,
                     {
@@ -168,10 +180,12 @@ def replay(spider: GovSiteSpider, run_dir: Path) -> ReplayReport:
                         "discovered_via": out.meta["discovered_via"],
                         "discovered_language": out.meta["discovered_language"],
                     },
+                    out.priority,
                 )
 
     report.enqueued = [p.url for p in predicted.values()]
-    report.never_fetched = [p.url for k, p in predicted.items() if k not in fetched]
+    report.unfetched = [p for k, p in predicted.items() if k not in fetched]
+    report.never_fetched = [p.url for p in report.unfetched]
     return report
 
 

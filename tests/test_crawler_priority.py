@@ -181,8 +181,10 @@ def test_seeds_and_the_sitemap_outrank_discovered_links():
 
 
 def test_new_defaults_for_unmeasured_sites():
-    assert (DEFAULT_MAX_REQUESTS, DEFAULT_DEPTH_LIMIT) == (5000, 7)
-    assert load_crawl_config("moha.gov.np").depth_limit == 7
+    assert (DEFAULT_MAX_REQUESTS, DEFAULT_DEPTH_LIMIT) == (50_000, 15)
+    assert load_crawl_config("moha.gov.np").depth_limit == 15
+    # The wall that stopped moha was depth 5, with 12,661 URLs behind it: the default must clear it.
+    assert DEFAULT_DEPTH_LIMIT > 5
 
 
 def test_nepalpassport_still_resolves_to_its_measured_depth_5():

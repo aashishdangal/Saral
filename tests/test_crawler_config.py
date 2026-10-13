@@ -236,7 +236,7 @@ def test_apply_site_settings_sets_delay_and_depth():
     settings = Settings({"DOWNLOAD_DELAY": 2.0})
     apply_site_settings(settings, load_crawl_config("ird.gov.np"))
     assert settings.getfloat("DOWNLOAD_DELAY") == 10.0
-    assert settings.getint("DEPTH_LIMIT") == 7  # ird is unmeasured: the default
+    assert settings.getint("DEPTH_LIMIT") == 15  # ird is unmeasured: the default
 
 
 def test_from_crawler_applies_them_before_settings_freeze(tmp_path, monkeypatch):
@@ -250,7 +250,17 @@ def test_from_crawler_applies_them_before_settings_freeze(tmp_path, monkeypatch)
 
 
 def test_tls_site_fails_closed_without_its_intermediate(monkeypatch):
+    # immigration.gov.np and election.gov.np now HAVE their intermediates (crawler/certs/), so this
+    # uses a site whose configured bundle does not exist: the rule under test is "no file, no
+    # crawl, and verification is never skipped", not a fact about those two sites.
     monkeypatch.setenv("SSL_CERT_FILE", "unchanged")
+    monkeypatch.setattr(
+        "crawler.spiders.gov_site.load_crawl_config",
+        lambda domain: crawl_config_from_dict(
+            domain,
+            {"host": domain, "extra_ca_bundle": "crawler/certs/not-fetched-yet.gov.np.pem"},
+        ),
+    )
     crawler = Crawler(GovSiteSpider, Settings())
     with pytest.raises(CrawlConfigError) as info:
         GovSiteSpider.from_crawler(crawler, domain="immigration.gov.np")
