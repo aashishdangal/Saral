@@ -2,31 +2,51 @@
 
 Each step links to its learning note. The planner updates this file at the end of every step. Work goes straight onto `main` — no step branches, issues, or PRs (step 001 is the one exception, from before that decision). Steps can be split further when they turn out to be bigger than expected.
 
-## Status — updated 2026-10-13
+## Status — updated 2026-10-15
 
-**Phase 1: 20 of 34 steps done. Phase 2: 0 of 8.** Phase 3 (753 local levels + 77 DAOs) is out of
+> ### ⚠️ THE CRAWLED CORPUS NO LONGER EXISTS
+>
+> The `D:` drive failed on **2026-10-15**. The repo was re-cloned to `E:\Projects\Saral` and
+> nothing committed was lost — `main` was already pushed through `2a64eed`. But `data/` is
+> gitignored, so **every crawled and processed file is gone**: `nepalpassport`, `ssf`, the partial
+> `moha` and `nepalpolice` runs, and the one site that had been processed end to end. `data/raw`
+> and `data/processed` are empty.
+>
+> **The crawl-coverage numbers below, and all of `docs/crawl-coverage.md`, describe data that is
+> no longer on disk.** They are kept as a record of what was once crawled, and as the target the
+> re-crawl has to reach again. Check that a folder actually has content before any step that
+> reads `data/`.
+>
+> Also rebuilt from scratch: `.venv`, `.env` (secrets re-entered), the Nepali `tessdata`, and the
+> `immigration` + `election` CA intermediates. The local Postgres `saral` database lived on `C:`
+> and survived — schema intact, `db.check_db` clean, 0 documents / 0 chunks, which is where it
+> already stood.
+
+**Phase 1: 21 of 35 steps done. Phase 2: 0 of 8.** Phase 3 (753 local levels + 77 DAOs) is out of
 scope this month by decision, not by oversight.
 
-**Crawl coverage is the honest headline: Phase 1 targets 15 federal sites and about 3½ are crawled.**
+**Crawl coverage, as it stood before the drive failed** (all of it now needs redoing):
 `nepalpassport` 151 pages (complete) · `ssf` 417 (complete) · `moha` 1,442 (**~10%**, budget
 exhausted, 12,661 URLs behind the depth wall) · `nepalpolice` 759 (**partial**, hard-killed, must be
 re-crawled because a hard kill cannot be resumed) · `nepal.gov.np` **1 page** (JS shell, needs its own
-discovery work) · `donidcr` + `dotm` crawling now · `immigration` + `election` blocked on CA
-intermediates · 6 not started.
+discovery work) · `donidcr` + `dotm` partially crawled · `immigration` + `election` were blocked on CA
+intermediates, **now unblocked** · 6 not started.
 
 | Area | Done | Left |
 |---|---|---|
 | Setup (001–004) | 4 / 4 | — |
-| Crawling + processing (005–011) | 16 / 17 | 011b (crawling the sites) |
+| Crawling + processing (005–011) | 17 / 18 | 011b (crawling the sites) |
 | RAG (012–017) | 0 / 6 | all |
 | Website (018–024) | 0 / 7 | all |
 | Phase 2 (025–032) | 0 / 8 | all |
 
-**One site is processed end to end:** `nepalpassport.gov.np`, crawled 2026-10-12. 119 records,
-118 cleared for chunking and tagged, 5,878,631 characters of text reduced to 371,312 after dedup.
+**No site is processed end to end any more.** `nepalpassport.gov.np` had been (119 records, 118
+cleared for chunking and tagged, 5,878,631 characters reduced to 371,312 after dedup) — that output
+was in `data/processed` and is gone.
 
-**Next step: 012 (chunking)** — the first consumer of both `dedup/plan.json` and
-`metadata/tags.json`. **011** (more federal spiders) is independent and can go in any order.
+**Next step: 011b, the Phase 1 re-crawl**, using `scripts/run_crawls.py` from
+[011d](learning/011d-parallel-crawl-runner.md). It has to come first now: **012 (chunking) is
+blocked** until there is crawled data for it to consume.
 
 **Open follow-up (`chore:`, not yet done).** Nine CLIs take only `<domain>/<run>` from their
 run-directory argument and silently work under the configured processed root: `ocr_run`,
@@ -96,6 +116,12 @@ learning note.
   - [ ] save the CA intermediates for `immigration` + `election`, and check whether election's leaf expired on 2026-10-10 (no intermediate fixes an expired leaf)
   - [ ] 6 sites not yet started: `ird`, `ocr`, `dofe`, `mofa`, `nepalconsular`, `customs`
 - [ ] 011c `schema_version` is stuck at 1 across three report shapes — add one tested classifier in `crawl_report.py` so 012 and 006 cannot misread moha (which has `in_progress: None`) as unfinished
+- [x] 011d Crawl every Phase 1 site at once, bounded by one wall-clock window — [note](learning/011d-parallel-crawl-runner.md)
+  - [x] `scripts/run_crawls.py`: lanes computed by **shared host** (union-find), so `donidcr` + `dotm` stay sequential over `giwmscdnone.gov.np` while the other 13 run side by side — derived from `sites.toml`, never hardcoded
+  - [x] every spider bounded with `-s CLOSESPIDER_TIMEOUT`, a *graceful* stop, so each run writes its `coverage.json` and stays resumable; `JOBDIR` is never passed from outside
+  - [x] MEASURED during a real two-site parallel run: `nepalpassport` 2.52 s, `verification1` 2.03 s, `ssf` 2.01 s between requests — every host at or above the 2 s floor, so the speed-up costs the servers nothing
+  - [x] `--dry-run` prints the plan and launches nothing; `--only` limits to named domains
+  - [x] defaults to running **every** lane: with a smaller pool the unlucky lanes hold no slot and crawl nothing, and heaviest-first means those would be `moha` and `nepalpolice`
 
 ### RAG — 0 / 6 done
 - [ ] 012 Chunking — the first consumer of **both** `dedup/plan.json` and `metadata/tags.json`
@@ -159,6 +185,7 @@ learning note.
 - [010a – Dedup: one copy of each text, and a human for the rest](learning/010a-dedup.md)
 - [010b – Metadata tagging: measure the language, don't copy the label](learning/010b-metadata.md)
 - [011 – One config-driven crawler, and an honest account of what it did not crawl](learning/011-config-driven-crawler.md)
+- [011d – Running every crawl at once (without being rude)](learning/011d-parallel-crawl-runner.md)
 
 ## Decisions
 - **No transliterator or translator subsystem** (decided 2026-10-10). Romanized Nepali queries ("passport kasari banaune") are handled with what we already build: `bge-m3` directly if it proves good enough, otherwise a hand-curated alias table for the few hundred service terms, plus optional LLM query normalisation, fused through the RRF machinery from step 015 as extra query variants rather than replacing the query. Rejected because Romanized Nepali has no standard spelling, so rule-based conversion fails on exactly the messy queries that need help, and the existing Python libraries target names/addresses.
@@ -167,7 +194,26 @@ learning note.
 This section is append-only: each round's notes are kept, and superseded plans are marked rather than
 deleted, so a wrong call stays visible next to the correction. The scannable checklist is at the top.
 
-**Recommended next: 010b, metadata tagging.** It fills the columns step 004's schema requires and is
+**Recommended next (2026-10-15): 011b, the Phase 1 re-crawl.** This supersedes every "next step"
+below it, for a reason none of them anticipated: **the `D:` drive failed and `data/` is gone.**
+The repo itself came back from GitHub intact at `2a64eed`, but raw and processed data are
+gitignored, so the whole Phase 1 corpus has to be crawled again. **012 (chunking) cannot run** —
+there is nothing on disk for it to consume. The earlier recommendations below assumed that corpus
+existed; they are still correct about *what* to do, just not about *when*.
+
+**Done since this was last written: 011d**, a parallel crawl runner, built because the re-crawl
+made the old one-site-at-a-time approach too expensive to repeat. `scripts/run_crawls.py` runs
+every site at once inside one wall-clock window, grouping sites that share a host so no server's
+rate goes up. Measured during a real parallel run: every host stayed at or above the 2 s floor.
+See [011d](learning/011d-parallel-crawl-runner.md).
+
+**Also restored on 2026-10-15** (all local-only, none of it in git): `.venv`, `.env`, the Nepali
+`tessdata`, the `immigration` + `election` CA intermediates — which were a listed 011b blocker and
+are now **fetched and verified**, so both sites should crawl this time — plus `CLAUDE.md` and
+`.claude/` recovered from old session transcripts. The Postgres `saral` database was on `C:` and
+survived: `db.check_db` passes clean, 0 documents / 0 chunks.
+
+**Superseded — Recommended next: 010b, metadata tagging.** It fills the columns step 004's schema requires and is
 the last thing between us and chunking. Its sub-tasks and the one open decision (`office_name` is a
 single `NOT NULL` column, but the office has an English and a Nepali name) are in the checklist above.
 
@@ -747,3 +793,18 @@ Outstanding, carried into later steps:
 - ~~Step 004 blocker: PostgreSQL superuser password unresolved~~ — resolved 2026-10-10; `DATABASE_URL` is set in `.env`.
 - **Step 009 note:** Nepali OCR data lives in `models/tessdata/` (gitignored), so OCR must set `TESSDATA_PREFIX` there and pass `-l nep+eng`.
 - ~~`gh` not authenticated / no GitHub remote~~ — resolved 2026-10-10: `gh` is authenticated and `origin` points at the private repo `aashishdangal/Saral`.
+
+### Drive failure, 2026-10-15
+The project moved from `D:\Projects\Saral` to **`E:\Projects\Saral`** after the `D:` drive failed.
+Any absolute `D:\...` path in an older note above is dead.
+- **Lost:** all of `data/raw` and `data/processed`, and `models/tessdata` (re-downloaded since).
+- **Survived:** everything committed (`main` was pushed through `2a64eed`), the whole `C:` toolchain,
+  and the local `saral` database — Postgres 17 + pgvector 0.8.6, schema intact, `db.check_db` clean.
+- **Rebuilt:** `.venv`, `.env`, `CLAUDE.md` and `.claude/` (the last two recovered verbatim from old
+  Claude session transcripts, since they are gitignored and were never pushed).
+- **New gotcha:** `scripts/fetch_intermediates.py` shells out to `openssl`, which is not on PATH.
+  Git for Windows ships one at `C:\Program Files\Git\usr\bin\openssl.exe`; prepend that directory
+  to `$env:Path` or the script dies with `FileNotFoundError [WinError 2]`.
+- **Worth fixing separately:** `.env.example` documents `DATA_RAW_PATH`, but `crawler/pipelines.py`
+  reads `SARAL_RAW_DIR`. The default resolves to `<repo>/data/raw` either way, so behaviour is
+  correct today, but the documented key is not the one the code honours.
