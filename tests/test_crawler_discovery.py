@@ -15,6 +15,7 @@ os.environ.setdefault("CRAWLER_CONTACT", "test@example.com")
 from crawler.discovery import (
     DiscoveredLink,
     anchor_links,
+    canonical_host,
     document_links,
     normalize_title,
     payload_links,
@@ -416,3 +417,45 @@ def test_a_mirror_never_points_at_itself():
 
     for dead, alive in DEAD_MIRRORS.items():
         assert dead != alive
+
+
+# ------------------------------------------------- one server must be one hostname
+
+
+def test_the_www_form_is_rewritten_to_the_bare_host():
+    # MEASURED: allowing both names made Scrapy treat one server as two, halving the delay and
+    # fetching 2,787 of 2,906 nepalpolice paths twice.
+    assert (canonical_host("https://www.nepalpolice.gov.np/notices/1444/", "nepalpolice.gov.np")
+            == "https://nepalpolice.gov.np/notices/1444/")
+
+
+def test_the_bare_host_is_left_alone():
+    url = "https://nepalpolice.gov.np/x"
+    assert canonical_host(url, "nepalpolice.gov.np") == url
+
+
+def test_the_path_query_and_port_survive():
+    assert (canonical_host("https://www.a.gov.np:8443/p/q?x=1&y=%E0%A4%A8", "a.gov.np")
+            == "https://a.gov.np:8443/p/q?x=1&y=%E0%A4%A8")
+
+
+def test_another_subdomain_is_never_rewritten():
+    # A portal subdomain is a separate system; collapsing it into the main host would be wrong.
+    for host in ("apply.a.gov.np", "cid.a.gov.np", "wwwx.a.gov.np"):
+        url = f"https://{host}/p"
+        assert canonical_host(url, "a.gov.np") == url
+
+
+def test_a_www_configured_host_is_left_alone():
+    url = "https://www.a.gov.np/p"
+    assert canonical_host(url, "www.a.gov.np") == url
+
+
+def test_a_different_site_s_www_host_is_not_rewritten():
+    url = "https://www.other.gov.np/p"
+    assert canonical_host(url, "a.gov.np") == url
+
+
+def test_a_non_http_url_survives():
+    for url in ("mailto:a@b.gov.np", "", "javascript:void(0)"):
+        assert canonical_host(url, "a.gov.np") == url

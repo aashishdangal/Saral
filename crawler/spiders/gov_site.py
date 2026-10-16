@@ -32,6 +32,7 @@ from scrapy.utils.sitemap import Sitemap
 from crawler.crawl_report import BudgetRefused, CoverageTracker, oversize_from_exception
 from crawler.discovery import (
     anchor_links,
+    canonical_host,
     document_links,
     looks_like_document,
     payload_chunks,
@@ -606,6 +607,10 @@ class GovSiteSpider(scrapy.Spider):
             # A site's own stale http:// links die on a port 80 that does not answer; upgrade
             # before the policy runs, so the host match and the request both see the real URL.
             url = upgrade_scheme(url, self._our_hosts)
+            # One server must be one hostname: Scrapy keys both the delay and the dupefilter on the
+            # hostname, so leaving www.<host> alongside <host> halves the delay and fetches every
+            # page twice. Canonicalise before the policy and the request see the URL.
+            url = canonical_host(url, self.config.host)
             # The CMS links its documents to a CDN twin that closes every connection; point them
             # at the working twin, same path, before the policy and the request see the URL.
             before = url

@@ -189,3 +189,30 @@ def rewrite_dead_mirror(url: str, mirrors: dict[str, str] | None = None) -> str:
     if replacement is None:
         return url
     return parsed._replace(netloc=replacement).geturl()
+
+
+def canonical_host(url: str, host: str) -> str:
+    """Rewrite `www.<host>` to `<host>`, so one server is only ever one hostname to us.
+
+    WHY this is not the same as letting both through. Allowing `www.<host>` in crawlable_hosts
+    (site_config.crawlable_hosts) stops the policy discarding a site's links to itself, which was
+    the point -- but Scrapy's DOWNLOAD_DELAY and its dupefilter are both keyed on the hostname, so
+    allowing both made one server look like two. MEASURED on the 2026-10-16T103356Z run before this
+    existed: nepalpolice.gov.np was fetched 2,984 times and www.nepalpolice.gov.np 2,990 times, with
+    2,787 of 2,906 paths fetched under BOTH names -- 96% duplication, about 1.8 GB of it, and a
+    request rate of one per 1.2s against a configured floor of one per 2s. Doubling the load on a
+    government server is the one thing CLAUDE.md is most explicit about.
+
+    Canonicalising instead keeps the recovered links and restores both guarantees: a single throttle
+    bucket, and a dupefilter that can actually see the repeat.
+
+    Only the site's own `www.` form is touched. A config whose host IS a www name is left alone, and
+    no other subdomain is ever rewritten -- those are separate systems.
+    """
+    if host.startswith("www."):
+        return url
+    parsed = urlparse(url)
+    if (parsed.hostname or "") != f"www.{host}":
+        return url
+    port = f":{parsed.port}" if parsed.port else ""
+    return parsed._replace(netloc=f"{host}{port}").geturl()
