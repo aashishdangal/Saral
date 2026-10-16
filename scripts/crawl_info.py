@@ -340,7 +340,18 @@ def problems_for(domain: str, cov: dict) -> list[tuple[str, str, str, str, list[
             (h for h in (rejected.get("by_host") or []) if h.get("documents")),
             key=lambda h: -h["documents"],
         )
-        unreachable = [h["host"] for h in doc_hosts if not is_reachable_host(h["host"])]
+        # by_host is only the TOP hosts by LINK count, so a host with few links but every one of
+        # the documents is missing from it. nepalpolice.gov.np is exactly that: all 48 of its
+        # discarded documents sit on 192.168.12.53, which is nowhere in its top-20 by links, so
+        # reading by_host alone found no document host at all and the warning below never fired.
+        # document_sample names the hosts that actually held documents, so fold it in.
+        sampled = []
+        for entry in rejected.get("document_sample") or []:
+            host = (entry or {}).get("host")
+            if host and host not in {h["host"] for h in doc_hosts} and host not in sampled:
+                sampled.append(host)
+        all_doc_hosts = [h["host"] for h in doc_hosts] + sampled
+        unreachable = [h for h in all_doc_hosts if not is_reachable_host(h)]
         found.append((
             domain,
             f"{rejected['documents']} document link(s) discarded by the host policy",
@@ -366,7 +377,8 @@ def problems_for(domain: str, cov: dict) -> list[tuple[str, str, str, str, list[
                 "not crawl the host's HTML, which is why it is the right key rather than "
                 "allowed_hosts."
             ),
-            [f"{h['host']} ({h['documents']} documents)" for h in doc_hosts[:4]],
+            [f"{h['host']} ({h['documents']} documents)" for h in doc_hosts[:4]]
+            + [f"{h} (held documents; link count too low to be in by_host)" for h in sampled[:3]],
         ))
 
     stopped = cov.get("stopped_because")

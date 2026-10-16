@@ -346,3 +346,53 @@ def test_a_mix_warns_about_the_unreachable_one_and_still_advises_on_the_rest():
     assert "Do NOT add these to asset_hosts: 192.168.12.53" in fix
     assert "giwmscdnone.gov.np" not in fix.split("If one of these")[0]
     assert "add it to that site's asset_hosts" in fix
+
+
+# ------------------------------------------------- document hosts missing from by_host
+
+
+def test_a_document_host_only_in_the_sample_is_still_warned_about():
+    # The regression this pins: coverage.json's by_host holds only the TOP hosts by LINK count.
+    # nepalpolice.gov.np put all 48 of its discarded documents on 192.168.12.53, which has too few
+    # links to appear there, so reading by_host alone found no document host and the "do not add
+    # this" warning never fired for the very case it was written for.
+    cov = coverage(discovery={"rejected_by_host_policy": {
+        "documents": 48,
+        "by_host": [{"host": "cid.nepalpolice.gov.np", "links": 11899, "documents": 0}],
+        "document_sample": [
+            {"host": "192.168.12.53", "source": "document", "url": "http://192.168.12.53/a.pdf"},
+            {"host": "192.168.12.53", "source": "document", "url": "http://192.168.12.53/b.pdf"},
+        ],
+    }})
+    (_, headline, _, fix, samples), = crawl_info.problems_for("nepalpolice.gov.np", cov)
+    assert headline == "48 document link(s) discarded by the host policy"
+    assert "Do NOT add these to asset_hosts: 192.168.12.53" in fix
+    assert any("192.168.12.53" in s for s in samples)
+
+
+def test_the_sample_host_is_not_listed_twice():
+    cov = coverage(discovery={"rejected_by_host_policy": {
+        "documents": 3,
+        "by_host": [{"host": "cdn.gov.np", "links": 9, "documents": 3}],
+        "document_sample": [{"host": "cdn.gov.np", "source": "document", "url": "x"}],
+    }})
+    (_, _, _, _, samples), = crawl_info.problems_for("x.gov.np", cov)
+    assert len([s for s in samples if s.startswith("cdn.gov.np")]) == 1
+
+
+def test_a_reachable_host_found_only_in_the_sample_gets_the_normal_advice():
+    cov = coverage(discovery={"rejected_by_host_policy": {
+        "documents": 2,
+        "by_host": [{"host": "noisy.gov.np", "links": 500, "documents": 0}],
+        "document_sample": [{"host": "realcdn.gov.np", "source": "document", "url": "x.pdf"}],
+    }})
+    (_, _, _, fix, samples), = crawl_info.problems_for("x.gov.np", cov)
+    assert "Do NOT add these" not in fix
+    assert any("realcdn.gov.np" in s for s in samples)
+
+
+def test_a_missing_document_sample_does_not_crash():
+    cov = coverage(discovery={"rejected_by_host_policy": {
+        "documents": 1, "by_host": [], "document_sample": None,
+    }})
+    assert len(crawl_info.problems_for("x.gov.np", cov)) == 1
