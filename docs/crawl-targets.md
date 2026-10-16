@@ -114,6 +114,18 @@ Notes:
 
   Not changed here: this is a `crawler/sites.toml` edit plus a re-crawl of the affected sites, and
   the config change would not affect spiders already running (config is read at spider start).
+- **KNOWN GAP in the 2026-10-16T103356Z run: the giwmscdntwo documents.** That run was launched
+  before `DEAD_MIRRORS` existed (commit 8833484), and Scrapy reads its code at spider start, so the
+  rewrite does NOT apply to it. Every document it links to `giwmscdntwo.gov.np` therefore failed
+  with `DownloadFailedError` and is absent from the corpus. Size of the gap: **22 such documents in
+  the previous run** (customs 16, nepalconsular 5, ocr 1), and that run was itself incomplete, so
+  30-50 is the honest estimate once the three new sites are counted.
+
+  It was NOT fixed by restarting, deliberately. The spiders of a run launched in the background
+  survive their parent being stopped, and stopping the parent without being able to end the
+  children would leave 18 crawls unmanaged and a relaunch unsafe (two crawls on one government
+  server). Risking that to recover ~40 files was the worse trade. The next full crawl picks the
+  documents up with no further work, because the fix is already in the code.
 - **9, crawl result 2026-10-16 — and a reason to question the target itself.** The stored shell was
   examined directly: **0 anchors in the HTML, 0 paths of any kind inside the Next.js payload, and no
   API endpoint string anywhere**. The payload's 5,548 decoded characters are the RSC *layout* flight
