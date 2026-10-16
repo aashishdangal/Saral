@@ -12,42 +12,53 @@ no fee is publishable without the human check in [009b](learning/009b-fee-tables
 
 <!-- BEGIN GENERATED: measured -->
 
-**Generated 2026-10-13** by `scripts/update_crawl_coverage.py`, from the files on disk. Re-run it after every crawl; do not hand-edit anything between the generated markers.
+**Generated 2026-10-16** by `scripts/update_crawl_coverage.py`, from the files on disk. Re-run it after every crawl; do not hand-edit anything between the generated markers.
 
-**Totals on disk:** 1,721 MB across 8,966 files.
+**Totals on disk:** 14,032 MB across 56,950 files.
 
-**Phase 1 is 15 federal sites: 1 complete, 4 partial, 7 not started.** A site is called complete only when its own report says the frontier was genuinely exhausted — never because it has data.
+**Phase 1 is 17 federal sites: 1 complete, 11 partial, 0 not started.** A site is called complete only when its own report says the frontier was genuinely exhausted — never because it has data.
 
 | # | Site | Service | Pages | MB | State |
 |---|---|---|---|---|---|
-| 1 | `nepalpassport.gov.np` | passport | 151 | 53 | crawled, no report |
-| 2 | `donidcr.gov.np` | national ID, birth/death/marriage | 661 | 88 | **partial** — 318 past the depth limit, 4,016 by the host policy |
+| 1 | `nepalpassport.gov.np` | passport | 151 | 53 | **partial** — 1,170 by the host policy |
+| 2 | `donidcr.gov.np` | national ID, birth/death/marriage | 992 | 433 | **partial** — 3,538 by the host policy |
 | 3 | `dotm.gov.np` | driving licence | 284 | 50 | **partial** — 1,404 by the host policy |
-| 4 | `ird.gov.np` | PAN, VAT | — | — | not started |
-| 5 | `moha.gov.np` | citizenship rules | 1,442 | 854 | **partial** — budget exhausted |
-| 6 | `ocr.gov.np` | company registration | — | — | not started |
-| 7 | `dofe.gov.np` | labour permit | — | — | not started |
-| 8 | `immigration.gov.np` | visas | 0 | 0 | **failed** — no seed answered |
-| 9 | `nepal.gov.np` | national portal | 1 | 0 | **unreachable** — only 1–2 pages fetched |
-| 10 | `mofa.gov.np` | attestation | — | — | not started |
-| 11 | `nepalconsular.gov.np` | attestation | — | — | not started |
-| 12 | `nepalpolice.gov.np` | police clearance | 759 | 190 | **partial** — process died |
-| 13 | `election.gov.np` | voter registration | — | — | not started |
-| 14 | `ssf.gov.np` | social security | 417 | 263 | **complete** |
-| 15 | `customs.gov.np` | customs, baggage | — | — | not started |
+| 4 | `ird.gov.np` | PAN, VAT | 917 | 162 | **crawling now** |
+| 5 | `moha.gov.np` | citizenship rules | 2,072 | 930 | **partial** — 17,983 by the host policy |
+| 6 | `ocr.gov.np` | company registration | 320 | 108 | **partial** — 1,424 by the host policy |
+| 7 | `dofe.gov.np` | labour permit | 978 | 747 | **partial** — 533 past the depth limit, 15,930 by the host policy |
+| 8 | `immigration.gov.np` | visas | 683 | 182 | **partial** — 4,208 by the host policy |
+| 9 | `mofa.gov.np` | attestation | 916 | 209 | **crawling now** |
+| 10 | `nepalconsular.gov.np` | attestation | 181 | 17 | **partial** — 1,611 by the host policy |
+| 11 | `nepalpolice.gov.np` | police clearance | 7,929 | 4,421 | **crawling now** |
+| 12 | `election.gov.np` | voter registration | 11 | 0 | **complete** |
+| 13 | `ssf.gov.np` | social security | 889 | 400 | **partial** — 8,732 by the host policy |
+| 14 | `customs.gov.np` | customs, baggage | 1,484 | 580 | **crawling now** |
+| 15 | `moest.gov.np` | education equivalence, foreign-study NOC | 970 | 261 | **crawling now** |
+| 16 | `mowcsc.gov.np` | social security allowance, senior citizen and disability ID | 1,201 | 961 | **partial** — 15,607 by the host policy |
+| 17 | `opmcm.gov.np` | Hello Sarkar grievances, cross-government | 1,930 | 978 | **partial** — 170 past the depth limit, 27,542 by the host policy |
 
 ### Measured per site
 
 | Site | Run | HTML | PDF | Images | Budget | Behind depth | Refused |
 |---|---|---|---|---|---|---|---|
-| `nepalpassport.gov.np` | `2026-10-12T032237Z` | 129 | 16 | 0 | unknown | unknown | unknown |
-| `donidcr.gov.np` | `2026-10-13T083328Z` | 650 | 0 | 0 | 5,000 | 318 | 0 |
-| `dotm.gov.np` | `2026-10-13T103908Z` | 269 | 4 | 0 | 50,000 | 0 | 0 |
-| `moha.gov.np` | `2026-10-13T050442Z` | 750 | 301 | 389 | 1,500 | 12,661 | 145 |
-| `immigration.gov.np` | `2026-10-13T090920Z` | 0 | 0 | 0 | 50,000 | 0 | 0 |
-| `nepal.gov.np` | `2026-10-13T074724Z` | 1 | 0 | 0 | 5,000 | 0 | 0 |
-| `nepalpolice.gov.np` | `2026-10-13T064131Z` | 511 | 247 | 0 | unknown | unknown | unknown |
-| `ssf.gov.np` | `2026-10-13T074727Z` | 237 | 158 | 22 | 5,000 | 0 | 0 |
+| `nepalpassport.gov.np` | `2026-10-16T131103Z` | 129 | 16 | 0 | 50,000 | 0 | 0 |
+| `donidcr.gov.np` | `2026-10-16T103358Z` | 670 | 308 | 0 | 50,000 | 0 | 0 |
+| `dotm.gov.np` | `2026-10-16T103358Z` | 269 | 4 | 0 | 50,000 | 0 | 0 |
+| `ird.gov.np` | `2026-10-16T103358Z` | 894 | 10 | 0 | 50,000 | 172 | 0 |
+| `moha.gov.np` | `2026-10-16T103358Z` | 1,332 | 330 | 408 | 50,000 | 0 | 0 |
+| `ocr.gov.np` | `2026-10-16T103358Z` | 229 | 62 | 0 | 50,000 | 0 | 0 |
+| `dofe.gov.np` | `2026-10-16T103358Z` | 698 | 270 | 0 | 50,000 | 533 | 0 |
+| `immigration.gov.np` | `2026-10-16T083236Z` | 328 | 354 | 0 | 50,000 | 0 | 0 |
+| `mofa.gov.np` | `2026-10-16T103358Z` | 897 | 1 | 0 | 50,000 | 0 | 0 |
+| `nepalconsular.gov.np` | `2026-10-16T103358Z` | 159 | 10 | 0 | 50,000 | 0 | 0 |
+| `nepalpolice.gov.np` | `2026-10-16T103358Z` | 4,582 | 3,309 | 0 | 50,000 | 94 | 0 |
+| `election.gov.np` | `2026-10-16T131103Z` | 11 | 0 | 0 | 50,000 | 0 | 0 |
+| `ssf.gov.np` | `2026-10-16T103358Z` | 482 | 292 | 115 | 50,000 | 0 | 0 |
+| `customs.gov.np` | `2026-10-16T103358Z` | 1,326 | 37 | 0 | 50,000 | 0 | 0 |
+| `moest.gov.np` | `2026-10-16T103358Z` | 888 | 55 | 0 | 50,000 | 134 | 0 |
+| `mowcsc.gov.np` | `2026-10-16T103358Z` | 806 | 387 | 0 | 50,000 | 0 | 0 |
+| `opmcm.gov.np` | `2026-10-16T103358Z` | 1,460 | 458 | 0 | 50,000 | 170 | 0 |
 
 `unknown` is not zero. Those counters lived only in a crawl process that died, so the report records them as `null` rather than asserting a value.
 
@@ -73,6 +84,8 @@ no fee is publishable without the human check in [009b](learning/009b-fee-tables
 - Needs re-crawling under the current settings to get past that wall.
 
 ### 9. `nepal.gov.np` — one page, and that is all we can reach
+
+> **Removed from the Phase 1 set on 2026-10-16** (developer's decision). It no longer appears in the generated table above. This diagnosis is kept because it is the evidence behind that decision; see note 9 in [`crawl-targets.md`](crawl-targets.md).
 - Run `2026-10-13T074724Z`: **1 page, 9.7 KB.** The homepage is a Next.js shell with 3 hrefs, all of
   them assets.
 - The flight payload is present (6 chunks, 5,542 decoded characters) but yields **0 links** — unlike

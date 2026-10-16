@@ -18,6 +18,7 @@ import datetime
 import json
 import pathlib
 import sys
+from urllib.parse import urlparse
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
@@ -37,16 +38,16 @@ PHASE_1 = [
     ("ocr.gov.np", "company registration"),
     ("dofe.gov.np", "labour permit"),
     ("immigration.gov.np", "visas"),
-    ("nepal.gov.np", "national portal"),
     ("mofa.gov.np", "attestation"),
     ("nepalconsular.gov.np", "attestation"),
     ("nepalpolice.gov.np", "police clearance"),
     ("election.gov.np", "voter registration"),
     ("ssf.gov.np", "social security"),
     ("customs.gov.np", "customs, baggage"),
-    # Added 2026-10-16, after nepal.gov.np proved uncrawlable without a rendered browser. It is
-    # KEPT in the list above rather than removed, because its 1-page report is a finding worth
-    # showing, not an absence worth hiding.
+    # Added 2026-10-16, after nepal.gov.np proved uncrawlable without a rendered browser.
+    # nepal.gov.np itself was removed from the set later the same day (developer's decision):
+    # its data stays on disk under data/raw/, which is never modified, but it is no longer a
+    # Phase 1 target and so no longer appears in the coverage table.
     ("moest.gov.np", "education equivalence, foreign-study NOC"),
     ("mowcsc.gov.np", "social security allowance, senior citizen and disability ID"),
     ("opmcm.gov.np", "Hello Sarkar grievances, cross-government"),
@@ -93,17 +94,41 @@ def read_manifest(manifest: pathlib.Path) -> tuple[list[dict], int]:
     return rows, unreadable
 
 
+def distinct_pages(rows: list[dict]) -> int:
+    """How many distinct PAGES a manifest covers, with `www.` collapsed into the bare host.
+
+    WHY not just count rows, and why not just count distinct URLs either. Rows reward duplication.
+    Distinct URLs look like they fix that but do not, because the duplication that actually happened
+    was across hostnames: before canonical_host() existed, nepalpolice.gov.np was crawled under both
+    nepalpolice.gov.np and www.nepalpolice.gov.np, and `https://x/1` and `https://www.x/1` are
+    different strings. MEASURED on that run: 5,974 rows, 5,974 distinct URLs, 2,906 distinct pages.
+
+    Either of the simpler counts would make that run beat a later, clean, strictly better one -- in
+    the file whose whole job is to say what we really have. So the host is normalised first.
+    """
+    seen = set()
+    for row in rows:
+        url = row.get("url")
+        if not url:
+            continue
+        parsed = urlparse(url)
+        host = (parsed.hostname or "").removeprefix("www.")
+        seen.add((host, parsed.path, parsed.query))
+    return len(seen)
+
+
 def facts(domain: str) -> dict:
     """Everything we can say about a domain, read only from disk."""
     runs = run_dirs(domain)
     best: pathlib.Path | None = None
-    best_rows = -1
+    best_pages = -1
     for run in runs:
         rows, _ = read_manifest(run / "manifest.jsonl")
-        # >= so that on a tie (commonly 0 rows for a site that never answered) the most recent
-        # attempt wins, since runs are sorted by name and names are timestamps.
-        if len(rows) >= best_rows:
-            best, best_rows = run, len(rows)
+        pages = distinct_pages(rows)
+        # >= so that on a tie (commonly 0 for a site that never answered) the most recent attempt
+        # wins, since runs are sorted by name and names are timestamps.
+        if pages >= best_pages:
+            best, best_pages = run, pages
     if best is None:
         return {"domain": domain, "runs": 0, "rows": 0, "mb": 0.0, "state": "not started"}
 

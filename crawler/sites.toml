@@ -245,10 +245,12 @@ host = "ssf.gov.np"
 [sites."nepalpolice.gov.np"]
 host = "nepalpolice.gov.np"
 
-# nepal.gov.np is client-rendered (31 visible characters without JavaScript): plain Scrapy will
-# store an empty shell. Configured so the pipeline is uniform; deprioritised in crawl-targets.md.
-[sites."nepal.gov.np"]
-host = "nepal.gov.np"
+# nepal.gov.np was REMOVED from the Phase 1 set on 2026-10-16 (developer's decision). Do not add it
+# back without reading note 9 in docs/crawl-targets.md: its stored shell has 0 anchors and 0 paths in
+# its Next.js payload, so a crawler has nothing to follow and it needs a rendered browser; and its
+# own og:description calls it a portal for "live updates, public suggestions, and Policy Forum
+# posts", which CLAUDE.md's keep/skip rule SKIPS. Browser rendering for one site is only worth
+# building if the content survives step 006, and by the site's own description most would not.
 
 # robots.txt, Crawl-delay and sitemap for the next two are UNKNOWN: recon could not connect
 # because both send an incomplete certificate chain. Verification stays on, so a crawl fails

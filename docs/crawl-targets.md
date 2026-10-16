@@ -6,7 +6,7 @@ current; spiders are added one site at a time (step 005 onward).
 **Nothing here is a verified fact about a government service.** This file records *where we intend
 to look* and *how each site behaves*, not what we will find.
 
-Phase 1 set = all **18** sites in Tier 1 and Tier 2 (developer's decision, 2026-10-10; widened from 15 on 2026-10-16 by adding rows 16-18, after row 9 proved uncrawlable without a rendered browser -- row 9 is KEPT, because its result is a finding, not an absence).
+Phase 1 set = **17** sites in Tier 1 and Tier 2 (developer's decision, 2026-10-10, revised twice on 2026-10-16: widened from 15 by adding rows 16-18, then **row 9 `nepal.gov.np` was removed**, because it cannot be crawled without a rendered browser and its own description of itself is content our keep/skip rule skips. Its row and its findings stay below, struck from the set but not from the record.)
 
 ## Legend
 
@@ -52,7 +52,7 @@ Notes:
 | 6 | Office of the Company Registrar | `ocr.gov.np` | Company registration and renewal, name reservation, citizen charter (नागरिक बडापत्र) | Ministry of Industry, Commerce and Supplies | **confirmed** — title "Office of company register" |
 | 7 | Department of Foreign Employment | `dofe.gov.np` | Labour permit, re-entry permit, recruitment agency list, FEIMS guidance | Ministry of Labour, Employment and Social Security | **confirmed** — title "Department of Foreign Emplyment" (their typo) |
 | 8 | Department of Immigration | `immigration.gov.np` | Tourist, business and study visas, visa extension, visa fees, exit/entry rules | Ministry of Home Affairs | **TLS resolved** (2026-10-16) — crawled, see note 8 |
-| 9 | Government of Nepal national portal | `nepal.gov.np` | Cross-government service directory, Hello Sarkar (1111) | Office of the Prime Minister and Council of Ministers (`TODO_VERIFY`) | **confirmed** — title "Nepal Government Updates Portal" |
+| ~~9~~ | ~~Government of Nepal national portal~~ | ~~`nepal.gov.np`~~ | *claimed* cross-government service directory, Hello Sarkar (1111) — **the live site describes itself differently, see note 9** | Office of the Prime Minister and Council of Ministers — now crawled in its own right as row 18 | **REMOVED from Phase 1, 2026-10-16** — domain is real and answers, but is uncrawlable without a browser |
 | 10 | Ministry of Foreign Affairs | `mofa.gov.np` | Document attestation, consular information, list of missions abroad | — | **confirmed** — title "Ministry Of Foreign Affairs" |
 | 11 | Department of Consular Services | `nepalconsular.gov.np` | Document attestation and legalisation, no-objection letters | Ministry of Foreign Affairs | **confirmed** — title "Department of Consular Services" |
 | 12 | Nepal Police | `nepalpolice.gov.np` | Police clearance / character certificate, lost reports, traffic fines | Ministry of Home Affairs | **confirmed** — title "नेपाल प्रहरी" |
@@ -126,6 +126,7 @@ Notes:
   children would leave 18 crawls unmanaged and a relaunch unsafe (two crawls on one government
   server). Risking that to recover ~40 files was the worse trade. The next full crawl picks the
   documents up with no further work, because the fix is already in the code.
+- **9 was REMOVED from the Phase 1 set on 2026-10-16** (developer's decision), on the evidence in the note below. Phase 1 is now 17 sites. The row, the recon line and the finding are deliberately kept rather than deleted: the measurement is what justifies the removal, and `crawler/crawl_report.py`'s `no_links_discovered` verdict still exists for any future site that behaves this way. What was already crawled stays under `data/raw/`, which is never modified; it simply is not a target any more, so the coverage table no longer lists it.
 - **9, crawl result 2026-10-16 — and a reason to question the target itself.** The stored shell was
   examined directly: **0 anchors in the HTML, 0 paths of any kind inside the Next.js payload, and no
   API endpoint string anywhere**. The payload's 5,548 decoded characters are the RSC *layout* flight
@@ -219,7 +220,7 @@ Rendering is judged by how much visible text arrives with no JavaScript executed
 | 6 | `ocr.gov.np` | 200, 30 B | **10 s** | index, 8 children | server-rendered — 7,146 / 5,684 | fast |
 | 7 | `dofe.gov.np` | 200, 30 B | **10 s** | index, 9 children | server-rendered — 12,065 / 9,854 | fast |
 | 8 | `immigration.gov.np` | requested (status not yet recorded) | unknown | not requested (`sitemap = false`) | server-rendered | **TLS resolved 2026-10-16** — crawls cleanly, 0 failures |
-| 9 | `nepal.gov.np` | **404** | — | **404** | **client-rendered — 31 / 0** | fast but empty without JS |
+| ~~9~~ | ~~`nepal.gov.np`~~ | **404** | — | **404** | **client-rendered — 31 / 0** | fast but empty without JS — **removed from the set 2026-10-16** |
 | 10 | `mofa.gov.np` | 200, 30 B | **10 s** | index, 17 children | server-rendered — 22,866 / 5,326 | fast |
 | 11 | `nepalconsular.gov.np` | 200, 30 B | **10 s** | index, 8 children | server-rendered — 5,497 / 4,388 | fast |
 | 12 | `nepalpolice.gov.np` | **none** (301 → `/robots.txt/` → 404) | — | **404** | server-rendered — 14,662 / 11,222 | flaky: 1 reset in 4 tries; homepage 5.9 s |

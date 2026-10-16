@@ -40,7 +40,6 @@ PHASE_1 = {
     "ocr.gov.np",
     "dofe.gov.np",
     "immigration.gov.np",
-    "nepal.gov.np",
     "mofa.gov.np",
     "nepalconsular.gov.np",
     "nepalpolice.gov.np",
@@ -48,7 +47,8 @@ PHASE_1 = {
     "ssf.gov.np",
     "customs.gov.np",
     # Added 2026-10-16 (developer's decision) after nepal.gov.np proved uncrawlable without a
-    # rendered browser. nepal.gov.np is KEPT: its 1-page report is a finding, not an absence.
+    # rendered browser. nepal.gov.np was itself removed from the set later the same day, so
+    # Phase 1 is 17 sites.
     "moest.gov.np",
     "mowcsc.gov.np",
     "opmcm.gov.np",
