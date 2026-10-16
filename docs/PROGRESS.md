@@ -12,10 +12,9 @@ Each step links to its learning note. The planner updates this file at the end o
 > `moha` and `nepalpolice` runs, and the one site that had been processed end to end. `data/raw`
 > and `data/processed` are empty.
 >
-> **The crawl-coverage numbers below, and all of `docs/crawl-coverage.md`, describe data that is
-> no longer on disk.** They are kept as a record of what was once crawled, and as the target the
-> re-crawl has to reach again. Check that a folder actually has content before any step that
-> reads `data/`.
+> **SUPERSEDED 2026-10-17:** `data/raw` is no longer empty. The 011b re-crawl below rebuilt the
+> corpus larger than it was before the failure (18,537 unique pages against a pre-failure 1,721 MB).
+> `data/processed` IS still empty: nothing has been processed since the failure.
 >
 > Also rebuilt from scratch: `.venv`, `.env` (secrets re-entered), the Nepali `tessdata`, and the
 > `immigration` + `election` CA intermediates. The local Postgres `saral` database lived on `C:`
@@ -25,17 +24,70 @@ Each step links to its learning note. The planner updates this file at the end o
 **Phase 1: 21 of 35 steps done. Phase 2: 0 of 8.** Phase 3 (753 local levels + 77 DAOs) is out of
 scope this month by decision, not by oversight.
 
-**Crawl coverage, as it stood before the drive failed** (all of it now needs redoing):
-`nepalpassport` 151 pages (complete) · `ssf` 417 (complete) · `moha` 1,442 (**~10%**, budget
-exhausted, 12,661 URLs behind the depth wall) · `nepalpolice` 759 (**partial**, hard-killed, must be
-re-crawled because a hard kill cannot be resumed) · `nepal.gov.np` **1 page** (JS shell, needs its own
-discovery work) · `donidcr` + `dotm` partially crawled · `immigration` + `election` were blocked on CA
-intermediates, **now unblocked** · 6 not started.
+## 011b re-crawl result, 2026-10-16/17
+
+**The corpus is back and larger than it ever was: 18,537 unique pages, 4,467 documents, ~9.9 GB.**
+The pre-failure corpus was 1,721 MB. Live numbers are in
+[`crawl-coverage.md`](crawl-coverage.md), regenerated from disk; this is the narrative.
+
+**12 of 17 sites are COMPLETE** (their own report says the frontier was exhausted): `moha` 2,079 ·
+`opmcm` 1,252 · `mowcsc` 1,201 · `donidcr` 992 · `dofe` 978 · `ssf` 889 · `immigration` 683 ·
+`ocr` 321 · `dotm` 284 · `nepalpassport` 151 · `nepalconsular` 121 · `election` 11.
+
+**5 are PARTIAL**, all because a run was stopped rather than because the site resisted:
+`nepalpolice` 4,993 (the long pole, ~1,672 documents) · `customs` 1,433 · `moest` 1,078 ·
+`mofa` 1,032 · `ird` 1,037. Each needs a fresh run, not a resume: every stop was a hard kill, which
+`crawler/jobdir.py` refuses to resume by design.
+
+**`nepal.gov.np` was removed from the set** (developer's decision, 2026-10-16). See note 9 in
+[`crawl-targets.md`](crawl-targets.md): 0 anchors and 0 paths in its Next.js payload, so it needs a
+rendered browser, and its own og:description describes content the keep/skip rule skips. Phase 1 is
+17 sites. **Three were added** the same day -- `moest`, `mowcsc`, `opmcm` -- chosen from the real
+`.gov.np` hosts our own crawled pages link to, each confirmed by a direct request.
+
+**It took three attempts, and the reasons are worth keeping.** Attempt 1 ran 2h with a config that
+discarded every document link on 8 sites. Attempt 2 ran 2h30 before being stopped to apply the
+fixes. Attempt 3 ran 2h50 of a 10h window before Claude Code's memory reaper killed the runner and
+all 9 spiders (the machine was briefly short of RAM while the session idled); 4 of those 9 had
+already finished cleanly by then.
+
+**Six defects were found and fixed by crawling, not by reading code.** Each one looked like a clean
+finish until it was measured:
+
+1. **The shared CMS CDN was missing from 8 sites' `asset_hosts`** -- `dofe` discarded 179 document
+   links, `ocr` 102, and between them they fetched zero PDFs while reporting success. Commit
+   `8b247d6`.
+2. **`giwmscdntwo.gov.np` is a dead mirror.** It resolves, completes TLS, then closes every
+   request, while `giwmscdnone` serves the identical path -- verified on 10 of 10 failed URLs.
+   `DEAD_MIRRORS` redirects it. Commit `8833484`.
+3. **`www.<host>` was treated as a second server.** Scrapy keys the delay AND the dupefilter on the
+   hostname, so `nepalpolice` was fetched 2,984 times as itself and 2,990 as `www.`, 96% of paths
+   twice, at one request per 1.2s against a 2s floor. Commits `668988a`, then `4900b19` when the
+   SITEMAP path turned out to bypass the fix and `opmcm` was still doing it.
+4. **Stale `http://` links on a site's own host.** `ssf` lost 13 requests to timeouts; repairing the
+   scheme took it from 417 pages to **889**. Commit `8b247d6`.
+5. **URLs with credentials in the authority** reached requests and `coverage.json`, which is
+   committed. Stripped before any request or log. Commit `2f52189`.
+6. **The coverage record itself was dishonest three ways**: it picked each site's "best" run by
+   manifest ROW count, so a duplicate-inflated run beat a clean one; it printed "crawling now" for
+   processes that were dead; and it timed the window from the oldest crawl on disk, understating the
+   remaining time by four hours. Commits `57fcbb5`, `d0105b3`, `7c61e5f`.
+
+**Known gaps that are NOT ours to fix:** `nepalpolice` publishes ~40 document links to
+`http://192.168.12.53/`, a private address on its own network, so those files are unavailable at
+source; `ebulletin.election.gov.np`'s robots.txt cannot be read, so nothing there is requested; six
+responses exceeded the 64 MB cap (transfer notices, recruitment results, a magazine) and are
+recorded with URLs in `crawl-coverage.md`.
+
+**Open, measured, and worth a decision:** the depth limit cut 533 URLs on `dofe`, 172 on `ird` and
+134 on `moest` -- unlike every other gap, that one is purely our own setting.
+`foreignjob.dofe.gov.np` holds `/Home/RecruitmentAgency`, which `crawl-targets.md` row 7 names as a
+target service for that site, on a host we never request.
 
 | Area | Done | Left |
 |---|---|---|
 | Setup (001–004) | 4 / 4 | — |
-| Crawling + processing (005–011) | 17 / 18 | 011b (crawling the sites) |
+| Crawling + processing (005–011) | 17 / 18 | 011b — 12 of 17 sites complete, 5 partial |
 | RAG (012–017) | 0 / 6 | all |
 | Website (018–024) | 0 / 7 | all |
 | Phase 2 (025–032) | 0 / 8 | all |
@@ -44,9 +96,20 @@ intermediates, **now unblocked** · 6 not started.
 cleared for chunking and tagged, 5,878,631 characters reduced to 371,312 after dedup) — that output
 was in `data/processed` and is gone.
 
-**Next step: 011b, the Phase 1 re-crawl**, using `scripts/run_crawls.py` from
-[011d](learning/011d-parallel-crawl-runner.md). It has to come first now: **012 (chunking) is
-blocked** until there is crawled data for it to consume.
+**Next step: finish 011b** — the 5 partial sites need one more run (`nepalpolice`, `customs`,
+`moest`, `mofa`, `ird`), with `scripts/run_crawls.py --only <those five>`. 12 sites are done and must
+NOT be re-crawled; `--only` is what keeps them untouched.
+
+**012 (chunking) is no longer blocked for want of data** — there are 18,537 pages and 4,467
+documents on disk. Two things come first by preference, not by necessity:
+
+1. **The nine-CLI `processed_root()` chore.** `ocr_run`, `preeti_run`, `routing_run`, `tables_run`,
+   `unicode_damage_run`, `extract_run`, `extract_docs_run`, `classify_run` and `dedup_run` take only
+   `<domain>/<run>` from their path argument and silently write under the configured root; one
+   rewrote real output while pointed at a scratch copy during 010b. Processing this corpus means
+   running all nine, and there is no second copy of it. One shared helper beside `processed_root()`,
+   one commit, one test.
+2. **Decide the depth limit**, since it is the one gap that is our own choice (above).
 
 **Open follow-up (`chore:`, not yet done).** Nine CLIs take only `<domain>/<run>` from their
 run-directory argument and silently work under the configured processed root: `ocr_run`,

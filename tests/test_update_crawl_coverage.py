@@ -230,3 +230,55 @@ def test_a_naive_timestamp_is_treated_as_utc_not_crashed_on():
 def test_an_unparseable_timestamp_is_unknown_rather_than_zero():
     assert ucc.snapshot_age_seconds({"written_at": "not a date"}) is None
     assert ucc.snapshot_age_seconds({}) is None
+
+
+# --------------------------------------------------------------------------- pick_best_run
+
+
+def test_more_coverage_wins_outright():
+    import pathlib
+    a, b = pathlib.Path("a"), pathlib.Path("b")
+    # b has 300 more real pages; a few duplicates do not outweigh that.
+    assert ucc.pick_best_run([(a, 1129, 0), (b, 1433, 51)]) == b
+
+
+def test_a_one_page_lead_does_not_beat_a_clean_run():
+    """The regression this pins.
+
+    opmcm.gov.np's pre-fix run has 1,253 distinct pages and 677 duplicate rows, because it was
+    crawled under two hostnames. The clean re-crawl has 1,252 and none. Judging on pages alone gave
+    the record to the dirty run by a single page, and step 012 reads the run this file names.
+    """
+    import pathlib
+    dirty, clean = pathlib.Path("dirty"), pathlib.Path("clean")
+    assert ucc.pick_best_run([(dirty, 1253, 677), (clean, 1252, 0)]) == clean
+
+
+def test_an_exact_tie_goes_to_the_later_run():
+    import pathlib
+    first, second = pathlib.Path("first"), pathlib.Path("second")
+    assert ucc.pick_best_run([(first, 500, 0), (second, 500, 0)]) == second
+
+
+def test_empty_runs_tie_to_the_most_recent_attempt():
+    # A site that never answered has several 0-page runs; the newest is the one to report.
+    import pathlib
+    old, new = pathlib.Path("old"), pathlib.Path("new")
+    assert ucc.pick_best_run([(old, 0, 0), (new, 0, 0)]) == new
+
+
+def test_no_runs_is_none():
+    assert ucc.pick_best_run([]) is None
+
+
+def test_a_run_just_outside_the_margin_does_not_contend():
+    # 2% margin: 970 against 1000 is outside it, so coverage decides and the dirty run wins.
+    import pathlib
+    dirty, clean = pathlib.Path("dirty"), pathlib.Path("clean")
+    assert ucc.pick_best_run([(dirty, 1000, 900), (clean, 970, 0)]) == dirty
+
+
+def test_the_cleanest_of_several_near_ties_wins():
+    import pathlib
+    a, b, c = pathlib.Path("a"), pathlib.Path("b"), pathlib.Path("c")
+    assert ucc.pick_best_run([(a, 1000, 50), (b, 995, 5), (c, 990, 400)]) == b

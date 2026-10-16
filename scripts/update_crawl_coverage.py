@@ -138,18 +138,46 @@ def distinct_pages(rows: list[dict]) -> int:
     return len(seen)
 
 
+# When two runs cover materially the same ground, the cleaner one is the better corpus. Within this
+# margin the page counts are treated as equal and duplicates decide it.
+NEAR_TIE = 0.02
+
+
+def pick_best_run(scored: list[tuple[pathlib.Path, int, int]]) -> pathlib.Path | None:
+    """The run that is actually the best corpus, from (run, distinct_pages, duplicate_rows).
+
+    Coverage comes first: more distinct pages wins, because no amount of tidiness replaces content.
+    But a run only one page ahead should not win while carrying hundreds of redundant files, and
+    that was real. opmcm.gov.np's pre-fix run has 1,253 distinct pages and 677 duplicate rows (it
+    was crawled under two hostnames); the clean re-crawl has 1,252 and none. Judging on pages alone
+    handed the record to the dirty run by a single page, and step 012 reads the run this file names.
+
+    So among runs within NEAR_TIE of the leader -- the same ground, by any honest reading -- the one
+    with the fewest duplicates wins. Ties after that go to the most recent attempt, which matters
+    for a site that never answered and has several empty runs.
+    """
+    if not scored:
+        return None
+    floor = max(pages for _run, pages, _dupes in scored) * (1 - NEAR_TIE)
+    # Fewest duplicates first; then -index, so that among equals the LATER run (runs are sorted by
+    # timestamp) is preferred.
+    contenders = [
+        (dupes, -index, run)
+        for index, (run, pages, dupes) in enumerate(scored)
+        if pages >= floor
+    ]
+    return min(contenders)[2]
+
+
 def facts(domain: str) -> dict:
     """Everything we can say about a domain, read only from disk."""
     runs = run_dirs(domain)
-    best: pathlib.Path | None = None
-    best_pages = -1
+    scored = []
     for run in runs:
         rows, _ = read_manifest(run / "manifest.jsonl")
         pages = distinct_pages(rows)
-        # >= so that on a tie (commonly 0 for a site that never answered) the most recent attempt
-        # wins, since runs are sorted by name and names are timestamps.
-        if pages >= best_pages:
-            best, best_pages = run, pages
+        scored.append((run, pages, len(rows) - pages))
+    best = pick_best_run(scored)
     if best is None:
         return {"domain": domain, "runs": 0, "rows": 0, "mb": 0.0, "state": "not started"}
 
