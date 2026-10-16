@@ -111,6 +111,23 @@ Notes:
 
   Not changed here: this is a `crawler/sites.toml` edit plus a re-crawl of the affected sites, and
   the config change would not affect spiders already running (config is read at spider start).
+- **9, crawl result 2026-10-16 — and a reason to question the target itself.** The stored shell was
+  examined directly: **0 anchors in the HTML, 0 paths of any kind inside the Next.js payload, and no
+  API endpoint string anywhere**. The payload's 5,548 decoded characters are the RSC *layout* flight
+  data - module references to `/_next/static/chunks/*.js` - and carry no page content. The only
+  external host named in the whole document is `nepalupdate.sdoc.online`, and that is just the
+  OpenGraph/Twitter preview **image** (`/opengraph.png`), not a content source or an API. So there is
+  nothing a crawler can follow: the content arrives from a client-side fetch whose endpoint is not
+  discoverable from the HTML, and reaching it needs a rendered browser or the endpoint found by hand.
+
+  More useful than that: the site's own `og:description` calls it "Official portal for live updates,
+  public suggestions, and Policy Forum posts from the Government of Nepal." That is **news, public
+  suggestions and forum posts**, which CLAUDE.md's keep/skip rule SKIPS. The Tier 2 row above claims
+  this domain offers a "cross-government service directory, Hello Sarkar (1111)"; the live site
+  describes itself as an updates and feedback portal instead. **Recommendation: leave it
+  deprioritised.** Building browser rendering for one site is only worth it if the content survives
+  step 006, and by its own description most of it would not. The claim in the row should be
+  re-verified by a person before any further effort goes in.
 - **9** — client-side rendered: the homepage returns **31 characters** of visible text and no Devanagari
   without JavaScript. Also has no `robots.txt` and no `sitemap.xml`. The `/llms.txt` that appeared in
   search results **returns 404 on a direct request**, so it is not live. Not crawlable with plain Scrapy;
