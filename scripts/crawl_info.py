@@ -136,6 +136,48 @@ UNKNOWN_REASON = (
     "Read that site's log under logs/ and add the reason to DIAGNOSES in scripts/crawl_info.py.",
 )
 
+# Some reasons carry the offending host or URL inside the string, so they can never match a dict
+# key exactly: Scrapy reports "IgnoreRequest: robots.txt unavailable for ebulletin.election.gov.np".
+# Matched as substrings, in order, after an exact DIAGNOSES lookup fails.
+REASON_PATTERNS: tuple[tuple[str, tuple[str, str]], ...] = (
+    (
+        "robots.txt unavailable",
+        (
+            (
+                "a host's robots.txt could not be fetched, so the spider refused to request "
+                "anything from it"
+            ),
+            (
+                "This is the crawler being correct, not broken: when a server's rules cannot be "
+                "read we do not guess at them. The host contributes nothing to this run. If it is "
+                "a host we need, check by hand whether its robots.txt is merely slow or genuinely "
+                "missing, and raise the matter before considering ROBOTSTXT_OBEY for that site - "
+                "which is a decision, not a fix."
+            ),
+        ),
+    ),
+    (
+        "robots.txt",
+        (
+            "a request was refused because of a host's robots.txt",
+            (
+                "Respecting robots.txt is non-negotiable (CLAUDE.md crawling rules), so there is "
+                "nothing to fix in the crawler. Record the gap in coverage instead."
+            ),
+        ),
+    ),
+)
+
+
+def diagnose(reason: str) -> tuple[str, str]:
+    """What a failure reason means and what to do, exact match first, then substrings."""
+    if reason in DIAGNOSES:
+        return DIAGNOSES[reason]
+    for needle, advice in REASON_PATTERNS:
+        if needle in reason:
+            return advice
+    return UNKNOWN_REASON
+
 
 def format_duration(seconds: float) -> str:
     """'3h 07m', '12m 30s', '45s'. Negative clamps to 0s so a passed deadline still reads sanely."""
@@ -248,7 +290,7 @@ def problems_for(domain: str, cov: dict) -> list[tuple[str, str, str, str, list[
     found = []
     failures = cov.get("failures") or {}
     for reason, count in (failures.get("by_reason") or {}).items():
-        meaning, fix = DIAGNOSES.get(reason, UNKNOWN_REASON)
+        meaning, fix = diagnose(reason)
         found.append((domain, f"{count} x {reason}", meaning, fix,
                       list(failures.get("sample_urls") or [])[:4]))
     # A document link thrown away by the host policy is the quietest way to lose content: the run

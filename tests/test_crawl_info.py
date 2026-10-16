@@ -262,3 +262,39 @@ def test_a_reconstructed_report_with_null_discovery_does_not_crash():
     # After a hard kill, discovery is null rather than 0: unknown, not "nothing was discarded".
     cov = coverage(discovery={"rejected_by_host_policy": None})
     assert crawl_info.problems_for("x.gov.np", cov) == []
+
+
+# ------------------------------------------------- reasons that carry a host inside the string
+
+
+def test_an_exact_reason_still_wins():
+    assert crawl_info.diagnose("TCPTimedOutError") == crawl_info.DIAGNOSES["TCPTimedOutError"]
+
+
+def test_a_robots_unavailable_reason_is_matched_despite_the_host_in_it():
+    # Scrapy reports the host inside the reason, so this can never match a dict key exactly.
+    reason = "IgnoreRequest: robots.txt unavailable for ebulletin.election.gov.np"
+    meaning, fix = crawl_info.diagnose(reason)
+    assert "could not be fetched" in meaning
+    assert "being correct, not broken" in fix
+
+
+def test_robots_advice_never_suggests_simply_disabling_obedience():
+    for _needle, (_meaning, fix) in crawl_info.REASON_PATTERNS:
+        assert "decision, not a fix" in fix or "non-negotiable" in fix
+
+
+def test_an_unmatched_reason_still_falls_back():
+    assert crawl_info.diagnose("SomethingNobodyHasSeen") == crawl_info.UNKNOWN_REASON
+
+
+def test_a_robots_reason_reaches_the_problem_list_with_its_advice():
+    cov = coverage(failures={
+        "total": 1,
+        "by_reason": {"IgnoreRequest: robots.txt unavailable for x.gov.np": 1},
+        "sample_urls": [],
+    })
+    (_, headline, meaning, fix, _), = crawl_info.problems_for("election.gov.np", cov)
+    assert "robots.txt unavailable" in headline
+    assert meaning and fix
+    assert fix != crawl_info.UNKNOWN_REASON[1]
