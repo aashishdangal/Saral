@@ -511,7 +511,17 @@ def test_crawl_that_genuinely_exhausts_its_frontier_still_says_nothing_left_to_f
 # spider filters hosts before it yields a request. The CDN below is that host.
 
 CDN = "giwmscdnone.gov.np"
-CDN_SITES = {"donidcr.gov.np", "dotm.gov.np"}  # the two where it was OBSERVED in stored pages
+CDN_TWO = "giwmscdntwo.gov.np"
+# The eight sites on the shared CMS that uploads its documents to the CDN. Started as the two where
+# the CDN was OBSERVED in stored pages (2026-10-13); widened to all eight on 2026-10-16, when the
+# other six were crawled for the first time and discarded every document link they found
+# (dofe 179, ocr 102, nepalconsular 13, customs 10, ird 5, mofa 2).
+CDN_SITES = {
+    "donidcr.gov.np", "dotm.gov.np", "ird.gov.np", "ocr.gov.np",
+    "dofe.gov.np", "mofa.gov.np", "nepalconsular.gov.np", "customs.gov.np",
+}
+# A site on a different stack, so it is the control for "not every site gets the CDN".
+NON_CDN_SITE = "moha.gov.np"
 
 
 def _cdn_page(count: int = 3) -> bytes:
@@ -591,14 +601,18 @@ def test_a_snapshot_carries_the_rejected_hosts_too():
     assert snap["discovery"]["rejected_by_host_policy"]["documents"] == 2
 
 
-def test_the_cdn_is_an_asset_host_for_exactly_the_two_sites_that_use_it():
+def test_the_cdn_is_an_asset_host_for_exactly_the_cms_sites():
     for domain in known_domains():
         hosts = load_crawl_config(domain).asset_hosts
         assert (CDN in hosts) == (domain in CDN_SITES), domain
     for domain in CDN_SITES:
         config = load_crawl_config(domain)
         assert CDN in config.asset_hosts
-        assert CDN not in config.crawlable_hosts  # documents only: the CDN is never crawled
+        assert CDN_TWO in config.asset_hosts  # the CMS's second CDN host
+        # Documents only: neither CDN is ever crawled as a site.
+        assert CDN not in config.crawlable_hosts
+        assert CDN_TWO not in config.crawlable_hosts
+    assert CDN not in load_crawl_config(NON_CDN_SITE).asset_hosts
 
 
 def test_nepalpassport_keeps_its_measured_depth_limit():
@@ -616,8 +630,9 @@ def test_a_cdn_document_is_followed_for_the_sites_that_list_it_and_not_for_other
         assert f"https://{CDN}/uploads/form1.pdf" in urls, domain
         assert f"https://{CDN}/index.html" not in urls, domain
         assert spider.coverage.rejected_documents == 0, domain
-    other = GovSiteSpider(domain="ird.gov.np")  # no evidence it uses the CDN, so it must not
-    assert not [u for u in _requested(other, page, "https://ird.gov.np/") if CDN in u]
+    # A site on another stack must still reject the CDN's documents rather than fetch them.
+    other = GovSiteSpider(domain=NON_CDN_SITE)
+    assert not [u for u in _requested(other, page, f"https://{NON_CDN_SITE}/") if CDN in u]
     assert other.coverage.rejected_documents == 2
 
 

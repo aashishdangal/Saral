@@ -481,3 +481,35 @@ def test_replay_reports_a_requested_url_that_was_never_fetched(tmp_path):
     _write_run(tmp_path / "run", [{"url": HOME, "body": HOME_BODY}])
     report = replay.replay(GovSiteSpider(domain="moha.gov.np"), tmp_path / "run")
     assert report.never_fetched == ["https://moha.gov.np/forms"]
+
+
+# ------------------------------------------------- www.<host> is the same site as <host>
+
+
+def test_crawlable_hosts_includes_the_www_variant():
+    # Measured 2026-10-16: nepalpolice.gov.np threw away 5 document links to
+    # www.nepalpolice.gov.np, i.e. links to itself, while still reporting a clean finish.
+    config = crawl_config_from_dict("example.gov.np", {"host": "example.gov.np"})
+    assert config.crawlable_hosts == frozenset({"example.gov.np", "www.example.gov.np"})
+
+
+def test_the_www_variant_is_added_alongside_allowed_hosts():
+    config = crawl_config_from_dict(
+        "example.gov.np",
+        {"host": "example.gov.np", "allowed_hosts": ["other.example.gov.np"]},
+    )
+    assert config.crawlable_hosts == frozenset({
+        "example.gov.np", "www.example.gov.np", "other.example.gov.np",
+    })
+
+
+def test_a_host_that_is_already_www_gains_no_second_prefix():
+    config = crawl_config_from_dict("www.example.gov.np", {"host": "www.example.gov.np"})
+    assert config.crawlable_hosts == frozenset({"www.example.gov.np"})
+    assert not any(h.startswith("www.www.") for h in config.crawlable_hosts)
+
+
+def test_other_subdomains_are_still_not_crawlable():
+    # The whole point of the host policy: a portal subdomain is a separate system.
+    config = crawl_config_from_dict("example.gov.np", {"host": "example.gov.np"})
+    assert "apply.example.gov.np" not in config.crawlable_hosts

@@ -134,7 +134,21 @@ class CrawlConfig:
 
     @property
     def crawlable_hosts(self) -> frozenset[str]:
-        return frozenset((self.host, *self.allowed_hosts))
+        """The hosts crawled like `host`, including its `www.` variant.
+
+        `www.example.gov.np` and `example.gov.np` are one server by near-universal web convention,
+        and these sites link to both forms in their own navigation. Treating them as different hosts
+        made the policy reject a site's links to ITSELF: nepalpolice.gov.np threw away 5 document
+        links to www.nepalpolice.gov.np, and nepalconsular.gov.np 1, while the run still reported a
+        clean finish. Measured on the 2026-10-16 crawl.
+
+        Only the `www.` form of `host` is added. A different subdomain is still a separate system
+        and is still skipped, which is the whole point of the host policy.
+        """
+        variants = {self.host, *self.allowed_hosts}
+        if not self.host.startswith("www."):
+            variants.add(f"www.{self.host}")
+        return frozenset(variants)
 
 
 def _hostname(domain: str, key: str, value: object) -> str:

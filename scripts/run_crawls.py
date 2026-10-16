@@ -101,15 +101,46 @@ def load_sites(path: Path = SITES_TOML) -> dict[str, dict]:
 
 
 def hosts_for(config: dict) -> set[str]:
-    """Every host this site will send requests to.
+    """The hosts this site CRAWLS, which is what decides whether two sites may run at once.
 
-    asset_hosts and allowed_hosts matter as much as host: they are real servers that receive real
-    requests, and a shared one is exactly the collision this module exists to prevent.
+    host and allowed_hosts are crawled in full: thousands of requests, so two sites sharing one
+    must be sequential. That is what this module exists to prevent.
+
+    asset_hosts are deliberately NOT counted, and that is a change from the first version.
+    An asset host receives document requests only, and MEASURED on the 2026-10-16 crawl that is a
+    tiny, bounded number: the eight sites on the shared CMS found about 420 document links to
+    giwmscdnone/giwmscdntwo between them (dofe 179, ocr 102, donidcr 103, nepalconsular 13,
+    customs 15, ird 5, mofa 2), which over a 12-hour window is roughly one request every two
+    minutes, and each spider still meters its own at that site's download_delay.
+
+    Counting them instead put all eight CMS sites in ONE lane, serialising eight complete site
+    crawls against eight DIFFERENT servers so that ~420 requests to one CDN would be spaced out.
+    Each site would have got an eighth of the window. That trades a large certain loss for a small
+    improbable one, so the rule now follows the requests that actually dominate.
+
+    A shared asset host is still worth knowing about, so plan() warns when lanes share one.
     """
     hosts = {config["host"]}
-    hosts.update(config.get("asset_hosts", []))
     hosts.update(config.get("allowed_hosts", []))
     return hosts
+
+
+def shared_asset_hosts(lanes: list[list[str]], sites: dict[str, dict]) -> dict[str, list[str]]:
+    """Asset hosts that more than one LANE will fetch from, so they can be reported.
+
+    Not a reason to serialise (see hosts_for), but a reader of the plan should see that two
+    concurrent lanes will both pull documents from one server.
+    """
+    owners: dict[str, set[int]] = {}
+    for index, lane in enumerate(lanes):
+        for domain in lane:
+            for host in sites[domain].get("asset_hosts", []):
+                owners.setdefault(host, set()).add(index)
+    return {
+        host: sorted(d for i in sorted(indexes) for d in lanes[i])
+        for host, indexes in sorted(owners.items())
+        if len(indexes) > 1
+    }
 
 
 def build_lanes(sites: dict[str, dict]) -> list[list[str]]:
@@ -133,12 +164,24 @@ def build_lanes(sites: dict[str, dict]) -> list[list[str]]:
         if ra != rb:
             parent[ra] = rb
 
-    # Tie every domain to each host it touches; two domains on one host share a root.
+    # Tie every domain to each host it CRAWLS; two domains on one host share a root.
     for domain, config in sites.items():
         marker = "domain:" + domain
         find(marker)
         for host in hosts_for(config):
             union(marker, "host:" + host)
+
+    # One asymmetric case still collides. An asset host is normally a separate upload server that
+    # nothing else touches, which is why hosts_for() ignores it. But if site A's asset host IS a
+    # host that site B crawls in full, then A's document fetches land on a server B is already
+    # working through, and the two must not run at once. Not true of any site configured today
+    # (the CDNs and verification1 are crawled by nobody), so this is a guard, not a fix.
+    crawled_by = {host: domain for domain, config in sites.items() for host in hosts_for(config)}
+    for domain, config in sites.items():
+        for host in config.get("asset_hosts", []):
+            owner = crawled_by.get(host)
+            if owner is not None and owner != domain:
+                union("domain:" + domain, "domain:" + owner)
 
     lanes: dict[str, list[str]] = {}
     for domain in sites:
@@ -314,8 +357,16 @@ def main(argv: list[str] | None = None) -> int:
             f"a lane that starts holds its slot until the deadline -- those {starved} will very "
             f"likely crawl nothing. Raise --max-parallel or shorten --deadline."
         )
+    sharing = shared_asset_hosts([lane for lane, _ in scheduled], sites)
+    for host, domains in sharing.items():
+        print(
+            f"NOTE: {len(domains)} sites fetch documents from the shared asset host {host} "
+            f"({', '.join(domains)}). They are NOT serialised: an asset host receives document "
+            f"requests only, which is a small fraction of a crawl, and each spider still meters "
+            f"its own at that site's download_delay. See hosts_for()."
+        )
     for lane, timeouts in scheduled:
-        shared = " (shares a host, so sequential)" if len(lane) > 1 else ""
+        shared = " (shares a crawled host, so sequential)" if len(lane) > 1 else ""
         print(f"lane{shared}:")
         for domain, slot in zip(lane, timeouts):
             print(f"    {domain:<28} timeout {slot}s")

@@ -137,3 +137,24 @@ def document_links(selector) -> list[DiscoveredLink]:
         if previous is None or (not previous.title and title):
             found[href] = DiscoveredLink(href, title, "document")
     return list(found.values())
+
+
+def upgrade_scheme(url: str, our_hosts: frozenset[str] | set[str]) -> str:
+    """Rewrite http:// to https:// for a URL on one of OUR hosts.
+
+    WHY: ssf.gov.np links to itself over plain http in its own pagination, and nothing answers on
+    port 80, so every one of those requests died with TCPTimedOutError -- 13 of them on the
+    2026-10-16 crawl, including /list/Information?page=2..6. The pages exist; only the scheme in
+    the link is stale.
+
+    Scoped to hosts we already crawl on purpose. Upgrading a third party's URL would be guessing
+    about a server we know nothing about, and could turn a working link into a broken one; for our
+    own hosts we have already proved https works, because that is how the seed was fetched.
+    """
+    if not url.startswith("http://"):
+        return url
+    parsed = urlparse(url)
+    if (parsed.hostname or "") not in our_hosts:
+        return url
+    # Only the scheme changes. netloc is kept verbatim so a port or userinfo survives untouched.
+    return "https://" + url[len("http://"):]

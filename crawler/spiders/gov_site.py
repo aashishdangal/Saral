@@ -36,6 +36,7 @@ from crawler.discovery import (
     looks_like_document,
     payload_chunks,
     payload_links,
+    upgrade_scheme,
 )
 from crawler.items import RawResponse
 from crawler.jobdir import (
@@ -211,6 +212,9 @@ class GovSiteSpider(scrapy.Spider):
             for h in wanted_hosts
             if not any(h != other and h.endswith("." + other) for other in wanted_hosts)
         ]
+        # The hosts whose stale http:// links we are willing to upgrade to https. Only ours: we
+        # have already proved https works on them, because that is how the seed was fetched.
+        self._our_hosts = frozenset(self.config.crawlable_hosts | set(self.config.asset_hosts))
         self._skipped_hosts: set[str] = set()
         self.failed_urls: list[str] = []
         # Counts everything the coverage report needs. The BudgetGate middleware reaches it as
@@ -597,6 +601,9 @@ class GovSiteSpider(scrapy.Spider):
         rejected = []
         for link in links:
             url, _fragment = urldefrag(response.urljoin(link.url))
+            # A site's own stale http:// links die on a port 80 that does not answer; upgrade
+            # before the policy runs, so the host match and the request both see the real URL.
+            url = upgrade_scheme(url, self._our_hosts)
             if self._policy(url) != "skip":
                 followable.append((link, url))
             else:

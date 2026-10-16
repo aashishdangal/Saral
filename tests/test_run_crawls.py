@@ -54,8 +54,8 @@ def test_parse_duration_rejects_nonsense(bad):
 
 def test_sites_sharing_a_host_share_a_lane():
     sites = {
-        "donidcr.gov.np": site("donidcr.gov.np", asset_hosts=["giwmscdnone.gov.np"]),
-        "dotm.gov.np": site("dotm.gov.np", asset_hosts=["giwmscdnone.gov.np"]),
+        "donidcr.gov.np": site("donidcr.gov.np", allowed_hosts=["shared.gov.np"]),
+        "dotm.gov.np": site("dotm.gov.np", allowed_hosts=["shared.gov.np"]),
         "ird.gov.np": site("ird.gov.np"),
     }
     lanes = run_crawls.build_lanes(sites)
@@ -75,26 +75,30 @@ def test_sharing_is_transitive():
     # A shares with B, B shares with C, A and C have nothing in common: all three still collide,
     # because B cannot run beside either of them.
     sites = {
-        "a.gov.np": site("a.gov.np", asset_hosts=["shared-ab.gov.np"]),
-        "b.gov.np": site("b.gov.np", asset_hosts=["shared-ab.gov.np", "shared-bc.gov.np"]),
-        "c.gov.np": site("c.gov.np", asset_hosts=["shared-bc.gov.np"]),
+        "a.gov.np": site("a.gov.np", allowed_hosts=["shared-ab.gov.np"]),
+        "b.gov.np": site("b.gov.np", allowed_hosts=["shared-ab.gov.np", "shared-bc.gov.np"]),
+        "c.gov.np": site("c.gov.np", allowed_hosts=["shared-bc.gov.np"]),
     }
     lanes = run_crawls.build_lanes(sites)
     assert lanes_as_sets(lanes) == {frozenset({"a.gov.np", "b.gov.np", "c.gov.np"})}
 
 
-def test_allowed_hosts_also_cause_a_collision():
+def test_an_asset_host_that_another_site_crawls_in_full_still_collides():
+    # The same asymmetric rule, reached through allowed_hosts rather than host: a crawls
+    # common.gov.np in full, and b also pulls documents from it, so b would be adding load to a
+    # server a is already working through. They must not run at once.
     sites = {
         "a.gov.np": site("a.gov.np", allowed_hosts=["common.gov.np"]),
         "b.gov.np": site("b.gov.np", asset_hosts=["common.gov.np"]),
     }
     assert lanes_as_sets(run_crawls.build_lanes(sites)) == {
-        frozenset({"a.gov.np", "b.gov.np"})
+        frozenset({"a.gov.np", "b.gov.np"}),
     }
 
 
-def test_one_site_named_as_another_host_collides():
-    # b.gov.np is crawled in its own right AND served as an asset host of a: one server.
+def test_a_site_that_is_another_site_s_asset_host_still_collides():
+    # The asymmetric case hosts_for() cannot see: b.gov.np is crawled in full in its own lane AND
+    # is a's asset host, so a's document fetches land on a server b is already working through.
     sites = {
         "a.gov.np": site("a.gov.np", asset_hosts=["b.gov.np"]),
         "b.gov.np": site("b.gov.np"),
@@ -104,8 +108,8 @@ def test_one_site_named_as_another_host_collides():
 
 def test_every_domain_appears_exactly_once():
     sites = {
-        "a.gov.np": site("a.gov.np", asset_hosts=["x.gov.np"]),
-        "b.gov.np": site("b.gov.np", asset_hosts=["x.gov.np"]),
+        "a.gov.np": site("a.gov.np", allowed_hosts=["x.gov.np"]),
+        "b.gov.np": site("b.gov.np", allowed_hosts=["x.gov.np"]),
         "c.gov.np": site("c.gov.np"),
     }
     flat = [d for lane in run_crawls.build_lanes(sites) for d in lane]
@@ -115,13 +119,52 @@ def test_every_domain_appears_exactly_once():
 # --------------------------------------------------------------------------- the real config
 
 
-def test_the_real_sites_toml_groups_donidcr_with_dotm():
-    # The regression that matters: these two share giwmscdnone.gov.np today.
+def test_the_real_sites_toml_gives_every_site_its_own_lane():
+    # Eight sites share giwmscdnone/giwmscdntwo as an ASSET host, which no longer serialises them:
+    # an asset host takes document requests only (about 420 across all eight, measured on the
+    # 2026-10-16 crawl), so grouping on it cost eight full crawls an eighth of the window each.
     sites = run_crawls.load_sites()
-    lanes = {frozenset(lane) for lane in run_crawls.build_lanes(sites)}
-    assert frozenset({"donidcr.gov.np", "dotm.gov.np"}) in lanes
+    lanes = run_crawls.build_lanes(sites)
+    assert all(len(lane) == 1 for lane in lanes), [l for l in lanes if len(l) > 1]
     flat = [d for lane in lanes for d in lane]
     assert sorted(flat) == sorted(sites)
+
+
+def test_a_shared_asset_host_is_reported_even_though_it_does_not_serialise():
+    sites = run_crawls.load_sites()
+    lanes = run_crawls.build_lanes(sites)
+    sharing = run_crawls.shared_asset_hosts(lanes, sites)
+    assert "giwmscdnone.gov.np" in sharing
+    assert "donidcr.gov.np" in sharing["giwmscdnone.gov.np"]
+    assert "ocr.gov.np" in sharing["giwmscdnone.gov.np"]
+
+
+def test_an_asset_host_used_by_one_site_only_is_not_reported():
+    # nepalpassport's verification1 host is its own; nothing to warn about.
+    sites = run_crawls.load_sites()
+    sharing = run_crawls.shared_asset_hosts(run_crawls.build_lanes(sites), sites)
+    assert "verification1.nepalpassport.gov.np" not in sharing
+
+
+def test_sharing_only_an_asset_host_does_not_force_one_lane():
+    sites = {
+        "a.gov.np": site("a.gov.np", asset_hosts=["cdn.gov.np"]),
+        "b.gov.np": site("b.gov.np", asset_hosts=["cdn.gov.np"]),
+    }
+    assert lanes_as_sets(run_crawls.build_lanes(sites)) == {
+        frozenset({"a.gov.np"}), frozenset({"b.gov.np"}),
+    }
+
+
+def test_sharing_a_crawled_host_still_forces_one_lane():
+    # The protection that must survive the change: allowed_hosts IS crawled in full.
+    sites = {
+        "a.gov.np": site("a.gov.np", allowed_hosts=["shared.gov.np"]),
+        "b.gov.np": site("b.gov.np", allowed_hosts=["shared.gov.np"]),
+    }
+    assert lanes_as_sets(run_crawls.build_lanes(sites)) == {
+        frozenset({"a.gov.np", "b.gov.np"}),
+    }
 
 
 # --------------------------------------------------------------------------- scheduling
@@ -171,8 +214,8 @@ def test_timeout_rejects_an_empty_lane():
 
 def test_plan_gives_a_two_site_lane_half_the_window_each():
     sites = {
-        "donidcr.gov.np": site("donidcr.gov.np", asset_hosts=["cdn.gov.np"], delay=10.0),
-        "dotm.gov.np": site("dotm.gov.np", asset_hosts=["cdn.gov.np"], delay=10.0),
+        "donidcr.gov.np": site("donidcr.gov.np", allowed_hosts=["shared.gov.np"], delay=10.0),
+        "dotm.gov.np": site("dotm.gov.np", allowed_hosts=["shared.gov.np"], delay=10.0),
     }
     (lane, timeouts), = run_crawls.plan(sites, 43200)
     assert sorted(lane) == ["donidcr.gov.np", "dotm.gov.np"]

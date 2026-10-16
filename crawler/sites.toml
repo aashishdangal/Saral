@@ -77,7 +77,7 @@ download_delay = 10.0
 # sampled donidcr pages, 7 in dotm's). The first crawl discarded every one (302 document links
 # on donidcr) and finished 'cleanly' with zero PDFs. Added ONLY to the sites where it was
 # observed; no other crawled site links to it, so do not add it elsewhere without evidence.
-asset_hosts = ["giwmscdnone.gov.np"]
+asset_hosts = ["giwmscdnone.gov.np", "giwmscdntwo.gov.np"]
 sitemap = true
 
 [sites."dotm.gov.np"]
@@ -88,12 +88,21 @@ download_delay = 10.0
 # sampled donidcr pages, 7 in dotm's). The first crawl discarded every one (302 document links
 # on donidcr) and finished 'cleanly' with zero PDFs. Added ONLY to the sites where it was
 # observed; no other crawled site links to it, so do not add it elsewhere without evidence.
-asset_hosts = ["giwmscdnone.gov.np"]
+asset_hosts = ["giwmscdnone.gov.np", "giwmscdntwo.gov.np"]
 sitemap = true
 
 [sites."ird.gov.np"]
 host = "ird.gov.np"
 download_delay = 10.0
+# Documents-only, NOT a crawl of these hosts. giwmscdnone/giwmscdntwo.gov.np are the shared
+# government CDN this CMS uploads its files to. MEASURED on the 2026-10-16 crawl: every document
+# link this site emits points there, so without this key the run finishes "cleanly" having fetched
+# zero PDFs -- the exact defect donidcr hit in 2026-10-13. donidcr is the control: with the CDN
+# listed it fetched 89 documents and discarded none.
+# giwmscdntwo was observed on ocr, customs and nepalconsular; it is added to all eight sites of
+# this CMS because it is the same CMS's second CDN, which is a CHOSEN generalisation from three
+# observations, not a measurement on each site.
+asset_hosts = ["giwmscdnone.gov.np", "giwmscdntwo.gov.np"]
 sitemap = true
 # No extra_seeds on purpose. docs/crawl-targets.md note 4 records only the SLUGS citizen-charter-3,
 # fee-scope-7 and branch-offices-4 as listed in sitemap-pages.xml, not the URL path they live
@@ -103,26 +112,71 @@ sitemap = true
 [sites."ocr.gov.np"]
 host = "ocr.gov.np"
 download_delay = 10.0
+# Documents-only, NOT a crawl of these hosts. giwmscdnone/giwmscdntwo.gov.np are the shared
+# government CDN this CMS uploads its files to. MEASURED on the 2026-10-16 crawl: every document
+# link this site emits points there, so without this key the run finishes "cleanly" having fetched
+# zero PDFs -- the exact defect donidcr hit in 2026-10-13. donidcr is the control: with the CDN
+# listed it fetched 89 documents and discarded none.
+# giwmscdntwo was observed on ocr, customs and nepalconsular; it is added to all eight sites of
+# this CMS because it is the same CMS's second CDN, which is a CHOSEN generalisation from three
+# observations, not a measurement on each site.
+asset_hosts = ["giwmscdnone.gov.np", "giwmscdntwo.gov.np"]
 sitemap = true
 
 [sites."dofe.gov.np"]
 host = "dofe.gov.np"
 download_delay = 10.0
+# Documents-only, NOT a crawl of these hosts. giwmscdnone/giwmscdntwo.gov.np are the shared
+# government CDN this CMS uploads its files to. MEASURED on the 2026-10-16 crawl: every document
+# link this site emits points there, so without this key the run finishes "cleanly" having fetched
+# zero PDFs -- the exact defect donidcr hit in 2026-10-13. donidcr is the control: with the CDN
+# listed it fetched 89 documents and discarded none.
+# giwmscdntwo was observed on ocr, customs and nepalconsular; it is added to all eight sites of
+# this CMS because it is the same CMS's second CDN, which is a CHOSEN generalisation from three
+# observations, not a measurement on each site.
+asset_hosts = ["giwmscdnone.gov.np", "giwmscdntwo.gov.np"]
 sitemap = true
 
 [sites."mofa.gov.np"]
 host = "mofa.gov.np"
 download_delay = 10.0
+# Documents-only, NOT a crawl of these hosts. giwmscdnone/giwmscdntwo.gov.np are the shared
+# government CDN this CMS uploads its files to. MEASURED on the 2026-10-16 crawl: every document
+# link this site emits points there, so without this key the run finishes "cleanly" having fetched
+# zero PDFs -- the exact defect donidcr hit in 2026-10-13. donidcr is the control: with the CDN
+# listed it fetched 89 documents and discarded none.
+# giwmscdntwo was observed on ocr, customs and nepalconsular; it is added to all eight sites of
+# this CMS because it is the same CMS's second CDN, which is a CHOSEN generalisation from three
+# observations, not a measurement on each site.
+asset_hosts = ["giwmscdnone.gov.np", "giwmscdntwo.gov.np"]
 sitemap = true
 
 [sites."nepalconsular.gov.np"]
 host = "nepalconsular.gov.np"
 download_delay = 10.0
+# Documents-only, NOT a crawl of these hosts. giwmscdnone/giwmscdntwo.gov.np are the shared
+# government CDN this CMS uploads its files to. MEASURED on the 2026-10-16 crawl: every document
+# link this site emits points there, so without this key the run finishes "cleanly" having fetched
+# zero PDFs -- the exact defect donidcr hit in 2026-10-13. donidcr is the control: with the CDN
+# listed it fetched 89 documents and discarded none.
+# giwmscdntwo was observed on ocr, customs and nepalconsular; it is added to all eight sites of
+# this CMS because it is the same CMS's second CDN, which is a CHOSEN generalisation from three
+# observations, not a measurement on each site.
+asset_hosts = ["giwmscdnone.gov.np", "giwmscdntwo.gov.np"]
 sitemap = true
 
 [sites."customs.gov.np"]
 host = "customs.gov.np"
 download_delay = 10.0
+# Documents-only, NOT a crawl of these hosts. giwmscdnone/giwmscdntwo.gov.np are the shared
+# government CDN this CMS uploads its files to. MEASURED on the 2026-10-16 crawl: every document
+# link this site emits points there, so without this key the run finishes "cleanly" having fetched
+# zero PDFs -- the exact defect donidcr hit in 2026-10-13. donidcr is the control: with the CDN
+# listed it fetched 89 documents and discarded none.
+# giwmscdntwo was observed on ocr, customs and nepalconsular; it is added to all eight sites of
+# this CMS because it is the same CMS's second CDN, which is a CHOSEN generalisation from three
+# observations, not a measurement on each site.
+asset_hosts = ["giwmscdnone.gov.np", "giwmscdntwo.gov.np"]
 sitemap = true
 
 # Sites without a Crawl-delay: the 2 s default plus AutoThrottle. Link-following only, because
@@ -157,3 +211,15 @@ extra_ca_bundle = "crawler/certs/immigration.gov.np.pem"
 [sites."election.gov.np"]
 host = "election.gov.np"
 extra_ca_bundle = "crawler/certs/election.gov.np.pem"
+# MEASURED 2026-10-16: the main host is a 3-page landing site that genuinely runs out of frontier
+# (stopped_because: nothing_left_to_fetch, 5 anchors found, 2 followed). Every service
+# docs/crawl-targets.md row 13 names -- voter registration, voter list, bulletins -- is on one of
+# these three subdomains, each linked from the homepage and each rejected by the host policy. With
+# them the Election Commission has coverage; without them it has three pages.
+# CHOSEN, NOT MEASURED: nobody has inspected what these hosts serve. max_requests and depth_limit
+# bound the risk, and the next run's coverage.json will say whether they are content or web apps.
+allowed_hosts = [
+  "applyvr.election.gov.np",
+  "result.election.gov.np",
+  "ebulletin.election.gov.np",
+]

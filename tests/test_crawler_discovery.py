@@ -18,6 +18,7 @@ from crawler.discovery import (
     document_links,
     normalize_title,
     payload_links,
+    upgrade_scheme,
 )
 from crawler.items import RawResponse
 from crawler.pipelines import RawStorePipeline
@@ -331,3 +332,48 @@ def test_spider_ignores_pdf_iframe_on_non_asset_subdomain():
     # Being a document is not enough: the host must be allow-listed too.
     page = '<iframe src="https://online.nepalpassport.gov.np/uploads/x.pdf"></iframe>'
     assert _requests("https://nepalpassport.gov.np/", page) == []
+
+
+# ------------------------------------------------- stale http:// links on our own hosts
+
+OURS = frozenset({"ssf.gov.np", "www.ssf.gov.np", "cdn.gov.np"})
+
+
+def test_http_is_upgraded_for_our_own_host():
+    # Measured 2026-10-16: ssf.gov.np lost 13 requests to TCPTimedOutError on its own http links,
+    # including /list/Information?page=2..6. The pages exist; only the scheme in the link is stale.
+    assert (upgrade_scheme("http://ssf.gov.np/list/Information?page=2", OURS)
+            == "https://ssf.gov.np/list/Information?page=2")
+
+
+def test_the_www_variant_is_upgraded_too():
+    assert upgrade_scheme("http://www.ssf.gov.np/x", OURS) == "https://www.ssf.gov.np/x"
+
+
+def test_an_asset_host_is_upgraded():
+    assert upgrade_scheme("http://cdn.gov.np/a.pdf", OURS) == "https://cdn.gov.np/a.pdf"
+
+
+def test_a_third_party_http_url_is_left_alone():
+    # We have never proved https works there; upgrading would be a guess that can break a link.
+    assert upgrade_scheme("http://example.com/x", OURS) == "http://example.com/x"
+
+
+def test_an_https_url_is_returned_unchanged():
+    assert upgrade_scheme("https://ssf.gov.np/x", OURS) == "https://ssf.gov.np/x"
+
+
+@pytest.mark.parametrize("url", ["mailto:a@b.gov.np", "javascript:void(0)",
+                                 "ftp://ssf.gov.np/x", ""])
+def test_a_non_http_scheme_is_untouched(url):
+    assert upgrade_scheme(url, OURS) == url
+
+
+def test_the_path_and_query_survive_exactly():
+    url = "http://ssf.gov.np/a/b?x=1&y=%E0%A4%A8"
+    assert upgrade_scheme(url, OURS) == "https://ssf.gov.np/a/b?x=1&y=%E0%A4%A8"
+
+
+def test_a_port_survives_the_upgrade():
+    assert upgrade_scheme("http://ssf.gov.np:8080/x", frozenset({"ssf.gov.np"})) == (
+        "https://ssf.gov.np:8080/x")
