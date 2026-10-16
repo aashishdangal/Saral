@@ -70,11 +70,16 @@ Notes:
 - **8, crawl result 2026-10-16** — the saved intermediate works: the first real crawl fetched **77
   pages (73x 200, 4x 404) with 0 failures**, finding 778 links and following 689. The host policy
   correctly rejected its own service subdomains, which plain link-following therefore never reaches:
-  `nepaliport-new.immigration.gov.np` (24 links), `nepaliport.immigration.gov.np` (20) and
-  `workpermit.immigration.gov.np` (7). These are OBSERVED in this site's own stored HTML, so they are
-  candidates for `allowed_hosts`; they are deliberately **not added yet**, because widening a crawl's
-  scope is a decision, not a cleanup. Cross-links to `dofe.gov.np`, `moha.gov.np` and
-  `nepalconsular.gov.np` were also rejected and need no action: those sites have their own lanes.
+  `nepaliport-new.immigration.gov.np`, `nepaliport.immigration.gov.np` and
+  `workpermit.immigration.gov.np`. Measured on the finished run, those are **7, 7 and 1 distinct
+  URLs** respectively (the raw link counts are finds repeated in site navigation, not separate
+  pages), and every one is a transactional entry point: `/eta-visa-processing/application`,
+  `/online-visa-missionManage/application`, `/service-provider/login`, `/card-payment`,
+  `/trekking/single-trekking-request/apply`. **No document link on any of them** (`documents: 0`).
+  So the host policy is RIGHT here and these must not go in `allowed_hosts`: they are apply/login
+  flows a crawler cannot use, the same conclusion note 6 reached for `application.ocr.gov.np`.
+  Cross-links to `dofe.gov.np`, `moha.gov.np` and `nepalconsular.gov.np` were also rejected and need
+  no action: those sites have their own lanes.
 - **13, crawl result 2026-10-16** — TLS is fixed and the seed answers 200, but the main host is
   effectively a landing page: **3 pages**, `stopped_because: nothing_left_to_fetch`, 5 anchors found
   and 2 followed. Every citizen service this row names lives on a subdomain the host policy rejected:
