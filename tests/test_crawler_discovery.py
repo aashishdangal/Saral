@@ -20,6 +20,7 @@ from crawler.discovery import (
     normalize_title,
     payload_links,
     rewrite_dead_mirror,
+    strip_userinfo,
     upgrade_scheme,
 )
 from crawler.items import RawResponse
@@ -459,3 +460,33 @@ def test_a_different_site_s_www_host_is_not_rewritten():
 def test_a_non_http_url_survives():
     for url in ("mailto:a@b.gov.np", "", "javascript:void(0)"):
         assert canonical_host(url, "a.gov.np") == url
+
+
+# ------------------------------------------------- credentials in the authority
+
+
+def test_a_user_prefix_is_stripped():
+    # OBSERVED: nepalpolice.gov.np produced https://yukti@nepalpolice.gov.np/, which then failed
+    # with "robots.txt unavailable for yukti@nepalpolice.gov.np".
+    assert (strip_userinfo("https://yukti@nepalpolice.gov.np/")
+            == "https://nepalpolice.gov.np/")
+
+
+def test_a_user_and_password_are_both_stripped():
+    # These must never reach a request or a log.
+    assert strip_userinfo("https://u:p@a.gov.np/x?y=1") == "https://a.gov.np/x?y=1"
+    assert "u:p" not in strip_userinfo("https://u:p@a.gov.np/x?y=1")
+
+
+def test_a_port_survives_stripping():
+    assert strip_userinfo("https://u@a.gov.np:8443/x") == "https://a.gov.np:8443/x"
+
+
+def test_a_url_with_no_userinfo_is_untouched():
+    for url in ("https://a.gov.np/x", "https://a.gov.np/x?m=a@b.com", "", "mailto:a@b.gov.np"):
+        assert strip_userinfo(url) == url
+
+
+def test_an_at_sign_in_the_path_or_query_is_not_treated_as_userinfo():
+    url = "https://a.gov.np/profile/a@b.com?cc=x@y.np"
+    assert strip_userinfo(url) == url

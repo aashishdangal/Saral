@@ -216,3 +216,29 @@ def canonical_host(url: str, host: str) -> str:
         return url
     port = f":{parsed.port}" if parsed.port else ""
     return parsed._replace(netloc=f"{host}{port}").geturl()
+
+
+def strip_userinfo(url: str) -> str:
+    """Remove any `user:pass@` or `user@` before the host.
+
+    OBSERVED 2026-10-16: nepalpolice.gov.np produced requests for
+    `https://yukti@nepalpolice.gov.np/` and `https://ptcpradesh2_sanchar@nepalpolice.gov.np/`, which
+    failed with "robots.txt unavailable for yukti@nepalpolice.gov.np". A malformed link on the site
+    (an email address reaching the href with a scheme or as a protocol-relative URL) is enough to
+    produce this; the exact element was not found in the pages sampled, so the cause is stated as
+    observed rather than proven.
+
+    Two reasons to strip rather than skip. The host is real and the page behind it is wanted, so
+    `https://yukti@nepalpolice.gov.np/` is just the homepage with noise attached, and the dupefilter
+    collapses it. And a URL carrying credentials must never be requested or logged: CLAUDE.md
+    forbids secrets in logs, error messages and reports, and coverage.json records failed URLs
+    verbatim.
+    """
+    parsed = urlparse(url)
+    if "@" not in (parsed.netloc or ""):
+        return url
+    host = parsed.hostname or ""
+    if not host:
+        return url
+    port = f":{parsed.port}" if parsed.port else ""
+    return parsed._replace(netloc=f"{host}{port}").geturl()

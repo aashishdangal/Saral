@@ -38,6 +38,7 @@ from crawler.discovery import (
     payload_chunks,
     payload_links,
     rewrite_dead_mirror,
+    strip_userinfo,
     upgrade_scheme,
 )
 from crawler.items import RawResponse
@@ -606,6 +607,9 @@ class GovSiteSpider(scrapy.Spider):
             url, _fragment = urldefrag(response.urljoin(link.url))
             # A site's own stale http:// links die on a port 80 that does not answer; upgrade
             # before the policy runs, so the host match and the request both see the real URL.
+            # A credential or an email address in the authority must never reach a request
+            # or a log; the host behind it is real, so strip rather than skip.
+            url = strip_userinfo(url)
             url = upgrade_scheme(url, self._our_hosts)
             # One server must be one hostname: Scrapy keys both the delay and the dupefilter on the
             # hostname, so leaving www.<host> alongside <host> halves the delay and fetches every
