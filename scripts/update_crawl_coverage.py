@@ -67,6 +67,27 @@ STATE = {
 }
 
 
+# A live crawl rewrites its snapshot every few seconds, so this much silence means the process is
+# gone. Generous on purpose: a stalled-but-alive spider waiting on a slow government server should
+# not be declared dead, and calling a stopped run "partial" too late is harmless where calling a
+# dead one "crawling now" in a committed document is not.
+STALE_SNAPSHOT_SECONDS = 240
+
+
+def snapshot_age_seconds(coverage: dict) -> float | None:
+    """How long ago this report was written, or None if it cannot be told."""
+    written = coverage.get("written_at") or coverage.get("ended_at")
+    if not written:
+        return None
+    try:
+        then = datetime.datetime.fromisoformat(written)
+    except (TypeError, ValueError):
+        return None
+    if then.tzinfo is None:
+        then = then.replace(tzinfo=datetime.UTC)
+    return (datetime.datetime.now(datetime.UTC) - then).total_seconds()
+
+
 def run_dirs(domain: str) -> list[pathlib.Path]:
     base = RAW / domain
     return sorted((p for p in base.glob("*/") if p.is_dir()), key=lambda p: p.name) if base.is_dir() else []
@@ -147,6 +168,19 @@ def facts(domain: str) -> dict:
         state = "crawled, no report" if best_rows else "**failed** — nothing fetched"
     else:
         state = STATE.get(stopped, f"`{stopped}`")
+        # "crawling now" is a claim about RIGHT NOW, and this file is committed and read later.
+        # A snapshot only says a crawl was running when it was written; coverage.json's own schema
+        # note spells this out -- "if nothing is writing to this directory any more, the process
+        # died". When the 2026-10-16T131102Z run was stopped by hand, five sites kept reporting
+        # "crawling now" into a document that would then be committed saying so. Age the snapshot
+        # instead of trusting it: a crawl writes one every few seconds, so minutes of silence means
+        # the process is gone, and partial-and-stopped is the honest verdict.
+        if stopped == "running":
+            age = snapshot_age_seconds(coverage)
+            if age is not None and age > STALE_SNAPSHOT_SECONDS:
+                state = (
+                    f"**partial** — stopped; last snapshot {age / 60:,.0f} min old, process gone"
+                )
         # Older reports predate `no_links_discovered`, so a stale "nothing_left_to_fetch" cannot
         # tell "the frontier ran dry" from "we never found one" -- nepal.gov.np is exactly that:
         # one page, reported as a clean finish. The page count settles it without needing the

@@ -165,3 +165,68 @@ def test_nepal_gov_np_is_no_longer_a_target():
     # Removed from the set on 2026-10-16 (developer's decision): uncrawlable without a browser, and
     # its own og:description describes content our keep/skip rule skips.
     assert "nepal.gov.np" not in {domain for domain, _service in ucc.PHASE_1}
+
+
+# --------------------------------------------------------------------------- stale snapshots
+
+
+def iso(seconds_ago):
+    import datetime
+    t = datetime.datetime.now(datetime.UTC) - datetime.timedelta(seconds=seconds_ago)
+    return t.isoformat()
+
+
+def test_a_fresh_running_snapshot_is_still_crawling_now(raw):
+    write_run(raw, "a.gov.np", "2026-10-16T010000Z", ["https://a.gov.np/1"],
+              coverage={"stopped_because": "running", "in_progress": True,
+                        "written_at": iso(5)})
+    assert "crawling now" in ucc.facts("a.gov.np")["state"]
+
+
+def test_a_stale_running_snapshot_is_reported_as_stopped(raw):
+    """The regression this pins.
+
+    When the 2026-10-16T131102Z run was stopped by hand, five sites still said "crawling now",
+    and that string was about to be committed to docs/crawl-coverage.md. A snapshot only says a
+    crawl was running when it was written.
+    """
+    write_run(raw, "a.gov.np", "2026-10-16T010000Z", ["https://a.gov.np/1"],
+              coverage={"stopped_because": "running", "in_progress": True,
+                        "written_at": iso(3600)})
+    state = ucc.facts("a.gov.np")["state"]
+    assert "crawling now" not in state
+    assert "stopped" in state and "process gone" in state
+    assert "60 min old" in state
+
+
+def test_a_snapshot_with_no_timestamp_is_not_guessed_about(raw):
+    # Unknown is not dead: without written_at we cannot age it, so the claim is left alone.
+    write_run(raw, "a.gov.np", "2026-10-16T010000Z", ["https://a.gov.np/1"],
+              coverage={"stopped_because": "running", "in_progress": True, "written_at": None})
+    assert "crawling now" in ucc.facts("a.gov.np")["state"]
+
+
+def test_a_finished_run_is_untouched_by_the_staleness_check(raw):
+    # Only "running" is aged; a real verdict from hours ago stays exactly what it said.
+    write_run(raw, "a.gov.np", "2026-10-16T010000Z", ["https://a.gov.np/1"],
+              coverage={"stopped_because": "budget_exhausted", "written_at": iso(9999)})
+    assert "budget exhausted" in ucc.facts("a.gov.np")["state"]
+
+
+@pytest.mark.parametrize("age,expected_stale", [(10, False), (239, False), (600, True)])
+def test_the_staleness_threshold(raw, age, expected_stale):
+    write_run(raw, "a.gov.np", "2026-10-16T010000Z", ["https://a.gov.np/1"],
+              coverage={"stopped_because": "running", "in_progress": True,
+                        "written_at": iso(age)})
+    state = ucc.facts("a.gov.np")["state"]
+    assert ("process gone" in state) is expected_stale
+
+
+def test_a_naive_timestamp_is_treated_as_utc_not_crashed_on():
+    # Older reports wrote written_at without a timezone.
+    assert ucc.snapshot_age_seconds({"written_at": "2020-01-01T00:00:00"}) > 0
+
+
+def test_an_unparseable_timestamp_is_unknown_rather_than_zero():
+    assert ucc.snapshot_age_seconds({"written_at": "not a date"}) is None
+    assert ucc.snapshot_age_seconds({}) is None
