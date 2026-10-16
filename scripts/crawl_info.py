@@ -305,6 +305,38 @@ def classify(cov: dict) -> str:
     }.get(stopped, f"stopped - {stopped}")
 
 
+def percent_done(cov: dict) -> str:
+    """How much of this site is done, or "?" when that cannot honestly be answered.
+
+    A crawl has no true denominator: nobody knows how many pages a site has until its frontier runs
+    dry. So this is measured against the frontier DISCOVERED SO FAR -- pages fetched over pages
+    fetched plus the unique URLs still queued -- and it is an estimate, not a fraction of the site.
+    It can go DOWN, because a page just fetched may add twenty new URLs to the denominator. That is
+    honest behaviour for a crawl, not a bug, and the table says so beneath it.
+
+    Two cases are not estimates at all:
+      * a report saying nothing_left_to_fetch is 100% by definition -- every URL the spider was
+        willing to request was requested. (The formula agrees: every finished site measures exactly
+        100%, which is what makes it trustworthy for the running ones.)
+      * a site that FAILED is "?", never a number. nepal.gov.np fetched its one page and queued
+        nothing, so the arithmetic would call it 100% done; its size is in fact unknown, and
+        coverage.json's own schema note says no_links_discovered "says nothing about how big the
+        site is". Printing 100% there would be the most misleading cell in the table.
+    """
+    if cov.get("outage") or cov.get("stopped_because") == "no_links_discovered":
+        return "?"
+    if cov.get("stopped_because") == "nothing_left_to_fetch":
+        return "100%"
+    followed = cov["discovery"].get("links_followed") if cov.get("discovery") else None
+    if not isinstance(followed, int):
+        return "?"  # null in a reconstructed report: unknown, which is never a number
+    pages = cov.get("pages_fetched") or 0
+    outstanding = max(0, followed - (cov.get("dropped") or {}).get("already_seen", 0) - pages)
+    if pages + outstanding == 0:
+        return "?"
+    return f"{100 * pages / (pages + outstanding):.0f}%"
+
+
 def rate_per_min(cov: dict) -> str:
     started = cov.get("started_at")
     written = cov.get("written_at") or cov.get("ended_at")
@@ -481,20 +513,36 @@ def render(rows: list[dict], deadline_seconds: int | None = None,
         out.append(f"- logs: `{log_dir.name}`")
 
     out += ["", "## Progress", "",
-            "| Site | Pages | Size | Docs | Pages/min | State | Failures |",
-            "|---|---:|---:|---:|---:|---|---:|"]
+            "| Site | Done | Pages | Size | Docs | Pages/min | State | Failures |",
+            "|---|---:|---:|---:|---:|---:|---|---:|"]
     for row in sorted(rows, key=lambda r: -((r["cov"] or {}).get("pages_fetched") or 0)):
         cov = row["cov"]
         if not cov:
-            out.append(f"| `{row['domain']}` | - | - | - | - | {row['state']} | - |")
+            out.append(f"| `{row['domain']}` | - | - | - | - | - | {row['state']} | - |")
             continue
         docs = ((cov.get("priority_classes") or {}).get("document") or {}).get("fetched", 0)
         fails = (cov.get("failures") or {}).get("total") or 0
-        out.append(f"| `{row['domain']}` | {cov.get('pages_fetched', 0):,} "
+        out.append(f"| `{row['domain']}` | {percent_done(cov)} "
+                   f"| {cov.get('pages_fetched', 0):,} "
                    f"| {human_mb(row.get('bytes', 0))} | {docs:,} | {rate_per_min(cov)} "
                    f"| {row['state']} | {fails or ''} |")
 
-    out += ["", "## Errors, and what to do about them", ""]
+    out += [
+        "",
+        (
+            "**Done** is measured against the frontier discovered SO FAR, not against the site: "
+            "nobody knows how many pages a site has until its frontier runs dry. It is an estimate "
+            "and it can go DOWN, because one page just fetched may add twenty new URLs to the "
+            "denominator - normal for a crawl, not a fault. `100%` is not an estimate: it is only "
+            "ever printed when the site's own report says every URL it was willing to request was "
+            "requested, and every finished site measures exactly 100% by the same formula, which is "
+            "what makes it trustworthy for the running ones. `?` means the question cannot be "
+            "answered honestly - a failed site's size is unknown, so no number is printed."
+        ),
+        "",
+        "## Errors, and what to do about them",
+        "",
+    ]
     problems = [p for row in rows if row["cov"] for p in problems_for(row["domain"], row["cov"])]
     if not problems:
         out += [

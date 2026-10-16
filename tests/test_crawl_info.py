@@ -396,3 +396,71 @@ def test_a_missing_document_sample_does_not_crash():
         "documents": 1, "by_host": [], "document_sample": None,
     }})
     assert len(crawl_info.problems_for("x.gov.np", cov)) == 1
+
+
+# ------------------------------------------------- the Done column
+
+
+def frontier(followed, already_seen, pages, **over):
+    base = {"pages_fetched": pages, "discovery": {"links_followed": followed},
+            "dropped": {"already_seen": already_seen, "by_depth": 0, "offsite": 0}}
+    base.update(over)
+    return coverage(**base)
+
+
+def test_an_exhausted_frontier_is_exactly_100_percent():
+    assert crawl_info.percent_done(coverage()) == "100%"
+
+
+def test_a_failed_site_is_never_given_a_number():
+    # The cell this guards: nepal.gov.np fetched 1 page and queued nothing, so the arithmetic says
+    # 100% done. Its size is unknown, and printing 100% would be the most misleading cell here.
+    cov = frontier(0, 0, 1, stopped_because="no_links_discovered")
+    assert crawl_info.percent_done(cov) == "?"
+
+
+def test_an_outage_is_never_given_a_number():
+    assert crawl_info.percent_done(coverage(outage=True, stopped_because="outage")) == "?"
+
+
+def test_a_running_site_is_pages_over_pages_plus_outstanding():
+    # 50 fetched, 100 unique queued -> 50 outstanding -> 50%.
+    assert crawl_info.percent_done(frontier(150, 50, 50, in_progress=True,
+                                            stopped_because=None)) == "50%"
+
+
+def test_duplicate_finds_do_not_inflate_the_denominator():
+    # links_followed counts finds; already_seen is what the dupefilter dropped. Without subtracting
+    # it, a site whose nav repeats on every page would look permanently stuck near zero.
+    noisy = frontier(100_000, 99_000, 900, in_progress=True, stopped_because=None)
+    assert crawl_info.percent_done(noisy) == "90%"
+
+
+def test_progress_is_never_above_100_percent():
+    # More fetched than the queue ever held: outstanding clamps at 0 rather than going negative.
+    assert crawl_info.percent_done(frontier(10, 0, 999, in_progress=True,
+                                            stopped_because=None)) == "100%"
+
+
+def test_a_reconstructed_report_with_null_discovery_is_unknown():
+    cov = frontier(None, 0, 10, in_progress=False, stopped_because="unknown_process_died")
+    assert crawl_info.percent_done(cov) == "?"
+
+
+def test_a_site_with_nothing_fetched_and_nothing_queued_is_unknown():
+    assert crawl_info.percent_done(frontier(0, 0, 0, in_progress=True,
+                                            stopped_because=None)) == "?"
+
+
+def test_every_real_finished_report_measures_exactly_100_by_the_formula():
+    # This is what makes the estimate trustworthy for running sites: run the ESTIMATE arithmetic
+    # (not the nothing_left_to_fetch shortcut) on a finished-shaped report and it still says 100%.
+    cov = frontier(3894, 3745, 149, in_progress=True, stopped_because=None)
+    assert crawl_info.percent_done(cov) == "100%"
+
+
+def test_the_table_has_a_done_column_and_explains_the_denominator():
+    text = crawl_info.render([row()])
+    assert "| Site | Done | Pages |" in text
+    assert "frontier discovered SO FAR" in text
+    assert "can go DOWN" in text
