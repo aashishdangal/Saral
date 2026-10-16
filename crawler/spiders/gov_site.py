@@ -532,6 +532,40 @@ class GovSiteSpider(scrapy.Spider):
 
     # --- link policy -------------------------------------------------------------------
 
+    def _normalise(self, url: str) -> str:
+        """Put a discovered URL into its one canonical form, before policy or request sees it.
+
+        EVERY path that puts a URL into the frontier must go through here, which is why it lives
+        next to _policy() rather than being inlined at a call site. The first version of these
+        rewrites was applied only in the anchor/document/payload loop, and the SITEMAP path
+        (parse_sitemap) was left untouched. opmcm.gov.np's sitemap lists www.opmcm.gov.np URLs, so
+        on the 2026-10-16T131102Z run it was fetched 696 times as opmcm.gov.np and 632 times as
+        www.opmcm.gov.np: two throttle buckets, 11.4 requests/min against its declared
+        Crawl-delay of 10s, and 527 pages fetched twice. One shared helper, so a new entry point
+        cannot quietly skip a rule again.
+        """
+        url, _fragment = urldefrag(url)
+        # A credential or an email address in the authority must never reach a request or a log;
+        # the host behind it is real, so strip rather than skip.
+        url = strip_userinfo(url)
+        # A site's own stale http:// links die on a port 80 that does not answer.
+        url = upgrade_scheme(url, self._our_hosts)
+        # One server must be one hostname: Scrapy keys both the delay and the dupefilter on the
+        # hostname, so www.<host> beside <host> halves the delay and fetches every page twice.
+        url = canonical_host(url, self.config.host)
+        # The CMS links documents to a CDN twin that closes every connection; point them at the
+        # working twin, same path.
+        before = url
+        url = rewrite_dead_mirror(url)
+        if url != before and before not in self._rewritten:
+            self._rewritten.add(before)
+            self.logger.info(
+                "Dead mirror rewritten: %s -> %s (see DEAD_MIRRORS in crawler/discovery.py)",
+                urlparse(before).hostname,
+                urlparse(url).hostname,
+            )
+        return url
+
     def _policy(self, url: str) -> str:
         """ "follow", "document" (only if it is a file) or "skip"."""
         host = urlparse(url).hostname or ""
@@ -604,28 +638,7 @@ class GovSiteSpider(scrapy.Spider):
         followable = []
         rejected = []
         for link in links:
-            url, _fragment = urldefrag(response.urljoin(link.url))
-            # A site's own stale http:// links die on a port 80 that does not answer; upgrade
-            # before the policy runs, so the host match and the request both see the real URL.
-            # A credential or an email address in the authority must never reach a request
-            # or a log; the host behind it is real, so strip rather than skip.
-            url = strip_userinfo(url)
-            url = upgrade_scheme(url, self._our_hosts)
-            # One server must be one hostname: Scrapy keys both the delay and the dupefilter on the
-            # hostname, so leaving www.<host> alongside <host> halves the delay and fetches every
-            # page twice. Canonicalise before the policy and the request see the URL.
-            url = canonical_host(url, self.config.host)
-            # The CMS links its documents to a CDN twin that closes every connection; point them
-            # at the working twin, same path, before the policy and the request see the URL.
-            before = url
-            url = rewrite_dead_mirror(url)
-            if url != before and before not in self._rewritten:
-                self._rewritten.add(before)
-                self.logger.info(
-                    "Dead mirror rewritten: %s -> %s (see DEAD_MIRRORS in crawler/discovery.py)",
-                    urlparse(before).hostname,
-                    urlparse(url).hostname,
-                )
+            url = self._normalise(response.urljoin(link.url))
             if self._policy(url) != "skip":
                 followable.append((link, url))
             else:
@@ -680,7 +693,7 @@ class GovSiteSpider(scrapy.Spider):
         followable = []
         rejected = []
         for location in locations:
-            url, _fragment = urldefrag(response.urljoin(location))
+            url = self._normalise(response.urljoin(location))
             if self._policy(url) != "skip":
                 followable.append(url)
             else:

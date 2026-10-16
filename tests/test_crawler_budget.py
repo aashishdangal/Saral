@@ -540,6 +540,14 @@ def _requested(spider, body: bytes, url: str) -> list[str]:
     return [r.url for r in _parse(spider, body, url) if isinstance(r, Request)]
 
 
+def _requested_sitemap(spider, body: bytes, url: str) -> list[str]:
+    """The URLs parse_sitemap would request. A sitemap is XML, not HtmlResponse."""
+    from scrapy.http import XmlResponse
+
+    response = XmlResponse(url, body=body, encoding="utf-8", request=Request(url))
+    return [r.url for r in spider.parse_sitemap(response) if isinstance(r, Request)]
+
+
 def test_a_rejected_host_is_counted_and_attributed_not_silently_dropped():
     # moha.gov.np has no asset host, so the CDN is just another outside host to it.
     spider = GovSiteSpider(domain="moha.gov.np")
@@ -692,3 +700,50 @@ def test_closing_does_not_shout_about_ordinary_outside_links(tmp_path, caplog):
     assert "DOCUMENT LINKS DISCARDED" not in caplog.text
     assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
     assert "Host policy rejected" in caplog.text and CDN in caplog.text  # still visible, quietly
+
+
+# ------------------------------------------------- every frontier entry point normalises
+
+
+def test_sitemap_urls_are_normalised_like_anchors(tmp_path):
+    """The regression this pins.
+
+    The URL rewrites were first applied only in the anchor/document/payload loop, leaving the
+    sitemap path untouched. opmcm.gov.np's sitemap lists www.opmcm.gov.np URLs, so on the
+    2026-10-16T131102Z run it was fetched 696 times as opmcm.gov.np and 632 as www.opmcm.gov.np --
+    two throttle buckets against a declared Crawl-delay of 10s, and 527 pages fetched twice.
+    """
+    spider = GovSiteSpider(domain="opmcm.gov.np")
+    body = (
+        b'<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+        b"<url><loc>https://www.opmcm.gov.np/page-one</loc></url>"
+        b"<url><loc>http://opmcm.gov.np/page-two</loc></url>"
+        b"</urlset>"
+    )
+    requested = _requested_sitemap(spider, body, "https://opmcm.gov.np/sitemap.xml")
+    assert "https://opmcm.gov.np/page-one" in requested, "www. must be canonicalised"
+    assert not any(u.startswith("https://www.") for u in requested), requested
+    assert "https://opmcm.gov.np/page-two" in requested, "http must be upgraded"
+    assert not any(u.startswith("http://") for u in requested), requested
+
+
+def test_the_normaliser_applies_every_rule_in_one_place():
+    # A new frontier entry point must not be able to skip a rule, so the rules live together.
+    spider = GovSiteSpider(domain="nepalpolice.gov.np")
+    assert spider._normalise("https://www.nepalpolice.gov.np/x#frag") == (
+        "https://nepalpolice.gov.np/x")
+    assert spider._normalise("https://yukti@nepalpolice.gov.np/") == (
+        "https://nepalpolice.gov.np/")
+    assert spider._normalise("http://nepalpolice.gov.np/y") == "https://nepalpolice.gov.np/y"
+
+
+def test_the_normaliser_redirects_the_dead_cdn_mirror():
+    spider = GovSiteSpider(domain="ocr.gov.np")
+    assert spider._normalise("https://giwmscdntwo.gov.np/media/files/a.pdf") == (
+        "https://giwmscdnone.gov.np/media/files/a.pdf")
+
+
+def test_the_normaliser_leaves_a_third_party_url_alone():
+    spider = GovSiteSpider(domain="ocr.gov.np")
+    for url in ("https://www.facebook.com/x", "http://example.com/y"):
+        assert spider._normalise(url) == url
