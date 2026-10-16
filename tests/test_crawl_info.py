@@ -1,0 +1,216 @@
+"""Tests for scripts/crawl_info.py.
+
+Nothing here touches the network or a running crawl: every test feeds the pure helpers a
+hand-built coverage dict. The things worth pinning are the ones a person would act on -- that a
+broken site is never described as fine, and that advice is attached to the failure it belongs to.
+"""
+
+import importlib.util
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parent.parent
+
+# scripts/ is a folder of entry points, not an importable package, so load by path. Same approach
+# as tests/test_run_crawls.py.
+_spec = importlib.util.spec_from_file_location("crawl_info", REPO / "scripts" / "crawl_info.py")
+crawl_info = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(crawl_info)
+
+
+def coverage(**over):
+    """A minimal finished, healthy coverage.json."""
+    base = {
+        "domain": "example.gov.np",
+        "in_progress": False,
+        "outage": False,
+        "pages_fetched": 10,
+        "stopped_because": "nothing_left_to_fetch",
+        "close_reason": "finished",
+        "failures": {"total": 0, "by_reason": {}, "sample_urls": []},
+        "oversize": {"total": 0, "sample": []},
+        "priority_classes": {"document": {"fetched": 2}},
+        "started_at": "2026-10-16T08:00:00+00:00",
+        "written_at": "2026-10-16T08:01:00+00:00",
+    }
+    base.update(over)
+    return base
+
+
+# --------------------------------------------------------------------------- duration formatting
+
+
+@pytest.mark.parametrize(
+    "seconds,expected",
+    [(0, "0s"), (45, "45s"), (90, "1m 30s"), (3600, "1h 00m"), (43200, "12h 00m"), (-5, "0s")],
+)
+def test_format_duration(seconds, expected):
+    assert crawl_info.format_duration(seconds) == expected
+
+
+@pytest.mark.parametrize("text,expected", [("12h", 43200), ("90m", 5400), ("30s", 30), ("600", 600)])
+def test_parse_duration_accepts_the_documented_forms(text, expected):
+    assert crawl_info.parse_duration(text) == expected
+
+
+@pytest.mark.parametrize("bad", ["", "soon", "-5m", "0h", None])
+def test_parse_duration_rejects_nonsense(bad):
+    with pytest.raises(ValueError):
+        crawl_info.parse_duration(bad)
+
+
+# --------------------------------------------------------------------------- state classification
+
+
+def test_a_running_snapshot_is_never_called_complete():
+    assert crawl_info.classify(coverage(in_progress=True)) == "crawling now"
+
+
+def test_exhausted_frontier_is_complete():
+    assert crawl_info.classify(coverage()) == "complete"
+
+
+def test_an_outage_outranks_the_stop_reason():
+    # outage means no seed answered at all; whatever stopped_because says, the site is a failure.
+    assert "FAILED" in crawl_info.classify(coverage(outage=True))
+
+
+@pytest.mark.parametrize(
+    "stopped,expected",
+    [
+        ("no_links_discovered", "FAILED - no links found"),
+        ("budget_exhausted", "partial - budget spent"),
+        ("closespider_timeout", "partial - hit deadline"),
+        ("nothing_left_in_reconstructed_frontier", "partial - rebuilt frontier"),
+    ],
+)
+def test_each_stop_reason_gets_its_own_state(stopped, expected):
+    assert crawl_info.classify(coverage(stopped_because=stopped)) == expected
+
+
+def test_an_unknown_stop_reason_is_shown_not_swallowed():
+    assert "surprising" in crawl_info.classify(coverage(stopped_because="surprising"))
+
+
+# --------------------------------------------------------------------------- problem detection
+
+
+def test_a_healthy_site_has_no_problems():
+    assert crawl_info.problems_for("example.gov.np", coverage()) == []
+
+
+def test_a_failure_reason_carries_its_advice_and_examples():
+    cov = coverage(failures={
+        "total": 13,
+        "by_reason": {"TCPTimedOutError": 13},
+        "sample_urls": ["http://example.gov.np/list?page=2"],
+    })
+    (domain, headline, meaning, fix, samples), = crawl_info.problems_for("example.gov.np", cov)
+    assert domain == "example.gov.np"
+    assert headline == "13 x TCPTimedOutError"
+    assert "never answered" in meaning
+    assert "http->https" in fix
+    assert samples == ["http://example.gov.np/list?page=2"]
+
+
+def test_an_unknown_failure_reason_still_reports_rather_than_vanishing():
+    cov = coverage(failures={"total": 1, "by_reason": {"WeirdNewError": 1}, "sample_urls": []})
+    (_, headline, _, fix, _), = crawl_info.problems_for("example.gov.np", cov)
+    assert "WeirdNewError" in headline
+    assert "DIAGNOSES" in fix  # tells the reader how to add advice for it
+
+
+def test_no_links_discovered_is_a_problem_even_with_zero_failures():
+    # The regression that matters: this site's failure counter is 0, but it is broken.
+    cov = coverage(stopped_because="no_links_discovered", pages_fetched=1)
+    problems = crawl_info.problems_for("nepal.gov.np", cov)
+    assert [p[1] for p in problems] == ["no_links_discovered"]
+
+
+def test_nothing_left_to_fetch_is_not_reported_as_a_problem():
+    assert crawl_info.problems_for("example.gov.np", coverage()) == []
+
+
+def test_oversize_responses_are_reported_as_a_known_gap():
+    cov = coverage(oversize={"total": 2, "sample": [{"url": "https://example.gov.np/big.pdf"}]})
+    (_, headline, _, fix, samples), = crawl_info.problems_for("example.gov.np", cov)
+    assert headline == "2 oversize response(s)"
+    assert "not absent content" in fix
+    assert samples == ["https://example.gov.np/big.pdf"]
+
+
+def test_an_outage_is_reported_with_the_do_not_misread_warning():
+    (_, headline, _, fix, _), = crawl_info.problems_for("x.gov.np", coverage(outage=True))
+    assert headline == "outage"
+    assert "must never be read as 'no content'" in fix
+
+
+def test_every_diagnosis_has_both_a_meaning_and_an_action():
+    for reason, (meaning, fix) in crawl_info.DIAGNOSES.items():
+        assert meaning and fix, reason
+        assert not meaning.endswith("."), f"{reason}: meaning reads as a clause, not a sentence"
+
+
+# --------------------------------------------------------------------------- rendering
+
+
+def row(domain="example.gov.np", cov=None, **extra):
+    cov = coverage(domain=domain) if cov is None else cov
+    base = {"domain": domain, "cov": cov, "run": None,
+            "state": crawl_info.classify(cov), "bytes": 1024 * 1024, "files": 3}
+    base.update(extra)
+    return base
+
+
+def test_a_broken_site_is_never_listed_as_having_nothing_to_answer_for():
+    # The bug this pins: judging "clean" on failures.total alone listed nepal.gov.np as clean in
+    # the same file that called it FAILED.
+    broken = coverage(domain="nepal.gov.np", stopped_because="no_links_discovered", pages_fetched=1)
+    text = crawl_info.render([row("nepal.gov.np", broken)])
+    nothing_to_answer_for = text.split("## Nothing to answer for")[1]
+    assert "nepal.gov.np" not in nothing_to_answer_for
+    assert "FAILED - no links found" in text
+
+
+def test_a_healthy_site_is_listed_as_having_nothing_to_answer_for():
+    text = crawl_info.render([row("fine.gov.np")])
+    assert "fine.gov.np" in text.split("## Nothing to answer for")[1]
+    assert "Nothing is wrong" in text
+
+
+def test_render_counts_finished_crawling_and_not_started_separately():
+    rows = [
+        row("done.gov.np"),
+        row("busy.gov.np", coverage(domain="busy.gov.np", in_progress=True)),
+        {"domain": "waiting.gov.np", "cov": None, "run": None, "state": "not started"},
+    ]
+    assert "**1 finished, 1 crawling, 1 not started** (of 3 configured sites)" in crawl_info.render(rows)
+
+
+def test_render_survives_a_site_with_no_snapshot_yet():
+    text = crawl_info.render([{"domain": "waiting.gov.np", "cov": None, "run": None,
+                               "state": "not started"}])
+    assert "waiting.gov.np" in text
+    assert "0 pages" in text
+
+
+def test_render_warns_that_nothing_here_is_a_verified_government_fact():
+    # CLAUDE.md: never let a count of fetched files read as a fact about a service.
+    assert "Nothing here is a verified fact about a government service" in crawl_info.render([row()])
+
+
+def test_render_says_the_file_is_generated_and_points_at_the_committed_record():
+    text = crawl_info.render([row()])
+    assert "MACHINE-GENERATED" in text
+    assert "docs/crawl-coverage.md" in text
+
+
+def test_pages_per_minute_is_blank_when_the_timestamps_cannot_be_used():
+    assert crawl_info.rate_per_min(coverage(started_at=None, written_at=None)) == "-"
+    assert crawl_info.rate_per_min(coverage(written_at="2026-10-16T08:00:00+00:00")) == "-"
+
+
+def test_pages_per_minute_is_computed_from_the_snapshot_window():
+    # 10 pages over 60 seconds.
+    assert crawl_info.rate_per_min(coverage()) == "10.0"
