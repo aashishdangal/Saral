@@ -14,6 +14,7 @@ Phase 1 set = all 15 sites in Tier 1 and Tier 2 (developer's decision, 2026-10-1
 |---|---|
 | **confirmed** | A direct request on 2026-10-10 returned a live page whose own `<title>` identifies the organisation. |
 | **TLS broken** | The domain is real and serves a valid certificate for its own name, but the server sends an incomplete chain, so no request succeeds yet. See "TLS" below. |
+| **TLS resolved** | Was **TLS broken**; the missing intermediate is now saved under `crawler/certs/` by `scripts/fetch_intermediates.py` and a real verified crawl has since succeeded. Verification was never disabled. |
 
 All 15 domains are now confirmed real and self-identifying. Nothing in this file rests on
 secondary sources any more.
@@ -50,12 +51,12 @@ Notes:
 |---|---|---|---|---|---|
 | 6 | Office of the Company Registrar | `ocr.gov.np` | Company registration and renewal, name reservation, citizen charter (नागरिक बडापत्र) | Ministry of Industry, Commerce and Supplies | **confirmed** — title "Office of company register" |
 | 7 | Department of Foreign Employment | `dofe.gov.np` | Labour permit, re-entry permit, recruitment agency list, FEIMS guidance | Ministry of Labour, Employment and Social Security | **confirmed** — title "Department of Foreign Emplyment" (their typo) |
-| 8 | Department of Immigration | `immigration.gov.np` | Tourist, business and study visas, visa extension, visa fees, exit/entry rules | Ministry of Home Affairs | **TLS broken** — see below |
+| 8 | Department of Immigration | `immigration.gov.np` | Tourist, business and study visas, visa extension, visa fees, exit/entry rules | Ministry of Home Affairs | **TLS resolved** (2026-10-16) — crawled, see note 8 |
 | 9 | Government of Nepal national portal | `nepal.gov.np` | Cross-government service directory, Hello Sarkar (1111) | Office of the Prime Minister and Council of Ministers (`TODO_VERIFY`) | **confirmed** — title "Nepal Government Updates Portal" |
 | 10 | Ministry of Foreign Affairs | `mofa.gov.np` | Document attestation, consular information, list of missions abroad | — | **confirmed** — title "Ministry Of Foreign Affairs" |
 | 11 | Department of Consular Services | `nepalconsular.gov.np` | Document attestation and legalisation, no-objection letters | Ministry of Foreign Affairs | **confirmed** — title "Department of Consular Services" |
 | 12 | Nepal Police | `nepalpolice.gov.np` | Police clearance / character certificate, lost reports, traffic fines | Ministry of Home Affairs | **confirmed** — title "नेपाल प्रहरी" |
-| 13 | Election Commission Nepal | `election.gov.np` | Voter registration, voter list lookup, polling centre info | Constitutional body | **TLS broken** — see below |
+| 13 | Election Commission Nepal | `election.gov.np` | Voter registration, voter list lookup, polling centre info | Constitutional body | **TLS resolved** (2026-10-16) — reachable but near-empty, see note 13 |
 | 14 | Social Security Fund | `ssf.gov.np` | Contributor registration, contribution rates, benefit schemes | Ministry of Labour, Employment and Social Security | **confirmed** — title "सामाजिक सुरक्षा कोष" |
 | 15 | Department of Customs | `customs.gov.np` | Passenger baggage rules, duty rates, vehicle import | Ministry of Finance | **confirmed** — title "Department of Customs" |
 
@@ -66,6 +67,21 @@ Notes:
 - **8** — the old domain conflict is **resolved**: `immigration.gov.np` serves a current wildcard
   certificate for `*.immigration.gov.np` (issued by SSL.com, valid 2026-07-21 to 2027-02-04), which is
   good evidence it is the maintained domain. `nepalimmigration.gov.np` and `immi.gov.np` are not needed.
+- **8, crawl result 2026-10-16** — the saved intermediate works: the first real crawl fetched **77
+  pages (73x 200, 4x 404) with 0 failures**, finding 778 links and following 689. The host policy
+  correctly rejected its own service subdomains, which plain link-following therefore never reaches:
+  `nepaliport-new.immigration.gov.np` (24 links), `nepaliport.immigration.gov.np` (20) and
+  `workpermit.immigration.gov.np` (7). These are OBSERVED in this site's own stored HTML, so they are
+  candidates for `allowed_hosts`; they are deliberately **not added yet**, because widening a crawl's
+  scope is a decision, not a cleanup. Cross-links to `dofe.gov.np`, `moha.gov.np` and
+  `nepalconsular.gov.np` were also rejected and need no action: those sites have their own lanes.
+- **13, crawl result 2026-10-16** — TLS is fixed and the seed answers 200, but the main host is
+  effectively a landing page: **3 pages**, `stopped_because: nothing_left_to_fetch`, 5 anchors found
+  and 2 followed. Every citizen service this row names lives on a subdomain the host policy rejected:
+  `applyvr.election.gov.np` (voter registration), `result.election.gov.np` (voter list / results) and
+  `ebulletin.election.gov.np`. So "TLS resolved" must not be read as coverage - the Election
+  Commission is reachable and still essentially uncrawled. Same decision as note 8: observed in the
+  site's own HTML, recorded here, not added to `allowed_hosts` without a decision.
 - **9** — client-side rendered: the homepage returns **31 characters** of visible text and no Devanagari
   without JavaScript. Also has no `robots.txt` and no `sitemap.xml`. The `/llms.txt` that appeared in
   search results **returns 404 on a direct request**, so it is not live. Not crawlable with plain Scrapy;
@@ -123,12 +139,12 @@ Rendering is judged by how much visible text arrives with no JavaScript executed
 | 5 | `moha.gov.np` | 200, 23 B — allow all | none | **404** | server-rendered — 10,618 / 8,116 | fast |
 | 6 | `ocr.gov.np` | 200, 30 B | **10 s** | index, 8 children | server-rendered — 7,146 / 5,684 | fast |
 | 7 | `dofe.gov.np` | 200, 30 B | **10 s** | index, 9 children | server-rendered — 12,065 / 9,854 | fast |
-| 8 | `immigration.gov.np` | unknown | unknown | unknown | unknown | **TLS chain broken** |
+| 8 | `immigration.gov.np` | requested (status not yet recorded) | unknown | not requested (`sitemap = false`) | server-rendered | **TLS resolved 2026-10-16** — crawls cleanly, 0 failures |
 | 9 | `nepal.gov.np` | **404** | — | **404** | **client-rendered — 31 / 0** | fast but empty without JS |
 | 10 | `mofa.gov.np` | 200, 30 B | **10 s** | index, 17 children | server-rendered — 22,866 / 5,326 | fast |
 | 11 | `nepalconsular.gov.np` | 200, 30 B | **10 s** | index, 8 children | server-rendered — 5,497 / 4,388 | fast |
 | 12 | `nepalpolice.gov.np` | **none** (301 → `/robots.txt/` → 404) | — | **404** | server-rendered — 14,662 / 11,222 | flaky: 1 reset in 4 tries; homepage 5.9 s |
-| 13 | `election.gov.np` | unknown | unknown | unknown | unknown | **TLS chain broken** |
+| 13 | `election.gov.np` | 200 | none seen | not requested (`sitemap = false`) | server-rendered | **TLS resolved 2026-10-16** — reachable, but only 3 pages on the main host |
 | 14 | `ssf.gov.np` | 200, 24 B — allow all | none | **404** | server-rendered — 6,073 / 3,721 | fast |
 | 15 | `customs.gov.np` | 200, 30 B | **10 s** | index, 14 children | server-rendered — 9,791 / 7,308 | fast |
 
