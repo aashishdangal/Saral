@@ -47,6 +47,11 @@ PHASE_1 = {
     "election.gov.np",
     "ssf.gov.np",
     "customs.gov.np",
+    # Added 2026-10-16 (developer's decision) after nepal.gov.np proved uncrawlable without a
+    # rendered browser. nepal.gov.np is KEPT: its 1-page report is a finding, not an absence.
+    "moest.gov.np",
+    "mowcsc.gov.np",
+    "opmcm.gov.np",
 }
 # docs/crawl-targets.md finding 1: these declare "Crawl-delay: 10" and Scrapy ignores it.
 CRAWL_DELAY_10 = {
@@ -58,6 +63,13 @@ CRAWL_DELAY_10 = {
     "mofa.gov.np",
     "nepalconsular.gov.np",
     "customs.gov.np",
+    # Added 2026-10-16. mowcsc and opmcm declare Crawl-delay: 10 in their own robots.txt; moest's
+    # robots.txt could not be read (connection reset, as its homepage's first https attempt also
+    # was), so its 10 s is CHOSEN to match its CMS siblings rather than measured. All three serve a
+    # real /sitemap.xml sitemapindex.
+    "moest.gov.np",
+    "mowcsc.gov.np",
+    "opmcm.gov.np",
 }
 
 
@@ -74,7 +86,7 @@ def no_network(monkeypatch):
 # --- loader ------------------------------------------------------------------------------
 
 
-def test_all_fifteen_phase_1_sites_are_configured():
+def test_all_phase_1_sites_are_configured():
     assert set(known_domains()) == PHASE_1
 
 

@@ -44,6 +44,12 @@ PHASE_1 = [
     ("election.gov.np", "voter registration"),
     ("ssf.gov.np", "social security"),
     ("customs.gov.np", "customs, baggage"),
+    # Added 2026-10-16, after nepal.gov.np proved uncrawlable without a rendered browser. It is
+    # KEPT in the list above rather than removed, because its 1-page report is a finding worth
+    # showing, not an absence worth hiding.
+    ("moest.gov.np", "education equivalence, foreign-study NOC"),
+    ("mowcsc.gov.np", "social security allowance, senior citizen and disability ID"),
+    ("opmcm.gov.np", "Hello Sarkar grievances, cross-government"),
 ]
 
 # How a stopped_because value reads as a one-word state. Deliberately conservative: anything that

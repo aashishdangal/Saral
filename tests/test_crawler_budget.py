@@ -519,6 +519,10 @@ CDN_TWO = "giwmscdntwo.gov.np"
 CDN_SITES = {
     "donidcr.gov.np", "dotm.gov.np", "ird.gov.np", "ocr.gov.np",
     "dofe.gov.np", "mofa.gov.np", "nepalconsular.gov.np", "customs.gov.np",
+    # Added 2026-10-16 with the same CMS signature. The key is set before their document links have
+    # been observed, because omitting it loses every PDF while the run still looks clean, and
+    # including it wrongly costs nothing. See the CDN note in crawler/sites.toml.
+    "moest.gov.np", "mowcsc.gov.np", "opmcm.gov.np",
 }
 # A site on a different stack, so it is the control for "not every site gets the CDN".
 NON_CDN_SITE = "moha.gov.np"

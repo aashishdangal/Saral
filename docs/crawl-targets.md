@@ -6,7 +6,7 @@ current; spiders are added one site at a time (step 005 onward).
 **Nothing here is a verified fact about a government service.** This file records *where we intend
 to look* and *how each site behaves*, not what we will find.
 
-Phase 1 set = all 15 sites in Tier 1 and Tier 2 (developer's decision, 2026-10-10).
+Phase 1 set = all **18** sites in Tier 1 and Tier 2 (developer's decision, 2026-10-10; widened from 15 on 2026-10-16 by adding rows 16-18, after row 9 proved uncrawlable without a rendered browser -- row 9 is KEPT, because its result is a finding, not an absence).
 
 ## Legend
 
@@ -59,6 +59,9 @@ Notes:
 | 13 | Election Commission Nepal | `election.gov.np` | Voter registration, voter list lookup, polling centre info | Constitutional body | **TLS resolved** (2026-10-16) — reachable but near-empty, see note 13 |
 | 14 | Social Security Fund | `ssf.gov.np` | Contributor registration, contribution rates, benefit schemes | Ministry of Labour, Employment and Social Security | **confirmed** — title "सामाजिक सुरक्षा कोष" |
 | 15 | Department of Customs | `customs.gov.np` | Passenger baggage rules, duty rates, vehicle import | Ministry of Finance | **confirmed** — title "Department of Customs" |
+| 16 | Ministry of Education and Sports | `moest.gov.np` | Education equivalence for foreign degrees, scholarships, NOC for study abroad | — | **confirmed** (2026-10-16) — title "Ministry of Education and Sports" |
+| 17 | Ministry of Women, Children, Gender and Sexual Minorities, and Social Security | `mowcsc.gov.np` | Social security allowance (elderly, widow, disability), senior citizen ID, disability ID, child services | — | **confirmed** (2026-10-16) — title as the organisation name in this row |
+| 18 | Office of the Prime Minister and Council of Ministers | `opmcm.gov.np` | Hello Sarkar (1111) grievances, cross-government notices, acts and rules | — | **confirmed** (2026-10-16) — title "Office of Prime Minister and Council of Ministers" |
 
 Notes:
 
@@ -128,6 +131,24 @@ Notes:
   deprioritised.** Building browser rendering for one site is only worth it if the content survives
   step 006, and by its own description most of it would not. The claim in the row should be
   re-verified by a person before any further effort goes in.
+- **16, 17, 18 — how these three were chosen, 2026-10-16.** Not picked from memory or a search. The
+  2026-10-16 crawl's `rejected_by_host_policy` is a measured list of real `.gov.np` hosts that our
+  OWN crawled pages link to, and these three came off it (`moest` from dofe + immigration, `mowcsc`
+  from donidcr, `opmcm` from dofe + immigration + ocr). Each was then confirmed by one direct
+  request, to the standard in the Legend: a live page whose own `<title>` identifies the body.
+
+  Rejected from the same shortlist, with the reason: `doit.gov.np` (Nagarik App, digital signature)
+  serves an **incomplete certificate chain** -- the fixable kind, so it is a candidate once
+  `scripts/fetch_intermediates.py` is pointed at it; `moless.gov.np` serves a certificate whose
+  **hostname does not match**, which supplying an intermediate cannot fix; and
+  `rajpatra.dop.gov.np` (the official Nepal Gazette, high value for acts and rules) answers on
+  **http only** -- its https times out, so nothing it serves can be verified, and Saral cites these
+  sources to citizens as official. Per rule 8 none of the three is worked around by weakening TLS.
+
+  All three additions carry the CMS signature of rows 2-7, 10, 11 and 15 (a 30-byte robots.txt
+  declaring `Crawl-delay: 10`, plus a real `/sitemap.xml` sitemapindex), so they are configured
+  identically, including the shared document CDN -- see the CDN note above for why that key is set
+  before it has been observed on them.
 - **9** — client-side rendered: the homepage returns **31 characters** of visible text and no Devanagari
   without JavaScript. Also has no `robots.txt` and no `sitemap.xml`. The `/llms.txt` that appeared in
   search results **returns 404 on a direct request**, so it is not live. Not crawlable with plain Scrapy;
@@ -193,6 +214,9 @@ Rendering is judged by how much visible text arrives with no JavaScript executed
 | 13 | `election.gov.np` | 200 | none seen | not requested (`sitemap = false`) | server-rendered | **TLS resolved 2026-10-16** — reachable, but only 3 pages on the main host |
 | 14 | `ssf.gov.np` | 200, 24 B — allow all | none | **404** | server-rendered — 6,073 / 3,721 | fast |
 | 15 | `customs.gov.np` | 200, 30 B | **10 s** | index, 14 children | server-rendered — 9,791 / 7,308 | fast |
+| 16 | `moest.gov.np` | **unreadable** (connection reset, as the homepage's first https attempt also was) | unknown — 10 s CHOSEN to match its CMS siblings | index, **11 children** | server-rendered — 277 KB, Devanagari share 0.94 | answered on retry |
+| 17 | `mowcsc.gov.np` | 200, 30 B | **10 s** | index, 10 children | server-rendered — Devanagari share 0.97 | fast |
+| 18 | `opmcm.gov.np` | 200, 30 B | **10 s** | index, 10 children | server-rendered — 277 KB, Devanagari share 0.97 | fast |
 
 No site disallows a single path. Every robots.txt found is either `User-agent: * / Disallow:`
 (allow everything) or `User-agent: * / Crawl-delay: 10` with no rules at all.

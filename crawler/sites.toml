@@ -179,6 +179,60 @@ download_delay = 10.0
 asset_hosts = ["giwmscdnone.gov.np", "giwmscdntwo.gov.np"]
 sitemap = true
 
+# The three sites below were added 2026-10-16 (developer's decision) after nepal.gov.np turned out
+# to be uncrawlable without a rendered browser. They were not guessed: all three appeared in
+# rejected_by_host_policy as real .gov.np hosts our OWN crawled pages link to, and each was then
+# confirmed by a direct request whose <title> identifies the organisation. They carry the same CMS
+# signature as the eight sites above (a 30-byte robots.txt declaring Crawl-delay: 10, and a real
+# /sitemap.xml sitemapindex), so they get the same settings.
+
+[sites."moest.gov.np"]
+host = "moest.gov.np"
+# MEASURED 2026-10-16: title "Ministry of Education and Sports", 277 KB server-rendered, Devanagari
+# share 0.94, /sitemap.xml is a real sitemapindex with 11 children. Its homepage refused the first
+# https connection and then answered; robots.txt could not be read for the same reason, so the
+# 10 s delay is CHOSEN to match its CMS siblings rather than measured here. Linked from dofe and
+# immigration, in a student-visa and NOC context.
+download_delay = 10.0
+sitemap = true
+# Documents-only, NOT a crawl of these hosts. CHOSEN, NOT MEASURED for this site: no crawl has
+# observed its document links yet. It is added anyway because the asymmetry is one-sided -- if this
+# site does use the shared CDN (and all eight of its CMS siblings do), omitting the key loses every
+# PDF it has while the run still reports a clean finish; if it does not, the key is simply unused.
+# The next run's coverage.json settles it.
+asset_hosts = ["giwmscdnone.gov.np", "giwmscdntwo.gov.np"]
+
+[sites."mowcsc.gov.np"]
+host = "mowcsc.gov.np"
+# MEASURED 2026-10-16: title "Ministry of Women, Children, Gender and Sexual Minorities, and Social
+# Security", Devanagari share 0.97, robots.txt declares Crawl-delay: 10, /sitemap.xml is a real
+# sitemapindex with 10 children. Linked from donidcr. Its social security ALLOWANCE (elderly,
+# widow, disability) is a different programme from ssf.gov.np's contributor-based benefits.
+download_delay = 10.0
+sitemap = true
+# Documents-only, NOT a crawl of these hosts. CHOSEN, NOT MEASURED for this site: no crawl has
+# observed its document links yet. It is added anyway because the asymmetry is one-sided -- if this
+# site does use the shared CDN (and all eight of its CMS siblings do), omitting the key loses every
+# PDF it has while the run still reports a clean finish; if it does not, the key is simply unused.
+# The next run's coverage.json settles it.
+asset_hosts = ["giwmscdnone.gov.np", "giwmscdntwo.gov.np"]
+
+[sites."opmcm.gov.np"]
+host = "opmcm.gov.np"
+# MEASURED 2026-10-16: title "Office of Prime Minister and Council of Ministers", 277 KB
+# server-rendered, Devanagari share 0.97, robots.txt declares Crawl-delay: 10, /sitemap.xml is a
+# real sitemapindex with 10 children. Linked from dofe, immigration and ocr. This is the parent body
+# docs/crawl-targets.md lists for nepal.gov.np, and Hello Sarkar (1111) is its grievance service,
+# so it recovers the purpose that row claimed. Expect more acts and notices than procedures.
+download_delay = 10.0
+sitemap = true
+# Documents-only, NOT a crawl of these hosts. CHOSEN, NOT MEASURED for this site: no crawl has
+# observed its document links yet. It is added anyway because the asymmetry is one-sided -- if this
+# site does use the shared CDN (and all eight of its CMS siblings do), omitting the key loses every
+# PDF it has while the run still reports a clean finish; if it does not, the key is simply unused.
+# The next run's coverage.json settles it.
+asset_hosts = ["giwmscdnone.gov.np", "giwmscdntwo.gov.np"]
+
 # Sites without a Crawl-delay: the 2 s default plus AutoThrottle. Link-following only, because
 # recon found no sitemap (404 on moha, ssf and nepalpolice; a soft-200 on nepalpassport).
 
