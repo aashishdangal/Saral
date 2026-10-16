@@ -214,3 +214,51 @@ def test_pages_per_minute_is_blank_when_the_timestamps_cannot_be_used():
 def test_pages_per_minute_is_computed_from_the_snapshot_window():
     # 10 pages over 60 seconds.
     assert crawl_info.rate_per_min(coverage()) == "10.0"
+
+
+# ------------------------------------------------- documents thrown away by the host policy
+
+
+def discovery(documents=0, by_host=()):
+    return {"rejected_by_host_policy": {"documents": documents, "by_host": list(by_host)}}
+
+
+def test_discarded_document_links_are_reported():
+    # The quietest failure there is: the run finishes "cleanly", the page count looks fine, and
+    # every PDF went to a host we never request. donidcr's first crawl did exactly this.
+    cov = coverage(discovery=discovery(161, [{"host": "giwmscdnone.gov.np", "documents": 161}]))
+    (_, headline, meaning, fix, samples), = crawl_info.problems_for("dofe.gov.np", cov)
+    assert headline == "161 document link(s) discarded by the host policy"
+    assert "never" in meaning
+    assert "asset_hosts" in fix
+    assert samples == ["giwmscdnone.gov.np (161 documents)"]
+
+
+def test_a_site_whose_documents_were_all_fetched_is_not_flagged():
+    cov = coverage(discovery=discovery(0, [{"host": "giwmscdnone.gov.np", "documents": 0}]))
+    assert crawl_info.problems_for("donidcr.gov.np", cov) == []
+
+
+def test_discarded_documents_are_listed_worst_host_first():
+    cov = coverage(discovery=discovery(8, [
+        {"host": "small.gov.np", "documents": 1},
+        {"host": "big.gov.np", "documents": 7},
+    ]))
+    (_, _, _, _, samples), = crawl_info.problems_for("x.gov.np", cov)
+    assert samples[0].startswith("big.gov.np")
+
+
+def test_hosts_with_no_documents_are_left_out_of_the_examples():
+    # Rejecting links to facebook.com is not a coverage problem and must not pad the evidence.
+    cov = coverage(discovery=discovery(2, [
+        {"host": "giwmscdnone.gov.np", "documents": 2},
+        {"host": "www.facebook.com", "documents": 0},
+    ]))
+    (_, _, _, _, samples), = crawl_info.problems_for("x.gov.np", cov)
+    assert samples == ["giwmscdnone.gov.np (2 documents)"]
+
+
+def test_a_reconstructed_report_with_null_discovery_does_not_crash():
+    # After a hard kill, discovery is null rather than 0: unknown, not "nothing was discarded".
+    cov = coverage(discovery={"rejected_by_host_policy": None})
+    assert crawl_info.problems_for("x.gov.np", cov) == []

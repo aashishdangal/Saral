@@ -251,6 +251,33 @@ def problems_for(domain: str, cov: dict) -> list[tuple[str, str, str, str, list[
         meaning, fix = DIAGNOSES.get(reason, UNKNOWN_REASON)
         found.append((domain, f"{count} x {reason}", meaning, fix,
                       list(failures.get("sample_urls") or [])[:4]))
+    # A document link thrown away by the host policy is the quietest way to lose content: the run
+    # still finishes "cleanly" and the page count still looks healthy, while every PDF went to a
+    # host we never request. This is exactly how donidcr's first crawl reported success with zero
+    # PDFs. coverage.json's own schema note says a host holding many of them probably belongs in
+    # asset_hosts, so surface it rather than leaving it buried in the discovery block.
+    rejected = (cov.get("discovery") or {}).get("rejected_by_host_policy")
+    if isinstance(rejected, dict) and rejected.get("documents"):
+        doc_hosts = sorted(
+            (h for h in (rejected.get("by_host") or []) if h.get("documents")),
+            key=lambda h: -h["documents"],
+        )
+        found.append((
+            domain,
+            f"{rejected['documents']} document link(s) discarded by the host policy",
+            (
+                "documents were linked on hosts this site does not crawl, so they were never "
+                "fetched; the run can still finish 'cleanly' with no PDFs at all"
+            ),
+            (
+                "If one of these is a government document host, add it to that site's asset_hosts "
+                "in crawler/sites.toml and re-crawl. asset_hosts fetches documents only and does "
+                "not crawl the host's HTML, which is why it is the right key rather than "
+                "allowed_hosts."
+            ),
+            [f"{h['host']} ({h['documents']} documents)" for h in doc_hosts[:4]],
+        ))
+
     stopped = cov.get("stopped_because")
     if stopped in STOP_ADVICE and stopped != "nothing_left_to_fetch":
         meaning, fix = STOP_ADVICE[stopped]

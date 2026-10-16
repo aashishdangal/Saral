@@ -87,6 +87,30 @@ Notes:
   `ebulletin.election.gov.np`. So "TLS resolved" must not be read as coverage - the Election
   Commission is reachable and still essentially uncrawled. Same decision as note 8: observed in the
   site's own HTML, recorded here, not added to `allowed_hosts` without a decision.
+- **6, 7, 4, 10, 15, 11 — the shared document CDN, measured 2026-10-16.** The 2026-10-13 decision
+  added `giwmscdnone.gov.np` to `asset_hosts` for `donidcr` and `dotm` only, with the explicit note
+  "Added ONLY to the sites where it was observed ... do not add it elsewhere without evidence". The
+  other six sites on that CMS had not been crawled yet, so there was no evidence either way. **There
+  is now**, and they have the same defect donidcr had: every document link goes to the CDN and is
+  discarded, so the run finishes "cleanly" with no PDFs.
+
+  | Site | Document links found | Fetched | Discarded | CDN hosts |
+  |---|---:|---:|---:|---|
+  | `dofe.gov.np` | 161 | 0 | **161** | `giwmscdnone` |
+  | `ocr.gov.np` | 103 | 0 | **103** | `giwmscdnone` (102), `giwmscdntwo` (1) |
+  | `nepalconsular.gov.np` | 19 | 0 | **19** | `giwmscdnone` (13), `giwmscdntwo` (5) |
+  | `customs.gov.np` | 10 | 0 | **10** | `giwmscdnone` (7), `giwmscdntwo` (3) |
+  | `ird.gov.np` | 5 | 0 | **5** | `giwmscdnone` |
+  | `mofa.gov.np` | 4 | 1 | **3** | `giwmscdnone` |
+  | `donidcr.gov.np` (has the fix) | 103 | **89** | 0 | `giwmscdnone` |
+
+  donidcr is the control: with the CDN in `asset_hosts` it fetched 89 documents and discarded none.
+  **`giwmscdntwo.gov.np` is a second CDN host that is in no site's config at all**, including
+  donidcr's and dotm's. This matters most for `ird.gov.np`, whose own recorded finding is that the
+  PAN/VAT material lives in PDFs and dated notices - and which fetched zero PDFs.
+
+  Not changed here: this is a `crawler/sites.toml` edit plus a re-crawl of the affected sites, and
+  the config change would not affect spiders already running (config is read at spider start).
 - **9** — client-side rendered: the homepage returns **31 characters** of visible text and no Devanagari
   without JavaScript. Also has no `robots.txt` and no `sitemap.xml`. The `/llms.txt` that appeared in
   search results **returns 404 on a direct request**, so it is not live. Not crawlable with plain Scrapy;
