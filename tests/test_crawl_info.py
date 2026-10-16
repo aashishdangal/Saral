@@ -464,3 +464,41 @@ def test_the_table_has_a_done_column_and_explains_the_denominator():
     assert "| Site | Done | Pages |" in text
     assert "frontier discovered SO FAR" in text
     assert "can go DOWN" in text
+
+
+# ------------------------------------------------- the window clock on a partial re-crawl
+
+
+def started(hours_ago):
+    import datetime
+    t = datetime.datetime.now(datetime.UTC) - datetime.timedelta(hours=hours_ago)
+    return t.isoformat()
+
+
+def test_elapsed_comes_from_the_running_sites_not_the_whole_disk():
+    """The regression this pins.
+
+    A --only run leaves the other sites' started_at at whenever they last ran. Taking the minimum
+    across everything dated the window to the oldest crawl on disk: 41 minutes into the
+    2026-10-16T165125Z run it reported "elapsed 4h 20m, about 5h 39m left", understating the
+    remaining window by nearly four hours.
+    """
+    rows = [
+        row("old.gov.np", coverage(domain="old.gov.np", started_at=started(4.4))),
+        row("live.gov.np", coverage(domain="live.gov.np", in_progress=True,
+                                    stopped_because=None, started_at=started(0.7))),
+    ]
+    text = crawl_info.render(rows, deadline_seconds=36000)
+    assert "elapsed **42m" in text or "elapsed **41m" in text, text.split("elapsed")[1][:40]
+    assert "4h" not in text.split("elapsed")[1][:30]
+
+
+def test_a_finished_set_still_reports_a_window(deadline=36000):
+    # Reading the file after everything stopped must not blank the clock.
+    rows = [row("a.gov.np", coverage(domain="a.gov.np", started_at=started(2)))]
+    assert "elapsed **2h" in crawl_info.render(rows, deadline_seconds=deadline)
+
+
+def test_no_timestamps_at_all_omits_the_clock_rather_than_inventing_one():
+    rows = [row("a.gov.np", coverage(domain="a.gov.np", started_at=None))]
+    assert "elapsed" not in crawl_info.render(rows, deadline_seconds=36000)

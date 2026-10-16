@@ -465,7 +465,20 @@ def render(rows: list[dict], deadline_seconds: int | None = None,
     pending = [r for r in rows if not r["cov"]]
 
     elapsed = left = None
-    starts = [r["cov"]["started_at"] for r in rows if r["cov"] and r["cov"].get("started_at")]
+    # Measured from the sites that are RUNNING, not from every site on disk.
+    #
+    # A `--only` run re-crawls part of the set, so the sites it left alone still carry started_at
+    # from whenever they last ran. Taking the minimum across all of them dated the window to the
+    # OLDEST crawl in data/raw: on the 2026-10-16T165125Z run, 41 minutes in, this reported
+    # "elapsed 4h 20m, about 5h 39m left" because eight finished sites still held a 13:11 start.
+    # Understating the remaining window by nearly four hours is exactly the kind of number someone
+    # plans around, so the running set defines the clock and finished sites are only a fallback for
+    # reading the file after everything has stopped.
+    running = [r["cov"]["started_at"] for r in rows
+               if r["cov"] and r["cov"].get("in_progress") and r["cov"].get("started_at")]
+    starts = running or [
+        r["cov"]["started_at"] for r in rows if r["cov"] and r["cov"].get("started_at")
+    ]
     if starts:
         try:
             t0 = min(datetime.datetime.fromisoformat(s) for s in starts)
