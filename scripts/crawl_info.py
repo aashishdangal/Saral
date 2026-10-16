@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import ipaddress
 import json
 import pathlib
 import sys
@@ -67,6 +68,17 @@ DIAGNOSES: dict[str, tuple[str, str]] = {
     "ConnectionRefusedError": (
         "the server actively refused the connection",
         "Nothing is listening on that port. Same first check as a timeout: look at the scheme.",
+    ),
+    "DownloadFailedError": (
+        "the connection was made and then produced no usable response",
+        (
+            "Check which HOST the failed URLs are on, not which site reported them. MEASURED "
+            "2026-10-16: all 13 of these were documents on giwmscdntwo.gov.np, a CDN twin that "
+            "resolves and completes TLS and then closes every request, while giwmscdnone.gov.np "
+            "serves the identical path (10 of 10 checked). That one is handled by DEAD_MIRRORS in "
+            "crawler/discovery.py. A NEW host behaving this way needs the same check before any "
+            "mapping is added: prove the twin serves the same file, never assume it."
+        ),
     ),
     "ConnectionLost": (
         "the connection dropped mid-response",
@@ -167,6 +179,30 @@ REASON_PATTERNS: tuple[tuple[str, tuple[str, str]], ...] = (
         ),
     ),
 )
+
+
+def is_reachable_host(host: str) -> bool:
+    """False for a host no request from here could ever reach.
+
+    MEASURED 2026-10-16: nepalpolice.gov.np publishes document links to `http://192.168.12.53/`,
+    a private address on its own network. The host policy rightly discarded them, but the advice
+    attached to that finding said "add it to asset_hosts" -- which would be nonsense for an address
+    that does not exist outside their LAN. A government CMS leaking an internal host means the file
+    is unavailable at source: a fact to record, not a gap to close.
+    """
+    bare = host.split(":")[0]
+    try:
+        address = ipaddress.ip_address(bare)
+    except ValueError:
+        # A name, not an address. Only a dotted name can be resolved publicly.
+        return "." in bare
+    return not (
+        address.is_private
+        or address.is_loopback
+        or address.is_link_local
+        or address.is_reserved
+        or address.is_unspecified
+    )
 
 
 def diagnose(reason: str) -> tuple[str, str]:
@@ -304,6 +340,7 @@ def problems_for(domain: str, cov: dict) -> list[tuple[str, str, str, str, list[
             (h for h in (rejected.get("by_host") or []) if h.get("documents")),
             key=lambda h: -h["documents"],
         )
+        unreachable = [h["host"] for h in doc_hosts if not is_reachable_host(h["host"])]
         found.append((
             domain,
             f"{rejected['documents']} document link(s) discarded by the host policy",
@@ -312,6 +349,18 @@ def problems_for(domain: str, cov: dict) -> list[tuple[str, str, str, str, list[
                 "fetched; the run can still finish 'cleanly' with no PDFs at all"
             ),
             (
+                (
+                    "Do NOT add these to asset_hosts: "
+                    + ", ".join(unreachable)
+                    + " cannot be reached from outside the site's own network (a private or "
+                    "loopback address, or a bare hostname). A government CMS leaking an internal "
+                    "host into public HTML means those files are unavailable AT SOURCE, which is a "
+                    "finding to record, not a config gap to close. "
+                )
+                if unreachable
+                else ""
+            )
+            + (
                 "If one of these is a government document host, add it to that site's asset_hosts "
                 "in crawler/sites.toml and re-crawl. asset_hosts fetches documents only and does "
                 "not crawl the host's HTML, which is why it is the right key rather than "

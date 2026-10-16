@@ -298,3 +298,51 @@ def test_a_robots_reason_reaches_the_problem_list_with_its_advice():
     assert "robots.txt unavailable" in headline
     assert meaning and fix
     assert fix != crawl_info.UNKNOWN_REASON[1]
+
+
+# ------------------------------------------------- hosts no request could ever reach
+
+
+@pytest.mark.parametrize("host", ["192.168.12.53", "10.0.0.1", "172.16.0.9", "127.0.0.1",
+                                  "169.254.1.1", "0.0.0.0", "intranet", "::1"])
+def test_unreachable_hosts_are_recognised(host):
+    assert not crawl_info.is_reachable_host(host)
+
+
+@pytest.mark.parametrize("host", ["giwmscdnone.gov.np", "example.gov.np", "103.69.124.99",
+                                  "www.nepalpolice.gov.np", "8.8.8.8"])
+def test_reachable_hosts_are_recognised(host):
+    assert crawl_info.is_reachable_host(host)
+
+
+def test_a_port_does_not_confuse_the_check():
+    assert not crawl_info.is_reachable_host("192.168.12.53:8080")
+    assert crawl_info.is_reachable_host("example.gov.np:443")
+
+
+def test_a_private_document_host_is_never_recommended_for_asset_hosts():
+    # The bug this pins: nepalpolice.gov.np leaks http://192.168.12.53/ document links into public
+    # HTML, and the advice told the reader to add it to asset_hosts.
+    cov = coverage(discovery=discovery(2, [{"host": "192.168.12.53", "documents": 2}]))
+    (_, _, _, fix, _), = crawl_info.problems_for("nepalpolice.gov.np", cov)
+    assert "Do NOT add these to asset_hosts" in fix
+    assert "192.168.12.53" in fix
+    assert "unavailable AT SOURCE" in fix
+
+
+def test_a_real_cdn_still_gets_the_asset_hosts_advice():
+    cov = coverage(discovery=discovery(9, [{"host": "giwmscdnone.gov.np", "documents": 9}]))
+    (_, _, _, fix, _), = crawl_info.problems_for("ocr.gov.np", cov)
+    assert "Do NOT add these" not in fix
+    assert "add it to that site's asset_hosts" in fix
+
+
+def test_a_mix_warns_about_the_unreachable_one_and_still_advises_on_the_rest():
+    cov = coverage(discovery=discovery(5, [
+        {"host": "giwmscdnone.gov.np", "documents": 3},
+        {"host": "192.168.12.53", "documents": 2},
+    ]))
+    (_, _, _, fix, _), = crawl_info.problems_for("x.gov.np", cov)
+    assert "Do NOT add these to asset_hosts: 192.168.12.53" in fix
+    assert "giwmscdnone.gov.np" not in fix.split("If one of these")[0]
+    assert "add it to that site's asset_hosts" in fix

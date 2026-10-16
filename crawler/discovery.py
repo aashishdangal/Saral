@@ -158,3 +158,34 @@ def upgrade_scheme(url: str, our_hosts: frozenset[str] | set[str]) -> str:
         return url
     # Only the scheme changes. netloc is kept verbatim so a port or userinfo survives untouched.
     return "https://" + url[len("http://"):]
+
+
+# A host that only ever closes the connection, whose files are served by a working twin at the
+# SAME path. MEASURED 2026-10-16: giwmscdntwo.gov.np resolves (103.69.124.82) and completes a valid
+# TLS handshake, then answers every document request with RemoteDisconnected, while
+# giwmscdnone.gov.np (103.69.124.99) returns the identical path as a real document. Checked on 10 of
+# 10 failed URLs taken from four different sites' own failure samples: PDFs from 68 KB to 635 KB,
+# plus .xlsx and .docx, every one a 200 with a document content-type and none an HTML error page.
+# The CMS links documents to the dead twin, so without this rewrite those files are simply lost -
+# and they are the high-value kind (नागरिक बडापत्र citizen charters, application forms, fee tables).
+#
+# This is a mirror alias, NOT a guess at a URL: both sides are the same path on the same CDN pair,
+# and the rewrite is only ever applied to a host measured to be dead. Adding a host here without
+# that evidence would be inventing a source.
+DEAD_MIRRORS: dict[str, str] = {
+    "giwmscdntwo.gov.np": "giwmscdnone.gov.np",
+}
+
+
+def rewrite_dead_mirror(url: str, mirrors: dict[str, str] | None = None) -> str:
+    """Point a URL on a measured-dead mirror host at its working twin, same path.
+
+    Returns the url unchanged for every other host. The manifest then records the URL we really
+    fetched, which is the honest thing to store: a dead URL proves nothing and cannot be re-checked.
+    """
+    mirrors = DEAD_MIRRORS if mirrors is None else mirrors
+    parsed = urlparse(url)
+    replacement = mirrors.get(parsed.hostname or "")
+    if replacement is None:
+        return url
+    return parsed._replace(netloc=replacement).geturl()

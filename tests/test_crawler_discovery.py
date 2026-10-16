@@ -18,6 +18,7 @@ from crawler.discovery import (
     document_links,
     normalize_title,
     payload_links,
+    rewrite_dead_mirror,
     upgrade_scheme,
 )
 from crawler.items import RawResponse
@@ -377,3 +378,41 @@ def test_the_path_and_query_survive_exactly():
 def test_a_port_survives_the_upgrade():
     assert upgrade_scheme("http://ssf.gov.np:8080/x", frozenset({"ssf.gov.np"})) == (
         "https://ssf.gov.np:8080/x")
+
+
+# ------------------------------------------------- a dead CDN mirror with a working twin
+
+MIRRORS = {"dead.gov.np": "alive.gov.np"}
+
+
+def test_a_dead_mirror_host_is_pointed_at_its_twin():
+    # MEASURED 2026-10-16: giwmscdntwo.gov.np answers every document request with
+    # RemoteDisconnected while giwmscdnone.gov.np serves the identical path, 10 of 10 checked.
+    assert (rewrite_dead_mirror("https://dead.gov.np/media/files/form1.pdf", MIRRORS)
+            == "https://alive.gov.np/media/files/form1.pdf")
+
+
+def test_only_the_host_changes():
+    url = "https://dead.gov.np/a/b%20c.pdf?x=1&y=2"
+    assert rewrite_dead_mirror(url, MIRRORS) == "https://alive.gov.np/a/b%20c.pdf?x=1&y=2"
+
+
+def test_any_other_host_is_untouched():
+    for url in ("https://alive.gov.np/x.pdf", "https://other.gov.np/x.pdf", "mailto:a@b.np", ""):
+        assert rewrite_dead_mirror(url, MIRRORS) == url
+
+
+def test_the_real_mapping_points_cdntwo_at_cdnone():
+    from crawler.discovery import DEAD_MIRRORS
+
+    assert DEAD_MIRRORS == {"giwmscdntwo.gov.np": "giwmscdnone.gov.np"}
+    assert (rewrite_dead_mirror("https://giwmscdntwo.gov.np/media/files/form1_tgqtkeg.pdf")
+            == "https://giwmscdnone.gov.np/media/files/form1_tgqtkeg.pdf")
+
+
+def test_a_mirror_never_points_at_itself():
+    # A self-mapping would be a no-op that hides a real outage behind an apparent fix.
+    from crawler.discovery import DEAD_MIRRORS
+
+    for dead, alive in DEAD_MIRRORS.items():
+        assert dead != alive

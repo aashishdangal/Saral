@@ -36,6 +36,7 @@ from crawler.discovery import (
     looks_like_document,
     payload_chunks,
     payload_links,
+    rewrite_dead_mirror,
     upgrade_scheme,
 )
 from crawler.items import RawResponse
@@ -216,6 +217,7 @@ class GovSiteSpider(scrapy.Spider):
         # have already proved https works on them, because that is how the seed was fetched.
         self._our_hosts = frozenset(self.config.crawlable_hosts | set(self.config.asset_hosts))
         self._skipped_hosts: set[str] = set()
+        self._rewritten: set[str] = set()
         self.failed_urls: list[str] = []
         # Counts everything the coverage report needs. The BudgetGate middleware reaches it as
         # `crawler.spider.coverage`, and the storage pipeline tells it where the run directory is.
@@ -604,6 +606,17 @@ class GovSiteSpider(scrapy.Spider):
             # A site's own stale http:// links die on a port 80 that does not answer; upgrade
             # before the policy runs, so the host match and the request both see the real URL.
             url = upgrade_scheme(url, self._our_hosts)
+            # The CMS links its documents to a CDN twin that closes every connection; point them
+            # at the working twin, same path, before the policy and the request see the URL.
+            before = url
+            url = rewrite_dead_mirror(url)
+            if url != before and before not in self._rewritten:
+                self._rewritten.add(before)
+                self.logger.info(
+                    "Dead mirror rewritten: %s -> %s (see DEAD_MIRRORS in crawler/discovery.py)",
+                    urlparse(before).hostname,
+                    urlparse(url).hostname,
+                )
             if self._policy(url) != "skip":
                 followable.append((link, url))
             else:
