@@ -21,10 +21,64 @@ Each step links to its learning note. The planner updates this file at the end o
 > and survived — schema intact, `db.check_db` clean, 0 documents / 0 chunks, which is where it
 > already stood.
 
-**Phase 1: 21 of 35 steps done. Phase 2: 0 of 8.** Phase 3 (753 local levels + 77 DAOs) is out of
+**Phase 1: 22 of 35 steps done. Phase 2: 0 of 8.** Phase 3 (753 local levels + 77 DAOs) is out of
 scope this month by decision, not by oversight.
 
-## 011b re-crawl result, 2026-10-16/17
+## 011b is FINISHED, 2026-10-17
+
+**All five partial sites were continued to exhaustion in one 6h window.** None hit the deadline;
+every one stopped because its own frontier ran dry, and **not one request failed**:
+
+| site | before | after | gained | ended with |
+|---|---|---|---|---|
+| `nepalpolice` | 4,993 | **14,675** | +9,682 | `nothing_left_in_reconstructed_frontier` |
+| `ird` | 1,037 | **2,670** | +1,633 | `nothing_left_in_reconstructed_frontier` |
+| `mofa` | 1,032 | **2,498** | +1,466 | `nothing_left_in_reconstructed_frontier` |
+| `customs` | 1,135 | **2,109** | +974 | `nothing_left_in_reconstructed_frontier` |
+| `moest` | 1,084 | **1,206** | +122 | `nothing_left_to_fetch` |
+
+**+13,877 pages, 0 failures.** The corpus is now **32,116 pages / 4,526 documents / 36,091 MB**,
+against 18,537 pages at the start of the day. `moest` is the only one whose ending is a claim about
+the *site*: it ran on `-a resume=`, continuing Scrapy's real saved queue. The other four ran on
+`-a reconstruct_from=`, so "nothing left" means only that the frontier reassembled from stored pages
+ran dry — a page the killed process fetched but never stored could still hide a branch. That
+distinction is why `crawl-coverage.md` labels them `complete (rebuilt frontier)` rather than
+`complete`.
+
+### Two definitions of "complete", and the generated one wins
+
+This file previously said **12 of 17 sites are complete**. The generated record says **1**. Both
+were computed honestly and they measure different things:
+
+- the narrative counted a site complete when **its own report said the frontier was exhausted**;
+- `scripts/update_crawl_coverage.py` refuses to print "complete" over **any** discarded URL, and
+  counts both the depth limit and our own host policy as discards.
+
+The generated rule is the stricter and the better one, so **1 of 17 is the number to quote**
+(`election.gov.np`, the only site that discarded nothing). It is also conservative to the point of
+bluntness: the host-policy figures are dominated by off-domain links — `nepalpolice` alone "refused"
+479,722, which are overwhelmingly other `.gov.np` hosts and social media we never intended to
+crawl. Those are not missing content. Read the generated table for what each site actually
+discarded rather than the headline count.
+
+### The depth limit is now the one real gap, and it grew
+
+It is the only discard that is **our own setting** rather than a site's. Finishing these five
+tripled it, because pages we had never reached turned out to sit deep:
+
+| site | behind depth 15 |
+|---|---|
+| `mofa` | 1,840 |
+| `customs` | 599 |
+| `dofe` | 533 |
+| `ird` | 250 |
+| `opmcm` | 170 |
+| `moest` | 134 |
+
+**3,526 URLs**, up from ~1,009 before this run. `nepalpolice` is at 0: its frontier reached
+everything within the limit. Still a decision, not a bug — see the open items below.
+
+## 011b re-crawl result, 2026-10-16/17 (the earlier attempts)
 
 **The corpus is back and larger than it ever was: 18,537 unique pages, 4,467 documents, ~9.9 GB.**
 The pre-failure corpus was 1,721 MB. Live numbers are in
@@ -87,7 +141,7 @@ target service for that site, on a host we never request.
 | Area | Done | Left |
 |---|---|---|
 | Setup (001–004) | 4 / 4 | — |
-| Crawling + processing (005–011) | 17 / 18 | 011b — 12 of 17 complete; the 5 partial are being continued |
+| Crawling + processing (005–011) | 18 / 18 | — |
 | RAG (012–017) | 0 / 6 | all |
 | Website (018–024) | 0 / 7 | all |
 | Phase 2 (025–032) | 0 / 8 | all |
@@ -96,9 +150,11 @@ target service for that site, on a host we never request.
 cleared for chunking and tagged, 5,878,631 characters reduced to 371,312 after dedup) — that output
 was in `data/processed` and is gone.
 
-**Next step: finish 011b** — the 5 partial sites (`nepalpolice`, `customs`, `moest`, `mofa`,
-`ird`) are being **continued**, not re-crawled. 12 sites are done and must NOT be touched; `--only`
-is what keeps them untouched.
+**Next step: 012, chunking.** 011b is finished and nothing in the crawler is blocking it.
+
+If a site ever needs continuing again, it is a **continuation, not a recrawl** — and every site
+stopped by a deadline now wants `-a resume=`, which `scripts/run_crawls.py` picks per site by
+itself. 16 sites are finished and must NOT be touched; `--only` is what keeps them untouched.
 
 ```powershell
 .venv\Scripts\python.exe scripts\run_crawls.py --deadline 6h `
@@ -128,8 +184,8 @@ earlier estimates were wrong, and `moest` by a factor of ten:
 it in the report. A restart from the seed would instead have cost 2.8–3.1h **per site** to re-fetch
 what is already on disk, ending a 6h window with less data than it started with.
 
-**012 (chunking) is no longer blocked for want of data** — there are 18,537 pages and 4,467
-documents on disk. Two things come first by preference, not by necessity:
+**012 (chunking) is ready to start** — 32,116 pages and 4,526 documents are on disk, and
+`data/processed` is still empty. Of the two things that came first, one is done:
 
 1. ~~**The nine-CLI `processed_root()` chore.**~~ **DONE 2026-10-17**, commit `64c4907`, see
    [`011f`](learning/011f-one-run-directory-guard.md). `processing/run_paths.py` holds one shared

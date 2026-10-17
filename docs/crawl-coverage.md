@@ -14,7 +14,7 @@ no fee is publishable without the human check in [009b](learning/009b-fee-tables
 
 **Generated 2026-10-17** by `scripts/update_crawl_coverage.py`, from the files on disk. Re-run it after every crawl; do not hand-edit anything between the generated markers.
 
-**Totals on disk:** 31,713 MB across 108,996 files.
+**Totals on disk:** 36,091 MB across 136,493 files.
 
 **Phase 1 is 17 federal sites: 1 complete, 16 partial, 0 not started.** A site is called complete only when its own report says the frontier was genuinely exhausted — never because it has data.
 
@@ -23,18 +23,18 @@ no fee is publishable without the human check in [009b](learning/009b-fee-tables
 | 1 | `nepalpassport.gov.np` | passport | 151 | 53 | **partial** — 1,170 by the host policy |
 | 2 | `donidcr.gov.np` | national ID, birth/death/marriage | 992 | 433 | **partial** — 3,538 by the host policy |
 | 3 | `dotm.gov.np` | driving licence | 284 | 50 | **partial** — 1,404 by the host policy |
-| 4 | `ird.gov.np` | PAN, VAT | 1,037 | 180 | **partial** — stopped; last snapshot 5 min old, process gone |
+| 4 | `ird.gov.np` | PAN, VAT | 2,670 | 399 | **partial** — 250 past the depth limit, 19,613 by the host policy |
 | 5 | `moha.gov.np` | citizenship rules | 2,079 | 984 | **partial** — 18,028 by the host policy |
 | 6 | `ocr.gov.np` | company registration | 321 | 108 | **partial** — 1,424 by the host policy |
 | 7 | `dofe.gov.np` | labour permit | 975 | 747 | **partial** — 533 past the depth limit, 15,861 by the host policy |
 | 8 | `immigration.gov.np` | visas | 682 | 182 | **partial** — 4,207 by the host policy |
-| 9 | `mofa.gov.np` | attestation | 1,032 | 236 | **partial** — stopped; last snapshot 5 min old, process gone |
+| 9 | `mofa.gov.np` | attestation | 2,498 | 682 | **partial** — 1,840 past the depth limit, 24,301 by the host policy |
 | 10 | `nepalconsular.gov.np` | attestation | 121 | 18 | **partial** — 941 by the host policy |
-| 11 | `nepalpolice.gov.np` | police clearance | 4,993 | 4,230 | **partial** — stopped; last snapshot 5 min old, process gone |
+| 11 | `nepalpolice.gov.np` | police clearance | 14,675 | 7,284 | **partial** — 479,722 by the host policy |
 | 12 | `election.gov.np` | voter registration | 11 | 0 | **complete** |
 | 13 | `ssf.gov.np` | social security | 889 | 400 | **partial** — 8,732 by the host policy |
-| 14 | `customs.gov.np` | customs, baggage | 1,484 | 580 | **partial** — stopped; last snapshot 399 min old, process gone |
-| 15 | `moest.gov.np` | education equivalence, foreign-study NOC | 1,078 | 281 | **partial** — stopped; last snapshot 5 min old, process gone |
+| 14 | `customs.gov.np` | customs, baggage | 2,109 | 1,308 | **partial** — 599 past the depth limit, 6,136 by the host policy |
+| 15 | `moest.gov.np` | education equivalence, foreign-study NOC | 1,206 | 300 | **partial** — 134 past the depth limit, 2,180 by the host policy |
 | 16 | `mowcsc.gov.np` | social security allowance, senior citizen and disability ID | 1,201 | 961 | **partial** — 15,607 by the host policy |
 | 17 | `opmcm.gov.np` | Hello Sarkar grievances, cross-government | 1,252 | 937 | **partial** — 170 past the depth limit, 14,689 by the host policy |
 
@@ -45,18 +45,18 @@ no fee is publishable without the human check in [009b](learning/009b-fee-tables
 | `nepalpassport.gov.np` | `2026-10-16T131103Z` | 129 | 16 | 0 | 50,000 | 0 | 0 |
 | `donidcr.gov.np` | `2026-10-16T165127Z` | 670 | 308 | 0 | 50,000 | 0 | 0 |
 | `dotm.gov.np` | `2026-10-16T131103Z` | 269 | 4 | 0 | 50,000 | 0 | 0 |
-| `ird.gov.np` | `2026-10-16T165127Z` | 1,014 | 10 | 0 | 50,000 | 172 | 0 |
+| `ird.gov.np` | `2026-10-16T165127Z` | 2,647 | 10 | 0 | 50,000 | 250 | 0 |
 | `moha.gov.np` | `2026-10-16T131103Z` | 1,336 | 332 | 409 | 50,000 | 0 | 0 |
 | `ocr.gov.np` | `2026-10-16T131104Z` | 229 | 62 | 0 | 50,000 | 0 | 0 |
 | `dofe.gov.np` | `2026-10-16T165127Z` | 695 | 270 | 0 | 50,000 | 533 | 0 |
 | `immigration.gov.np` | `2026-10-16T131103Z` | 327 | 354 | 0 | 50,000 | 0 | 0 |
-| `mofa.gov.np` | `2026-10-16T165127Z` | 1,012 | 1 | 0 | 50,000 | 0 | 0 |
+| `mofa.gov.np` | `2026-10-16T165127Z` | 2,442 | 37 | 0 | 50,000 | 1,840 | 0 |
 | `nepalconsular.gov.np` | `2026-10-16T131103Z` | 94 | 15 | 0 | 50,000 | 0 | 0 |
-| `nepalpolice.gov.np` | `2026-10-16T165127Z` | 3,321 | 1,648 | 0 | 50,000 | 47 | 0 |
+| `nepalpolice.gov.np` | `2026-10-16T165127Z` | 12,374 | 1,667 | 607 | 50,000 | 0 | 0 |
 | `election.gov.np` | `2026-10-16T131103Z` | 11 | 0 | 0 | 50,000 | 0 | 0 |
 | `ssf.gov.np` | `2026-10-16T131103Z` | 482 | 292 | 115 | 50,000 | 0 | 0 |
-| `customs.gov.np` | `2026-10-16T103358Z` | 1,326 | 37 | 0 | 50,000 | 0 | 0 |
-| `moest.gov.np` | `2026-10-16T165127Z` | 994 | 56 | 0 | 50,000 | 402 | 0 |
+| `customs.gov.np` | `2026-10-16T165127Z` | 1,683 | 259 | 0 | 50,000 | 599 | 0 |
+| `moest.gov.np` | `2026-10-16T165127Z` | 1,122 | 56 | 0 | 50,000 | 134 | 0 |
 | `mowcsc.gov.np` | `2026-10-16T165127Z` | 806 | 387 | 0 | 50,000 | 0 | 0 |
 | `opmcm.gov.np` | `2026-10-16T165127Z` | 783 | 457 | 0 | 50,000 | 170 | 0 |
 
