@@ -561,6 +561,19 @@ def main(argv: list[str] | None = None) -> int:
     log_dir = REPO / "logs" / f"crawl-{stamp}"
     log_dir.mkdir(parents=True, exist_ok=True)
     print(f"logs: {log_dir}")
+    if args.reconstruct_from:
+        # Measured twice on 2026-10-17: this silence was read as a hang and answered with
+        # Ctrl+C, which on Windows reaches the whole console process group and killed all
+        # five spiders, not just this launcher. A reconstructing spider replays every stored
+        # page through parse() before its first request and prints nothing here while it does.
+        print(
+            "\nEach site rebuilds its frontier from the pages already stored BEFORE it makes\n"
+            "its first request, and prints nothing to this window while it does. Expect some\n"
+            "minutes of silence (nepalpolice.gov.np replays about 5,000 pages). Not a hang.\n"
+            "DO NOT press Ctrl+C here: it reaches every spider, not just this launcher, and\n"
+            "a killed spider cannot be resumed. Watch progress from ANOTHER window:\n"
+            f"    Get-Content {log_dir}\\<site>.log -Tail 20 -Wait\n"
+        )
 
     ends_at = time.monotonic() + deadline_seconds
     results: dict[str, tuple[int, Path]] = {}
