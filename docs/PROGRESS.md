@@ -87,7 +87,7 @@ target service for that site, on a host we never request.
 | Area | Done | Left |
 |---|---|---|
 | Setup (001–004) | 4 / 4 | — |
-| Crawling + processing (005–011) | 17 / 18 | 011b — 12 of 17 sites complete, 5 partial |
+| Crawling + processing (005–011) | 17 / 18 | 011b — 12 of 17 complete; the 5 partial are being continued |
 | RAG (012–017) | 0 / 6 | all |
 | Website (018–024) | 0 / 7 | all |
 | Phase 2 (025–032) | 0 / 8 | all |
@@ -96,28 +96,68 @@ target service for that site, on a host we never request.
 cleared for chunking and tagged, 5,878,631 characters reduced to 371,312 after dedup) — that output
 was in `data/processed` and is gone.
 
-**Next step: finish 011b** — the 5 partial sites need one more run (`nepalpolice`, `customs`,
-`moest`, `mofa`, `ird`), with `scripts/run_crawls.py --only <those five>`. 12 sites are done and must
-NOT be re-crawled; `--only` is what keeps them untouched.
+**Next step: finish 011b** — the 5 partial sites (`nepalpolice`, `customs`, `moest`, `mofa`,
+`ird`) are being **continued**, not re-crawled. 12 sites are done and must NOT be touched; `--only`
+is what keeps them untouched.
+
+```powershell
+.venv\Scripts\python.exe scripts\run_crawls.py --deadline 6h `
+    --reconstruct-from 2026-10-16T165127Z `
+    --only nepalpolice.gov.np customs.gov.np ird.gov.np mofa.gov.np moest.gov.np
+```
+
+**Run `2026-10-16T165127Z` is the one to continue for all five**, and not because it is the newest.
+For `nepalpolice` an older run shows 7,929 manifest rows against its 4,993 — but 3,965 of those are
+`www.` twins of the same paths, so the newer run has *more* real pages (4,993 against ~3,995). For
+`customs` the older run genuinely holds ~300 more unique pages and is still the wrong one: it
+predates `DEAD_MIRRORS`, so every document it linked to the dead CDN twin failed. Verified before
+use: rows == distinct URLs and zero `www.` hostnames on all five.
+
+Measured outstanding URLs, from `python -m crawler.frontier` (which writes nothing) — two of the
+earlier estimates were wrong, and `moest` by a factor of ten:
+
+| site | outstanding | delay | time |
+|---|---|---|---|
+| `nepalpolice` | 9,668 | 2s | ~5.4h, the constraint |
+| `mofa` | 1,133 | 10s | ~3.1h |
+| `ird` | 789 | 10s | ~2.2h |
+| `customs` | 515 | 10s | ~1.4h, should complete |
+| `moest` | 46 | 10s | ~7m, should complete |
+
+`moest`'s believed 442 was its *depth-limit drop* count (402), a different number that sits beside
+it in the report. A restart from the seed would instead have cost 2.8–3.1h **per site** to re-fetch
+what is already on disk, ending a 6h window with less data than it started with.
 
 **012 (chunking) is no longer blocked for want of data** — there are 18,537 pages and 4,467
 documents on disk. Two things come first by preference, not by necessity:
 
-1. **The nine-CLI `processed_root()` chore.** `ocr_run`, `preeti_run`, `routing_run`, `tables_run`,
-   `unicode_damage_run`, `extract_run`, `extract_docs_run`, `classify_run` and `dedup_run` take only
-   `<domain>/<run>` from their path argument and silently write under the configured root; one
-   rewrote real output while pointed at a scratch copy during 010b. Processing this corpus means
-   running all nine, and there is no second copy of it. One shared helper beside `processed_root()`,
-   one commit, one test.
-2. **Decide the depth limit**, since it is the one gap that is our own choice (above).
+1. ~~**The nine-CLI `processed_root()` chore.**~~ **DONE 2026-10-17**, commit `64c4907`, see
+   [`011f`](learning/011f-one-run-directory-guard.md). `processing/run_paths.py` holds one shared
+   guard and all nine go through it; each now refuses a run directory it would neither read nor
+   write, with exit 1 and both acceptable paths named. Eight of the nine already had a check and it
+   was the wrong one — it caught a misconfigured root and missed a scratch copy, which is exactly
+   the 010b case. `classify_run` and `dedup_run` had none at all.
+2. **Decide the depth limit**, since it is the one gap that is our own choice (above). Still open.
 
-**Open follow-up (`chore:`, not yet done).** Nine CLIs take only `<domain>/<run>` from their
-run-directory argument and silently work under the configured processed root: `ocr_run`,
-`preeti_run`, `routing_run`, `tables_run`, `unicode_damage_run`, `extract_run`, `extract_docs_run`,
-`classify_run` and `dedup_run`. Testing hit this on 010b, where the CLI rewrote the real output while
-pointed at a scratch copy. `metadata_run` now refuses such a path. Review's advice: add **one** shared
-helper next to `processed_root()` in `classify_run.py` and apply it to all nine in a single commit
-with one test — not nine piecemeal edits, and not folded into step 011 or 012.
+**That follow-up is closed** (`64c4907`). All nine CLIs and `metadata_run` now refuse a run
+directory that is neither the raw run nor the processed one. The guard lives in
+`processing/run_paths.py` rather than in `classify_run.py` as review suggested, because
+`ExtractionError` had to move there too: a path check should not import an HTML extractor to report
+a bad path, and a guard raising a class defined in `extract_run` would have made the two modules
+import each other. `extract_run` re-exports the name, so the eighteen existing imports are
+untouched.
+
+**Launcher work done alongside it** (`26294e6`, `d0931e6`, `3d9ea0f`, see
+[`011e`](learning/011e-continuing-a-killed-crawl.md)). `scripts/run_crawls.py` could only start a
+crawl from the seed, so continuing the five partial sites meant hand-written `scrapy` commands that
+threw away the lane computation keeping two sites off one shared host. It now takes
+`--reconstruct-from <run>` and works out **per site** whether that means `-a resume=` (its queue was
+saved) or `-a reconstruct_from=` (it was hard-killed), because the two are not interchangeable and
+passing the wrong one kills that spider in seconds while the launch still looks healthy. Both
+lessons behind that are in the note: a 60s run used to *validate* `reconstruct_from` closed one site
+gracefully and thereby made it resumable instead, and the launcher's silence during the frontier
+replay was twice read as a hang and answered with Ctrl+C, which on Windows reaches every spider in
+the console process group.
 
 **Blocked on a human, not on code.** No amount of further coding resolves these:
 - The two `नागरिक बडापत्र` PDFs must be compared by eye. They score Jaccard 0.278 on their OCR
