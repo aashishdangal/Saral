@@ -16,10 +16,10 @@ import json
 import sys
 from pathlib import Path
 
-from processing.classify_run import processed_root
 from processing.extract_docs_run import INDEX_NAME
 from processing.extract_run import ExtractionError, previous_hashes, write_index
 from processing.routing import route_document
+from processing.run_paths import processed_root, resolve_out_dir
 from processing.unicode_damage_run import SIDECAR_NAME as DAMAGE_SIDECAR_NAME
 from processing.unicode_damage_run import record_text
 
@@ -39,11 +39,9 @@ def route_record(path: Path, damage: dict) -> dict:
         raise ExtractionError(f"cannot read record {path}: {type(exc).__name__}: {exc}") from exc
 
 
-def run(run_dir: Path, out_root: Path | None = None) -> Path:
+def run(run_dir: Path, out_root: Path | None = None, raw_root_dir: Path | None = None) -> Path:
     run_dir = run_dir.resolve()
-    out_dir = ((out_root or processed_root()) / run_dir.parent.name / run_dir.name).resolve()
-    if out_dir == run_dir or run_dir in out_dir.parents:
-        raise ExtractionError(f"refusing to write inside the raw run directory: {out_dir}")
+    out_dir = resolve_out_dir(run_dir, out_root or processed_root(), raw_root_dir)
     text_dir = out_dir / "text"
     hashes = sorted(previous_hashes(text_dir / INDEX_NAME))
     if not hashes:

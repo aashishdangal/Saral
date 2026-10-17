@@ -305,7 +305,9 @@ def write_inputs(processed: Path, records: list[dict], *, with_damage: bool = Tr
 
 
 def run_cli(tmp_path: Path, processed: Path) -> Path:
-    return routing_run.run(tmp_path / "raw" / DOMAIN / RUN, out_root=processed)
+    return routing_run.run(
+        tmp_path / "raw" / DOMAIN / RUN, out_root=processed, raw_root_dir=tmp_path / "raw"
+    )
 
 
 def test_cli_writes_a_sidecar_keyed_by_hash_and_leaves_records_alone(tmp_path):

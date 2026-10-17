@@ -23,7 +23,6 @@ import json
 import sys
 from pathlib import Path
 
-from processing.classify_run import processed_root
 from processing.dedup import (
     REASON_OCR_MISSING,
     REASON_PREETI_MISSING,
@@ -41,6 +40,7 @@ from processing.extract_run import (
     previous_hashes,
     write_index,
 )
+from processing.run_paths import processed_root, resolve_out_dir
 from processing.site_rules import (
     DEFAULT_RULES_PATH,
     DedupSettings,
@@ -180,9 +180,10 @@ def run(
     run_dir: Path,
     out_root: Path | None = None,
     settings: DedupSettings | None = None,
+    raw_root_dir: Path | None = None,
 ) -> Path:
     run_dir = run_dir.resolve()
-    out_dir = ((out_root or processed_root()) / run_dir.parent.name / run_dir.name).resolve()
+    out_dir = resolve_out_dir(run_dir, out_root or processed_root(), raw_root_dir)
     settings = settings or load_dedup_settings(run_dir.parent.name)
     text_dir = out_dir / "text"
     if not (text_dir / HTML_INDEX_NAME).is_file():
@@ -292,8 +293,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--rules", type=Path, default=DEFAULT_RULES_PATH)
     args = parser.parse_args(argv)
     try:
-        domain = args.run_dir.resolve().parent.name
-        plan_path = run(args.run_dir, settings=load_dedup_settings(domain, args.rules))
+        run_dir = args.run_dir.resolve()
+        # Checked here too, because load_dedup_settings() is evaluated before run() would reach
+        # the guard and would otherwise answer a path mistake with a config complaint.
+        resolve_out_dir(run_dir, processed_root())
+        settings = load_dedup_settings(run_dir.parent.name, args.rules)
+        plan_path = run(run_dir, settings=settings)
     except (ExtractionError, SiteConfigError, FileNotFoundError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1

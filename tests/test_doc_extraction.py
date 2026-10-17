@@ -349,7 +349,7 @@ def doc_index(out_root: Path) -> list[dict]:
 
 def test_cli_one_record_per_kept_document_and_skipped_file_is_absent(tmp_path):
     raw, out_root, rules = build_run_with_documents(tmp_path)
-    extract_docs_run.run(raw, rules, out_root)
+    extract_docs_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
     index = doc_index(out_root)
     assert sorted(r["kind"] for r in index) == ["docx", "pdf"]
     assert not any(r["url"].endswith("staff.doc") for r in index)
@@ -371,9 +371,9 @@ def test_cli_one_record_per_kept_document_and_skipped_file_is_absent(tmp_path):
 
 def test_cli_is_idempotent_byte_for_byte(tmp_path):
     raw, out_root, rules = build_run_with_documents(tmp_path)
-    extract_docs_run.run(raw, rules, out_root)
+    extract_docs_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
     before = {p.name: p.read_bytes() for p in text_dir_of(out_root).iterdir()}
-    extract_docs_run.run(raw, rules, out_root)
+    extract_docs_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
     assert {p.name: p.read_bytes() for p in text_dir_of(out_root).iterdir()} == before
 
 
@@ -381,13 +381,13 @@ def test_running_documents_then_html_keeps_all_document_records(tmp_path):
     """Regression for the 007a/007b integration hazard: 007a used to delete every <sha>.json in
     text/ that was not in its own set, which silently erased the document records."""
     raw, out_root, rules = build_run_with_documents(tmp_path)
-    extract_docs_run.run(raw, rules, out_root)
+    extract_docs_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
     doc_files = {f"{r['body_sha256']}.json" for r in doc_index(out_root)}
     assert len(doc_files) == 2
     before = {name: (text_dir_of(out_root) / name).read_bytes() for name in doc_files}
 
-    extract_run.run(raw, rules, out_root)  # 007a, twice, to exercise first run and re-run
-    extract_run.run(raw, rules, out_root)
+    extract_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)  # 007a, twice, to exercise first run and re-run
+    extract_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
 
     for name in doc_files:
         assert (text_dir_of(out_root) / name).read_bytes() == before[name]
@@ -397,16 +397,16 @@ def test_running_documents_then_html_keeps_all_document_records(tmp_path):
 
 def test_running_html_then_documents_keeps_all_html_records(tmp_path):
     raw, out_root, rules = build_run_with_documents(tmp_path)
-    extract_run.run(raw, rules, out_root)
+    extract_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
     html_files = {p.name for p in text_dir_of(out_root).glob("*.json") if len(p.stem) == 64}
     assert html_files  # otherwise the final assertion would pass vacuously
-    extract_docs_run.run(raw, rules, out_root)
+    extract_docs_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
     assert html_files <= {p.name for p in text_dir_of(out_root).iterdir()}
 
 
 def test_documents_run_removes_only_files_its_own_index_listed(tmp_path):
     raw, out_root, rules = build_run_with_documents(tmp_path)
-    extract_docs_run.run(raw, rules, out_root)
+    extract_docs_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
     text_dir = text_dir_of(out_root)
     gone = text_dir / ("d" * 64 + ".json")
     gone.write_text("{}", encoding="utf-8")
@@ -414,7 +414,7 @@ def test_documents_run_removes_only_files_its_own_index_listed(tmp_path):
     foreign.write_text("{}", encoding="utf-8")
     with (text_dir / extract_docs_run.INDEX_NAME).open("a", encoding="utf-8", newline="") as handle:
         handle.write(json.dumps({"body_sha256": "d" * 64}) + "\n")
-    extract_docs_run.run(raw, rules, out_root)
+    extract_docs_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
     assert not gone.exists() and foreign.exists()
 
 
@@ -425,20 +425,22 @@ def test_cli_raises_when_a_kept_document_type_has_no_reader(tmp_path):
     lines[-1] = json.dumps({"url": f"https://{DOMAIN}/uploads/staff.doc", "label": "keep_service", "reason": "x"})
     class_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     with pytest.raises(extract_run.ExtractionError, match="unsupported type"):
-        extract_docs_run.run(raw, rules, out_root)
+        extract_docs_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
 
 
 def test_cli_raises_when_a_kept_file_is_missing_on_disk(tmp_path):
     raw, out_root, rules = build_run_with_documents(tmp_path)
     (raw / f"{'a' * 64}.pdf").unlink()
     with pytest.raises(extract_run.ExtractionError, match="missing on disk"):
-        extract_docs_run.run(raw, rules, out_root)
+        extract_docs_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
 
 
 def test_cli_refuses_to_write_inside_the_raw_run(tmp_path):
     raw, _, rules = build_run_with_documents(tmp_path)
     with pytest.raises(extract_run.ExtractionError, match="raw run directory"):
-        extract_docs_run.run(raw, rules, out_root=raw.parent.parent)
+        extract_docs_run.run(
+            raw, rules, out_root=raw.parent.parent, raw_root_dir=raw.parent.parent
+        )
 
 
 def test_cli_records_suspect_encoding_flag_and_reasons(tmp_path):
@@ -454,7 +456,7 @@ def test_cli_records_suspect_encoding_flag_and_reasons(tmp_path):
             row["title_hint"] = "राहदानी ऐन"
     manifest.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
 
-    extract_docs_run.run(raw, rules, out_root)
+    extract_docs_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
     by_sha = {r["body_sha256"]: r for r in doc_index(out_root)}
     assert by_sha["a" * 64]["flags"] == ["suspect_encoding"]
     assert by_sha["a" * 64]["suspect_reasons"] == ["title_is_devanagari_but_text_is_latin"]
@@ -491,7 +493,7 @@ def test_crash_after_stale_deletion_does_not_orphan_stale_files(tmp_path, monkey
     """The index must be replaced LAST. If the run dies between deleting and indexing, the old
     index must still list the files, so the next run can finish the job."""
     raw, out_root, rules = build_run_with_documents(tmp_path)
-    extract_docs_run.run(raw, rules, out_root)
+    extract_docs_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
     text_dir = text_dir_of(out_root)
     gone = text_dir / ("d" * 64 + ".json")
     gone.write_text("{}", encoding="utf-8")
@@ -503,11 +505,11 @@ def test_crash_after_stale_deletion_does_not_orphan_stale_files(tmp_path, monkey
 
     monkeypatch.setattr(extract_docs_run, "write_index", boom)
     with pytest.raises(OSError):
-        extract_docs_run.run(raw, rules, out_root)
+        extract_docs_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
     monkeypatch.undo()
     # The old index (listing "d...") survived the crash, so the next run is not blind to it.
     assert "d" * 64 in extract_run.previous_hashes(text_dir / extract_docs_run.INDEX_NAME)
-    extract_docs_run.run(raw, rules, out_root)
+    extract_docs_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
     assert not gone.exists()
 
 
@@ -518,4 +520,4 @@ def test_collision_with_another_extractors_record_raises(tmp_path):
     # Pretend 007a already owns the hash that a document record is about to be written to.
     (text_dir / "index.jsonl").write_text(json.dumps({"body_sha256": "a" * 64}) + "\n", encoding="utf-8")
     with pytest.raises(extract_run.ExtractionError, match="collide"):
-        extract_docs_run.run(raw, rules, out_root)
+        extract_docs_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)

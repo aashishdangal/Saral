@@ -513,7 +513,12 @@ class Workspace:
         routes_path.write_text(json.dumps(routes, ensure_ascii=False), encoding="utf-8")
 
     def run(self, **kwargs) -> list[dict]:
-        return ocr_run.run(self.run_dir, out_root=self.out_root, **kwargs)
+        return ocr_run.run(
+            self.run_dir,
+            out_root=self.out_root,
+            raw_root_dir=self.run_dir.parent.parent,
+            **kwargs,
+        )
 
     def read(self, name: str) -> str:
         return (self.out_dir / "ocr" / name).read_text(encoding="utf-8")
@@ -699,7 +704,12 @@ def test_missing_toolchain_fails_before_any_work(ws, monkeypatch):
 
 def test_refuses_to_write_inside_the_raw_run_directory(ws):
     with pytest.raises(ExtractionError, match="raw run directory"):
-        ocr_run.run(ws.run_dir, out_root=ws.run_dir.parent.parent)  # puts out_dir == run_dir
+        # out_root = tmp/raw puts out_dir on the raw run itself.
+        ocr_run.run(
+            ws.run_dir,
+            out_root=ws.run_dir.parent.parent,
+            raw_root_dir=ws.run_dir.parent.parent,
+        )
 
 
 def test_report_states_the_caveats_and_lists_failures_and_empty_pages(ws, capsys):

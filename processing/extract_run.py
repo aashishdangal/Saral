@@ -18,7 +18,7 @@ import statistics
 import sys
 from pathlib import Path
 
-from processing.classify_run import processed_root, read_manifest
+from processing.classify_run import read_manifest
 from processing.extract_html import (
     chrome_blocks,
     document_frequency,
@@ -29,6 +29,11 @@ from processing.extract_html import (
     to_segments,
 )
 from processing.filtering import content_kind
+from processing.run_paths import (
+    ExtractionError,
+    processed_root,
+    resolve_out_dir,
+)
 from processing.site_rules import (
     DEFAULT_RULES_PATH,
     SiteConfigError,
@@ -96,10 +101,6 @@ def delete_stale(text_dir: Path, previous: set[str], current: set[str]) -> None:
             stale.unlink()
 
 
-class ExtractionError(RuntimeError):
-    """The inputs do not reconcile or the settings do not fit; nothing should be trusted."""
-
-
 # Sidecar names shared by the steps that read 008c's routes and write per-route record folders
 # (ocr/, preeti/). Defined once here so no step can drift to a different spelling.
 ROUTES_NAME = "routes.json"  # written by 008c under quality/
@@ -124,14 +125,14 @@ def run(
     rules_path: Path = DEFAULT_RULES_PATH,
     out_root: Path | None = None,
     show: str | None = None,
+    raw_root_dir: Path | None = None,
 ) -> Path:
     run_dir = run_dir.resolve()
     domain = run_dir.parent.name
+    # Before the config lookup: a wrong path must be reported as a wrong path, not as a missing
+    # rules table for whatever domain name happened to be in it.
+    out_dir = resolve_out_dir(run_dir, out_root or processed_root(), raw_root_dir)
     settings = load_extraction_settings(domain, rules_path)
-    out_dir = ((out_root or processed_root()) / domain / run_dir.name).resolve()
-    if out_dir == run_dir or run_dir in out_dir.parents:
-        # Output inside the raw run would modify data/raw/, which is never allowed.
-        raise ExtractionError(f"refusing to write inside the raw run directory: {out_dir}")
     rows = read_manifest(run_dir)
     classes = read_classification(out_dir / "classification.jsonl")
     # classification.jsonl is 1:1 with the manifest, in order (step 006 enforces it).

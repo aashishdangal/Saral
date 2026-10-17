@@ -510,7 +510,10 @@ def make_run(processed: Path) -> Path:
 def run_cli(tmp_path: Path, settings: DedupSettings = SETTINGS) -> Path:
     # The run directory is only used for its <domain>/<run> name; the data is read from `processed`.
     return dedup_run.run(
-        tmp_path / "raw" / DOMAIN / RUN, out_root=tmp_path / "processed", settings=settings
+        tmp_path / "raw" / DOMAIN / RUN,
+        out_root=tmp_path / "processed",
+        settings=settings,
+        raw_root_dir=tmp_path / "raw",
     )
 
 
@@ -629,6 +632,8 @@ def test_cli_excludes_an_unrouted_document_and_says_so_loudly(tmp_path, capsys):
 def cli_exit_code(tmp_path: Path, monkeypatch) -> int:
     """Run dedup_run.main against the fake run, with the real config lookups pointed at tmp_path."""
     monkeypatch.setattr(dedup_run, "processed_root", lambda: tmp_path / "processed")
+    # main() takes no roots, and the run-directory guard checks the raw one too.
+    monkeypatch.setenv("SARAL_RAW_DIR", str(tmp_path / "raw"))
     monkeypatch.setattr(dedup_run, "load_dedup_settings", lambda *args, **kwargs: SETTINGS)
     return dedup_run.main([str(tmp_path / "raw" / DOMAIN / RUN)])
 

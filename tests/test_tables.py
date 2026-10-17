@@ -360,7 +360,7 @@ def fake_pdf(monkeypatch):
 
 
 def run_cli(tmp_path: Path, run_dir: Path) -> list[dict]:
-    return tables_run.run(run_dir, out_root=tmp_path / "processed")
+    return tables_run.run(run_dir, out_root=tmp_path / "processed", raw_root_dir=tmp_path / "raw")
 
 
 def test_run_writes_a_record_and_index_and_skips_a_document_without_tables(
@@ -441,7 +441,7 @@ def test_tables_that_no_longer_match_007b_are_refused(tmp_path, fake_pdf):
 def test_refuses_to_write_inside_the_raw_run_dir(tmp_path, fake_pdf):
     run_dir = make_tree(tmp_path, {SHA: route()}, {SHA: SOURCE})
     with pytest.raises(ExtractionError, match="raw run directory"):
-        tables_run.run(run_dir, out_root=tmp_path / "raw")
+        tables_run.run(run_dir, out_root=tmp_path / "raw", raw_root_dir=tmp_path / "raw")
 
 
 def test_emptied_routes_does_not_delete_existing_records(tmp_path, fake_pdf):

@@ -22,7 +22,6 @@ import json
 import sys
 from pathlib import Path
 
-from processing.classify_run import processed_root
 from processing.extract_run import (
     ROUTES_NAME,
     SIDECAR_INDEX_NAME,
@@ -40,6 +39,7 @@ from processing.ocr import (
     ocr_pdf,
     record_is_current,
 )
+from processing.run_paths import processed_root, resolve_out_dir
 
 _HEAVY = ("pages",)  # the index keeps everything except the page texts
 
@@ -111,12 +111,15 @@ def existing_record(path: Path) -> object:
         return None
 
 
-def run(run_dir: Path, out_root: Path | None = None, force: bool = False) -> list[dict]:
+def run(
+    run_dir: Path,
+    out_root: Path | None = None,
+    force: bool = False,
+    raw_root_dir: Path | None = None,
+) -> list[dict]:
     """OCR what is not done yet; return one record per routed document, in work-list order."""
     run_dir = run_dir.resolve()
-    out_dir = ((out_root or processed_root()) / run_dir.parent.name / run_dir.name).resolve()
-    if out_dir == run_dir or run_dir in out_dir.parents:
-        raise ExtractionError(f"refusing to write inside the raw run directory: {out_dir}")
+    out_dir = resolve_out_dir(run_dir, out_root or processed_root(), raw_root_dir)
     work = work_list(out_dir / "quality")
     ocr_dir = out_dir / "ocr"
     ocr_dir.mkdir(parents=True, exist_ok=True)

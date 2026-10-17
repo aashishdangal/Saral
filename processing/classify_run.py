@@ -11,21 +11,14 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 
 from processing.filtering import Signals, classify_all, content_kind, html_signals
+from processing.run_paths import RunDirError, processed_root, resolve_out_dir
 from processing.site_rules import DEFAULT_RULES_PATH, SiteConfigError, load_site_rules
-
-
-def processed_root() -> Path:
-    configured = os.getenv("SARAL_PROCESSED_DIR")
-    if configured:
-        return Path(configured)
-    return Path(__file__).resolve().parent.parent / "data" / "processed"
 
 
 def read_manifest(run_dir: Path) -> list[dict]:
@@ -62,9 +55,16 @@ def summarize(records: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def run(run_dir: Path, rules_path: Path = DEFAULT_RULES_PATH, out_root: Path | None = None) -> Path:
+def run(
+    run_dir: Path,
+    rules_path: Path = DEFAULT_RULES_PATH,
+    out_root: Path | None = None,
+    raw_root_dir: Path | None = None,
+) -> Path:
     run_dir = run_dir.resolve()
     domain = run_dir.parent.name
+    # Checked before any file is read: this is the step every later one inherits its paths from.
+    out_dir = resolve_out_dir(run_dir, out_root or processed_root(), raw_root_dir)
     site = load_site_rules(domain, rules_path)
     rows = read_manifest(run_dir)
 
@@ -79,7 +79,6 @@ def run(run_dir: Path, rules_path: Path = DEFAULT_RULES_PATH, out_root: Path | N
     if [r["url"] for r in records] != [row["url"] for row in rows]:
         raise RuntimeError("classification records are not in manifest order")
 
-    out_dir = (out_root or processed_root()) / domain / run_dir.name
     out_dir.mkdir(parents=True, exist_ok=True)
     out_path = out_dir / "classification.jsonl"
     text = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records)
@@ -162,7 +161,7 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
     try:
         run(args.run_dir, args.rules)
-    except (CalibrationError, SiteConfigError) as exc:
+    except (CalibrationError, RunDirError, SiteConfigError) as exc:
         # Output was written (for calibration errors) but must not be trusted: exit non-zero.
         print(f"ERROR: {exc}", file=sys.stderr)
         sys.exit(1)

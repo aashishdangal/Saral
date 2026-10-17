@@ -308,7 +308,9 @@ def test_cli_writes_a_sidecar_keyed_by_hash_and_leaves_records_alone(tmp_path):
     record_file = processed / DOMAIN / RUN / "text" / f"{'a' * 64}.json"
     before = record_file.read_bytes()
 
-    sidecar = unicode_damage_run.run(tmp_path / "raw" / DOMAIN / RUN, out_root=processed)
+    sidecar = unicode_damage_run.run(
+        tmp_path / "raw" / DOMAIN / RUN, out_root=processed, raw_root_dir=tmp_path / "raw"
+    )
 
     assert sidecar == (processed / DOMAIN / RUN / "quality" / "unicode_damage.json").resolve()
     data = json.loads(sidecar.read_text(encoding="utf-8"))
@@ -323,9 +325,11 @@ def test_cli_writes_a_sidecar_keyed_by_hash_and_leaves_records_alone(tmp_path):
 def test_cli_second_run_is_byte_identical(tmp_path):
     processed = tmp_path / "processed"
     write_document_records(processed, [document("a" * 64, "pdf", SEVERE)])
-    first = unicode_damage_run.run(tmp_path / "raw" / DOMAIN / RUN, out_root=processed).read_bytes()
+    first = unicode_damage_run.run(
+        tmp_path / "raw" / DOMAIN / RUN, out_root=processed, raw_root_dir=tmp_path / "raw"
+    ).read_bytes()
     second = unicode_damage_run.run(
-        tmp_path / "raw" / DOMAIN / RUN, out_root=processed
+        tmp_path / "raw" / DOMAIN / RUN, out_root=processed, raw_root_dir=tmp_path / "raw"
     ).read_bytes()
     assert first == second
 
@@ -333,13 +337,17 @@ def test_cli_second_run_is_byte_identical(tmp_path):
 def test_cli_without_007b_output_fails_loudly(tmp_path):
     (tmp_path / "processed" / DOMAIN / RUN / "text").mkdir(parents=True)
     with pytest.raises(ExtractionError, match="step 007b"):
-        unicode_damage_run.run(tmp_path / "raw" / DOMAIN / RUN, out_root=tmp_path / "processed")
+        unicode_damage_run.run(
+            tmp_path / "raw" / DOMAIN / RUN, out_root=tmp_path / "processed", raw_root_dir=tmp_path / "raw"
+        )
 
 
 def test_cli_report_prints_the_floor_and_the_partial_asymmetry(tmp_path, capsys):
     processed = tmp_path / "processed"
     write_document_records(processed, [document("b" * 64, "docx", PARTIAL)])
-    unicode_damage_run.run(tmp_path / "raw" / DOMAIN / RUN, out_root=processed)
+    unicode_damage_run.run(
+        tmp_path / "raw" / DOMAIN / RUN, out_root=processed, raw_root_dir=tmp_path / "raw"
+    )
     out = capsys.readouterr().out
     assert "ratio did NOT fire" in out
     assert "NOT 'verified clean'" in out
@@ -356,7 +364,9 @@ def test_cli_names_the_offending_record_instead_of_a_traceback(tmp_path, bad_con
     broken = processed / DOMAIN / RUN / "text" / f"{'a' * 64}.json"
     broken.write_text(bad_content, encoding="utf-8")
     with pytest.raises(ExtractionError, match=("a" * 64) + r"\.json"):
-        unicode_damage_run.run(tmp_path / "raw" / DOMAIN / RUN, out_root=processed)
+        unicode_damage_run.run(
+            tmp_path / "raw" / DOMAIN / RUN, out_root=processed, raw_root_dir=tmp_path / "raw"
+        )
     assert not (processed / DOMAIN / RUN / "quality").exists()  # nothing half-written
 
 
@@ -365,4 +375,6 @@ def test_cli_names_a_record_that_the_index_lists_but_is_missing(tmp_path):
     write_document_records(processed, [document("a" * 64, "pdf", HEALTHY)])
     (processed / DOMAIN / RUN / "text" / f"{'a' * 64}.json").unlink()
     with pytest.raises(ExtractionError, match=("a" * 64) + r"\.json"):
-        unicode_damage_run.run(tmp_path / "raw" / DOMAIN / RUN, out_root=processed)
+        unicode_damage_run.run(
+            tmp_path / "raw" / DOMAIN / RUN, out_root=processed, raw_root_dir=tmp_path / "raw"
+        )

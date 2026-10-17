@@ -316,7 +316,7 @@ def load_index(out_root):
 
 def test_cli_removes_chrome_reconciles_flags_and_is_idempotent(tmp_path):
     raw, out_root, rules = build_run(tmp_path, synthetic_pages())
-    extract_run.run(raw, rules, out_root)
+    extract_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
     index = load_index(out_root)
 
     assert len(index) == 14  # 12 services + tiny + shell; the skipped news page is not extracted
@@ -342,7 +342,7 @@ def test_cli_removes_chrome_reconciles_flags_and_is_idempotent(tmp_path):
     assert by_url["0"]["char_count"] == len(f"{LONG_ANSWER} Variant 0.")
 
     before = {p.name: p.read_bytes() for p in text_dir.iterdir()}
-    extract_run.run(raw, rules, out_root)
+    extract_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
     assert {p.name: p.read_bytes() for p in text_dir.iterdir()} == before
 
 
@@ -353,7 +353,7 @@ def test_cli_writes_shared_blocks_file_for_dedup(tmp_path):
         html = f"<html><body><nav>{MENU}</nav>{faq}<p>Own {i}</p></body></html>"
         pages.append((f"/p/{i}", html, "keep_service"))
     raw, out_root, rules = build_run(tmp_path, pages)
-    extract_run.run(raw, rules, out_root)
+    extract_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
     doc = json.loads((out_root / DOMAIN / RUN / "text" / "shared_blocks.json").read_text("utf-8"))
     assert [b["text"] for b in doc["blocks"]] == ["Whole FAQ answer text repeated on most pages."]
     block = doc["blocks"][0]
@@ -370,19 +370,19 @@ def test_cli_fails_when_a_block_sits_near_the_chrome_threshold(tmp_path):
         pages.append((f"/p/{i}", html, "keep_service"))
     raw, out_root, rules = build_run(tmp_path, pages)
     with pytest.raises(extract_run.ExtractionError, match="within 0.05"):
-        extract_run.run(raw, rules, out_root)
+        extract_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
 
 
 def test_cli_fails_when_chrome_block_count_deviates(tmp_path):
     raw, out_root, rules = build_run(tmp_path, synthetic_pages())
     rules.write_text(SETTINGS_TOML.replace("expected_chrome_blocks = 1", "expected_chrome_blocks = 50"))
     with pytest.raises(extract_run.ExtractionError, match="chrome blocks, expected"):
-        extract_run.run(raw, rules, out_root)
+        extract_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
 
 
 def test_failed_run_keeps_previous_output_and_only_deletes_its_own_files(tmp_path):
     raw, out_root, rules = build_run(tmp_path, synthetic_pages())
-    extract_run.run(raw, rules, out_root)
+    extract_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
     text_dir = out_root / DOMAIN / RUN / "text"
     first = {p.name: p.read_bytes() for p in text_dir.iterdir()}
     hand_placed = text_dir / "notes.json"
@@ -400,11 +400,11 @@ def test_failed_run_keeps_previous_output_and_only_deletes_its_own_files(tmp_pat
     # A failing run (guard fires before any write) must leave everything as it was.
     rules.write_text(SETTINGS_TOML.replace("expected_chrome_blocks = 1", "expected_chrome_blocks = 50"))
     with pytest.raises(extract_run.ExtractionError):
-        extract_run.run(raw, rules, out_root)
+        extract_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
     assert stale.exists() and {p.name for p in text_dir.iterdir()} >= set(first)
     # A good run removes the stale own-pattern file but never the hand-placed one.
     rules.write_text(SETTINGS_TOML)
-    extract_run.run(raw, rules, out_root)
+    extract_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
     assert not stale.exists() and hand_placed.exists() and foreign.exists()
 
 
@@ -412,21 +412,24 @@ def test_cli_refuses_to_write_inside_the_raw_run(tmp_path):
     raw, _, rules = build_run(tmp_path, synthetic_pages())
     # out_root/<domain>/<run> resolves to the raw run itself.
     with pytest.raises(extract_run.ExtractionError, match="raw run directory"):
-        extract_run.run(raw, rules, out_root=raw.parent.parent)
+        extract_run.run(raw, rules, out_root=raw.parent.parent, raw_root_dir=raw.parent.parent)
 
 
 def test_main_without_classification_says_run_step_006(tmp_path, capsys):
     raw, out_root, rules = build_run(tmp_path, synthetic_pages())
     (out_root / DOMAIN / RUN / "classification.jsonl").unlink()
-    # main() has no out_root argument, so point the processed root at the temp dir.
+    # main() has no out_root or raw_root_dir argument, so point BOTH roots at the temp dirs:
+    # the run-directory guard compares the path given against the raw root as well.
     import os
 
     os.environ["SARAL_PROCESSED_DIR"] = str(out_root)
+    os.environ["SARAL_RAW_DIR"] = str(raw.parent.parent)
     try:
         with pytest.raises(SystemExit):
             extract_run.main([str(raw), "--rules", str(rules)])
     finally:
         del os.environ["SARAL_PROCESSED_DIR"]
+        del os.environ["SARAL_RAW_DIR"]
     assert "Run step 006 first" in capsys.readouterr().err
 
 
@@ -437,7 +440,7 @@ def test_cli_keeps_repeated_but_not_chrome_text_and_flags_it(tmp_path):
         html = f"<html><body><nav>{MENU}</nav>{faq}<p>Own {i}</p></body></html>"
         pages.append((f"/p/{i}", html, "keep_service"))
     raw, out_root, rules = build_run(tmp_path, pages)
-    extract_run.run(raw, rules, out_root)
+    extract_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
     index = {r["url"].rsplit("/", 1)[-1]: r for r in load_index(out_root)}
     assert "shared_content" in index["0"]["flags"] and index["0"]["shared_chars"] > 0
     assert "shared_content" not in index["11"]["flags"]
@@ -448,7 +451,7 @@ def test_cli_payload_only_text_is_recorded_with_payload_source(tmp_path):
     pages = synthetic_pages()
     pages[0] = ("/service/0", flight_page(stream, body=f"<nav>{MENU}</nav>"), "keep_service")
     raw, out_root, rules = build_run(tmp_path, pages)
-    extract_run.run(raw, rules, out_root)
+    extract_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
     sha = f"{0:064x}"
     path = out_root / DOMAIN / RUN / "text" / f"{sha}.json"
     record = json.loads(path.read_text(encoding="utf-8"))
@@ -460,7 +463,7 @@ def test_cli_payload_only_text_is_recorded_with_payload_source(tmp_path):
 def test_cli_refuses_when_too_few_pages_for_document_frequency(tmp_path):
     raw, out_root, rules = build_run(tmp_path, synthetic_pages()[:5])
     with pytest.raises(extract_run.ExtractionError, match="chrome_min_pages"):
-        extract_run.run(raw, rules, out_root)
+        extract_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
 
 
 def test_cli_raises_when_classification_does_not_match_manifest(tmp_path):
@@ -469,7 +472,7 @@ def test_cli_raises_when_classification_does_not_match_manifest(tmp_path):
     lines = path.read_text(encoding="utf-8").splitlines()
     path.write_text("\n".join(lines[:-1]) + "\n", encoding="utf-8")
     with pytest.raises(extract_run.ExtractionError, match="does not match"):
-        extract_run.run(raw, rules, out_root)
+        extract_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
 
 
 def test_cli_raises_when_two_kept_items_share_a_body(tmp_path):
@@ -479,7 +482,7 @@ def test_cli_raises_when_two_kept_items_share_a_body(tmp_path):
     rows[1]["body_sha256"], rows[1]["stored_file"] = rows[0]["body_sha256"], rows[0]["stored_file"]
     manifest.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
     with pytest.raises(extract_run.ExtractionError, match="share body_sha256"):
-        extract_run.run(raw, rules, out_root)
+        extract_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
 
 
 # ---------------------------------------------------------------------------- config --------

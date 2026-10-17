@@ -307,7 +307,7 @@ def test_classify_run_reconciles_and_is_idempotent(tmp_path):
         "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
 
     out = tmp_path / "processed"
-    path = classify_run.run(run_dir, rules, out_root=out)
+    path = classify_run.run(run_dir, rules, out_root=out, raw_root_dir=tmp_path / "raw")
     first = path.read_bytes()
     records = [json.loads(line) for line in first.decode("utf-8").splitlines()]
     assert len(records) == len(rows)
@@ -316,7 +316,7 @@ def test_classify_run_reconciles_and_is_idempotent(tmp_path):
         (SKIP, "empty_shell"), (KEEP_SERVICE, "official_document"), (SKIP, "http_error"),
     ]
     assert path == out / "example.test" / "2026-01-01T000000Z" / "classification.jsonl"
-    classify_run.run(run_dir, rules, out_root=out)  # second run: identical bytes
+    classify_run.run(run_dir, rules, out_root=out, raw_root_dir=tmp_path / "raw")  # second run: identical bytes
     assert path.read_bytes() == first
 
 
@@ -440,7 +440,7 @@ def _calibration_run(tmp_path, dom, payload, n=12):
 
 def test_calibration_passes_on_the_known_good_numbers(tmp_path):
     run_dir, rules = _calibration_run(tmp_path, 917, 24211)  # real minima from the live run
-    classify_run.run(run_dir, rules, out_root=tmp_path / "out")
+    classify_run.run(run_dir, rules, out_root=tmp_path / "out", raw_root_dir=tmp_path / "raw")
 
 
 @pytest.mark.parametrize("dom,payload", [(2000, 24300), (400, 24300), (960, 60000), (960, 10000)])
@@ -448,7 +448,7 @@ def test_calibration_fails_in_both_directions(tmp_path, dom, payload):
     # chrome larger than configured (2000 / 60000) or smaller (400 / 10000)
     run_dir, rules = _calibration_run(tmp_path, dom, payload)
     with pytest.raises(classify_run.CalibrationError, match="CALIBRATION"):
-        classify_run.run(run_dir, rules, out_root=tmp_path / "out")
+        classify_run.run(run_dir, rules, out_root=tmp_path / "out", raw_root_dir=tmp_path / "raw")
 
 
 def test_calibration_fails_when_every_page_looks_like_content(tmp_path):
@@ -458,7 +458,7 @@ def test_calibration_fails_when_every_page_looks_like_content(tmp_path):
     for i in range(12):
         (run_dir / f"{i}.html").write_text(page(1160, 24300), encoding="utf-8")
     with pytest.raises(classify_run.CalibrationError, match="has_content"):
-        classify_run.run(run_dir, rules, out_root=tmp_path / "out")
+        classify_run.run(run_dir, rules, out_root=tmp_path / "out", raw_root_dir=tmp_path / "raw")
 
 
 def test_measure_filter_does_not_rewrite_locale_prefixes():

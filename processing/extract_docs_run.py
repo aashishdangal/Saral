@@ -20,7 +20,7 @@ import json
 import sys
 from pathlib import Path
 
-from processing.classify_run import processed_root, read_manifest
+from processing.classify_run import read_manifest
 from processing.extract_docs import (
     NO_TEXT_LAYER,
     SUSPECT_ENCODING,
@@ -38,6 +38,7 @@ from processing.extract_run import (
     write_index,
 )
 from processing.filtering import content_kind
+from processing.run_paths import processed_root, resolve_out_dir
 from processing.site_rules import (
     DEFAULT_RULES_PATH,
     DocumentSettings,
@@ -115,13 +116,12 @@ def run(
     rules_path: Path = DEFAULT_RULES_PATH,
     out_root: Path | None = None,
     show: bool = False,
+    raw_root_dir: Path | None = None,
 ) -> Path:
     run_dir = run_dir.resolve()
     domain = run_dir.parent.name
+    out_dir = resolve_out_dir(run_dir, out_root or processed_root(), raw_root_dir)
     settings = load_document_settings(domain, rules_path)
-    out_dir = ((out_root or processed_root()) / domain / run_dir.name).resolve()
-    if out_dir == run_dir or run_dir in out_dir.parents:
-        raise ExtractionError(f"refusing to write inside the raw run directory: {out_dir}")
     rows = read_manifest(run_dir)
     classes = read_classification(out_dir / "classification.jsonl")
     if [c["url"] for c in classes] != [r["url"] for r in rows]:

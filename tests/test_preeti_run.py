@@ -271,7 +271,7 @@ SOURCE = {"kind": "pdf", "pages": [page(1, PREETI_PAGE), page(2, "x")]}
 
 
 def run_cli(tmp_path: Path, run_dir: Path) -> list[dict]:
-    return preeti_run.run(run_dir, out_root=tmp_path / "processed")
+    return preeti_run.run(run_dir, out_root=tmp_path / "processed", raw_root_dir=tmp_path / "raw")
 
 
 def test_work_list_is_only_preeti_convert_routes(tmp_path):
@@ -316,7 +316,7 @@ def test_refuses_to_write_inside_the_raw_run_dir(tmp_path):
     run_dir = make_tree(tmp_path, {SHA: route("preeti_convert")}, SOURCE)
     with pytest.raises(ExtractionError, match="raw run directory"):
         # out_root = tmp/raw makes the output dir (out_root/dom/run) the raw run dir itself.
-        preeti_run.run(run_dir, out_root=tmp_path / "raw")
+        preeti_run.run(run_dir, out_root=tmp_path / "raw", raw_root_dir=tmp_path / "raw")
 
 
 def test_emptied_routes_does_not_delete_existing_records(tmp_path):

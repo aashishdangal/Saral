@@ -17,7 +17,6 @@ import json
 import sys
 from pathlib import Path
 
-from processing.classify_run import processed_root
 from processing.extract_run import (
     ROUTES_NAME,
     SIDECAR_INDEX_NAME,
@@ -28,6 +27,7 @@ from processing.extract_run import (
     write_index,
 )
 from processing.preeti_apply import build_record, reviewable_skipped_lines
+from processing.run_paths import processed_root, resolve_out_dir
 
 _HEAVY = ("pages",)  # the index keeps everything except the page texts
 
@@ -59,12 +59,12 @@ def load_pages(text_dir: Path, sha: str) -> tuple[str, list[dict]]:
         raise ExtractionError(f"{path} lacks {exc}; re-run step 007b") from exc
 
 
-def run(run_dir: Path, out_root: Path | None = None) -> list[dict]:
+def run(
+    run_dir: Path, out_root: Path | None = None, raw_root_dir: Path | None = None
+) -> list[dict]:
     """Convert every routed document; return one record per document, in work-list order."""
     run_dir = run_dir.resolve()
-    out_dir = ((out_root or processed_root()) / run_dir.parent.name / run_dir.name).resolve()
-    if out_dir == run_dir or run_dir in out_dir.parents:
-        raise ExtractionError(f"refusing to write inside the raw run directory: {out_dir}")
+    out_dir = resolve_out_dir(run_dir, out_root or processed_root(), raw_root_dir)
     work = work_list(out_dir / "quality")
     preeti_dir = out_dir / "preeti"
     preeti_dir.mkdir(parents=True, exist_ok=True)
