@@ -33,6 +33,19 @@ Run:
     .venv\Scripts\python.exe scripts/run_crawls.py --dry-run
     .venv\Scripts\python.exe scripts/run_crawls.py --deadline 12h --max-parallel 8
 
+CONTINUING, NOT RESTARTING
+--------------------------
+A site that was stopped still has its pages on disk, and restarting it from the seed re-fetches
+every one of them at that site's own Crawl-delay -- hours of requests to learn nothing. With
+--reconstruct-from <run> each spider instead rebuilds that run's frontier from the stored pages
+and appends to the same run directory, so the window is spent only on URLs we do not have:
+
+    .venv\Scripts\python.exe scripts/run_crawls.py --deadline 6h \
+        --reconstruct-from 2026-10-16T165127Z --only nepalpolice.gov.np customs.gov.np
+
+Preview one site's rebuilt frontier first; it writes nothing:
+    .venv\Scripts\python.exe -m crawler.frontier <domain> data\raw\<domain>\<run>
+
 Launch it from your OWN terminal, not from inside an agent or IDE task runner. The nepalpolice
 run was hard-killed by a background-process memory reaper, and a hard kill is the one ending that
 cannot be resumed.
@@ -49,6 +62,13 @@ import sys
 import time
 import tomllib
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+# Imported after the sys.path line above: scripts/ is not a package, so the repo root has to
+# be on the path before crawler/ can be found. raw_root() is the one thing shared with the
+# crawler here, and crawler/pipelines.py is pure stdlib, so this pulls in no Scrapy.
+from crawler.pipelines import raw_root
 
 REPO = Path(__file__).resolve().parent.parent
 SITES_TOML = REPO / "crawler" / "sites.toml"
@@ -241,13 +261,24 @@ def timeout_for(seconds_left: int, sites_left_in_lane: int) -> int:
     return max(0, int(seconds_left // sites_left_in_lane))
 
 
-def build_command(domain: str, timeout_seconds: int, python: str = sys.executable) -> list[str]:
+def build_command(
+    domain: str,
+    timeout_seconds: int,
+    python: str = sys.executable,
+    reconstruct_from: str | None = None,
+) -> list[str]:
     """The exact argv for one site's crawl.
 
     No JOBDIR: crawler/jobdir.py refuses an externally supplied one, because it would let a new
     run inherit an old frontier and write a manifest describing neither crawl.
+
+    reconstruct_from continues a HARD-KILLED run instead of starting from the seed: the spider
+    rebuilds that run's frontier from the pages already stored and appends to the same run
+    directory (crawler/frontier.py). It is not `-a resume=`, which jobdir.py refuses for a run
+    that never closed cleanly. One run name serves every site because this launcher stamps all
+    of a night's runs with the same name.
     """
-    return [
+    command = [
         python,
         "-m",
         "scrapy",
@@ -255,9 +286,21 @@ def build_command(domain: str, timeout_seconds: int, python: str = sys.executabl
         "gov_site",
         "-a",
         f"domain={domain}",
-        "-s",
-        f"CLOSESPIDER_TIMEOUT={timeout_seconds}",
     ]
+    if reconstruct_from:
+        command += ["-a", f"reconstruct_from={reconstruct_from}"]
+    command += ["-s", f"CLOSESPIDER_TIMEOUT={timeout_seconds}"]
+    return command
+
+
+def missing_run_dirs(domains: list[str], run_name: str, raw: Path) -> list[str]:
+    """Domains that have no <raw>/<domain>/<run_name> directory to continue.
+
+    Checked for EVERY site before anything is launched. A typo in the run name would otherwise
+    start one crawl per site that reconstructs an empty frontier, finishes in seconds, reports a
+    clean stop, and quietly throws the whole window away.
+    """
+    return [domain for domain in domains if not (raw / domain / run_name).is_dir()]
 
 
 def plan(sites: dict[str, dict], deadline_seconds: int) -> list[tuple[list[str], list[int]]]:
@@ -290,6 +333,7 @@ def run_lane(
     log_dir: Path,
     python: str,
     results: dict[str, tuple[int, Path]],
+    reconstruct_from: str | None = None,
 ) -> None:
     """Crawl one lane's sites one after another until the lane is done or the deadline passes."""
     for index, domain in enumerate(lane):
@@ -300,7 +344,7 @@ def run_lane(
             print(f"  SKIP {domain}: only {slot}s left, below the {MIN_USEFUL_SECONDS}s floor")
             results[domain] = (-1, log_path)
             continue
-        command = build_command(domain, slot, python)
+        command = build_command(domain, slot, python, reconstruct_from)
         print(f"  START {domain} (timeout {slot}s) -> {log_path}")
         with open(log_path, "w", encoding="utf-8") as log:
             # A non-zero exit is information we record and report, never a reason to raise: one
@@ -323,6 +367,15 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--dry-run", action="store_true", help="print the plan, launch nothing")
     parser.add_argument("--only", nargs="*", help="limit to these domains (for a smoke test)")
+    parser.add_argument(
+        "--reconstruct-from",
+        metavar="RUN",
+        help=(
+            "continue this existing run instead of starting from the seed: each spider rebuilds "
+            "the frontier from the pages already stored under data/raw/<domain>/RUN and appends "
+            "to it (crawler/frontier.py). Use it after a hard kill, which -a resume= refuses."
+        ),
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -339,6 +392,17 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         sites = {d: sites[d] for d in args.only}
 
+    if args.reconstruct_from:
+        absent = missing_run_dirs(sorted(sites), args.reconstruct_from, raw_root())
+        if absent:
+            print(
+                f"ERROR: no run {args.reconstruct_from!r} on disk for: {', '.join(absent)}."
+                f"{chr(10)}       Nothing was launched. Check the run name against "
+                f"{raw_root() / absent[0]}, or leave those sites out with --only.",
+                file=sys.stderr,
+            )
+            return 2
+
     scheduled = plan(sites, deadline_seconds)
     try:
         parallelism = resolve_parallelism(args.max_parallel, len(scheduled))
@@ -346,9 +410,14 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
 
+    how = (
+        f"continuing run {args.reconstruct_from} (reconstructed frontier)"
+        if args.reconstruct_from
+        else "fresh from the seed"
+    )
     print(
         f"{len(sites)} sites in {len(scheduled)} lanes, "
-        f"{parallelism} at a time, window {deadline_seconds}s"
+        f"{parallelism} at a time, window {deadline_seconds}s, {how}"
     )
     if parallelism < len(scheduled):
         starved = len(scheduled) - parallelism
@@ -371,7 +440,10 @@ def main(argv: list[str] | None = None) -> int:
         for domain, slot in zip(lane, timeouts):
             print(f"    {domain:<28} timeout {slot}s")
             if args.dry_run:
-                print("      " + " ".join(build_command(domain, slot)))
+                print(
+                    "      "
+                    + " ".join(build_command(domain, slot, sys.executable, args.reconstruct_from))
+                )
     if args.dry_run:
         return 0
 
@@ -385,7 +457,15 @@ def main(argv: list[str] | None = None) -> int:
     lanes = [lane for lane, _ in scheduled]
     with concurrent.futures.ThreadPoolExecutor(max_workers=parallelism) as pool:
         futures = [
-            pool.submit(run_lane, lane, ends_at, log_dir, sys.executable, results)
+            pool.submit(
+                run_lane,
+                lane,
+                ends_at,
+                log_dir,
+                sys.executable,
+                results,
+                args.reconstruct_from,
+            )
             for lane in lanes
         ]
         for future in concurrent.futures.as_completed(futures):

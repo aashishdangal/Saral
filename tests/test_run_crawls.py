@@ -244,3 +244,65 @@ def test_command_never_sets_jobdir():
     # inherit a stale frontier.
     command = run_crawls.build_command("moha.gov.np", 600)
     assert not any("JOBDIR" in part.upper() for part in command)
+
+
+# --------------------------------------------------------------------------- continuing a run
+
+
+def test_command_is_unchanged_when_nothing_is_being_continued():
+    # The default must stay a fresh crawl: an implicit continue would append to whatever run
+    # happened to be newest, and its manifest would describe two different crawls.
+    assert run_crawls.build_command("moha.gov.np", 600) == run_crawls.build_command(
+        "moha.gov.np", 600, reconstruct_from=None
+    )
+    assert not any("reconstruct" in part for part in run_crawls.build_command("moha.gov.np", 600))
+
+
+def test_command_carries_reconstruct_from_as_a_spider_argument():
+    command = run_crawls.build_command("moha.gov.np", 600, "py.exe", "2026-10-16T165127Z")
+    # -a is a spider argument, -s a setting; reconstruct_from is read in the spider's __init__.
+    assert "-a" in command and "reconstruct_from=2026-10-16T165127Z" in command
+    index = command.index("reconstruct_from=2026-10-16T165127Z")
+    assert command[index - 1] == "-a"
+    # The timeout still comes last, and is still a setting, not a spider argument.
+    assert command[-2:] == ["-s", "CLOSESPIDER_TIMEOUT=600"]
+
+
+def test_continuing_a_run_still_never_sets_jobdir():
+    command = run_crawls.build_command("moha.gov.np", 600, "py.exe", "2026-10-16T165127Z")
+    assert not any("JOBDIR" in part.upper() for part in command)
+
+
+def test_resume_and_reconstruct_are_not_both_passed():
+    # The spider refuses resume= together with reconstruct_from=; this launcher only ever offers
+    # the second, so the combination cannot be built by accident.
+    command = run_crawls.build_command("moha.gov.np", 600, "py.exe", "2026-10-16T165127Z")
+    assert not any(part.startswith("resume=") for part in command)
+
+
+def test_missing_run_dirs_names_every_site_that_cannot_be_continued(tmp_path):
+    (tmp_path / "a.gov.np" / "RUN").mkdir(parents=True)
+    (tmp_path / "c.gov.np" / "RUN").mkdir(parents=True)
+    absent = run_crawls.missing_run_dirs(
+        ["a.gov.np", "b.gov.np", "c.gov.np", "d.gov.np"], "RUN", tmp_path
+    )
+    # Reported together, so one run tells the operator every site to fix, not just the first.
+    assert absent == ["b.gov.np", "d.gov.np"]
+
+
+def test_missing_run_dirs_is_empty_when_every_site_has_the_run(tmp_path):
+    for domain in ("a.gov.np", "b.gov.np"):
+        (tmp_path / domain / "RUN").mkdir(parents=True)
+    assert run_crawls.missing_run_dirs(["a.gov.np", "b.gov.np"], "RUN", tmp_path) == []
+
+
+def test_missing_run_dirs_rejects_a_file_standing_where_a_run_should_be(tmp_path):
+    # A stray file named like a run would make `/ run` exist without being a run directory.
+    (tmp_path / "a.gov.np").mkdir()
+    (tmp_path / "a.gov.np" / "RUN").write_text("not a directory", encoding="utf-8")
+    assert run_crawls.missing_run_dirs(["a.gov.np"], "RUN", tmp_path) == ["a.gov.np"]
+
+
+def test_missing_run_dirs_catches_a_typo_before_anything_is_launched(tmp_path):
+    (tmp_path / "a.gov.np" / "2026-10-16T165127Z").mkdir(parents=True)
+    assert run_crawls.missing_run_dirs(["a.gov.np"], "2026-10-16T165128Z", tmp_path) == ["a.gov.np"]
