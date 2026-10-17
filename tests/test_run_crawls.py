@@ -6,6 +6,9 @@ government server's request rate).
 """
 
 import importlib.util
+import json
+import os
+import time
 from pathlib import Path
 
 import pytest
@@ -306,3 +309,99 @@ def test_missing_run_dirs_rejects_a_file_standing_where_a_run_should_be(tmp_path
 def test_missing_run_dirs_catches_a_typo_before_anything_is_launched(tmp_path):
     (tmp_path / "a.gov.np" / "2026-10-16T165127Z").mkdir(parents=True)
     assert run_crawls.missing_run_dirs(["a.gov.np"], "2026-10-16T165128Z", tmp_path) == ["a.gov.np"]
+
+
+# ------------------------------------------------------- resume= or reconstruct_from=, per site
+
+RUN = "2026-10-16T165127Z"
+# Older than jobdir.MIN_IDLE_SECONDS, or the run counts as possibly still live.
+STALE = time.time() - 3600
+
+
+def killed_run(tmp_path, domain="a.gov.np"):
+    """A run with stored pages and no saved job: hard-killed, as far as the disk can say."""
+    run = tmp_path / "raw" / domain / RUN
+    run.mkdir(parents=True)
+    (run / "manifest.jsonl").write_text('{"url": "https://a.gov.np/"}\n', encoding="utf-8")
+    os.utime(run / "manifest.jsonl", (STALE, STALE))
+    return tmp_path / "raw", tmp_path / "state"
+
+
+def write_job(state, status, queue, domain="a.gov.np"):
+    path = state / domain / RUN
+    path.mkdir(parents=True)
+    (path / "saral-job.json").write_text(
+        json.dumps({"domain": domain, "run_name": RUN, "status": status}), encoding="utf-8"
+    )
+    if queue:
+        active = path / "requests.queue" / "active.json"
+        active.parent.mkdir(parents=True)
+        active.write_text("{}", encoding="utf-8")
+
+
+def test_a_hard_killed_run_is_continued_by_rebuilding_its_frontier(tmp_path):
+    raw, state = killed_run(tmp_path)
+    how, why = run_crawls.continuation_for("a.gov.np", RUN, raw, state)
+    assert how == "reconstruct_from"
+    assert "hard-killed" in why
+
+
+def test_a_cleanly_stopped_run_is_resumed_instead(tmp_path):
+    # jobdir refuses reconstruct_from here, and is right to: the saved queue loses nothing.
+    raw, state = killed_run(tmp_path)
+    write_job(state, "interrupted", queue=True)
+    how, why = run_crawls.continuation_for("a.gov.np", RUN, raw, state)
+    assert how == "resume"
+    assert "loses nothing" in why
+
+
+def test_interrupted_without_a_saved_queue_is_still_a_reconstruction(tmp_path):
+    # Marked interrupted but the queue file never landed: the same case as a hard kill.
+    raw, state = killed_run(tmp_path)
+    write_job(state, "interrupted", queue=False)
+    assert run_crawls.continuation_for("a.gov.np", RUN, raw, state)[0] == "reconstruct_from"
+
+
+def test_a_finished_run_cannot_be_continued_at_all(tmp_path):
+    raw, state = killed_run(tmp_path)
+    write_job(state, "finished", queue=True)
+    with pytest.raises(run_crawls.RunCrawlsError, match="finished cleanly"):
+        run_crawls.continuation_for("a.gov.np", RUN, raw, state)
+
+
+def test_a_run_still_being_written_is_refused_rather_than_corrupted(tmp_path):
+    raw, state = killed_run(tmp_path)
+    manifest = raw / "a.gov.np" / RUN / "manifest.jsonl"
+    os.utime(manifest, None)  # touched just now: it may still be crawling
+    with pytest.raises(run_crawls.RunCrawlsError, match="STILL BE RUNNING"):
+        run_crawls.continuation_for("a.gov.np", RUN, raw, state)
+
+
+def test_the_plan_reports_every_problem_in_one_run(tmp_path):
+    # One site per state, so one launch tells the operator everything that needs fixing.
+    raw, state = killed_run(tmp_path, "killed.gov.np")
+    killed_run(tmp_path, "clean.gov.np")
+    killed_run(tmp_path, "done.gov.np")
+    write_job(state, "interrupted", queue=True, domain="clean.gov.np")
+    write_job(state, "finished", queue=True, domain="done.gov.np")
+    mechanisms, problems = run_crawls.continuation_plan(
+        ["killed.gov.np", "clean.gov.np", "done.gov.np"], RUN, raw, state
+    )
+    assert mechanisms == {
+        "killed.gov.np": "reconstruct_from",
+        "clean.gov.np": "resume",
+    }
+    assert len(problems) == 1 and problems[0].startswith("done.gov.np: ")
+
+
+def test_the_command_carries_resume_when_that_is_the_mechanism():
+    command = run_crawls.build_command("a.gov.np", 600, "py.exe", resume=RUN)
+    index = command.index(f"resume={RUN}")
+    assert command[index - 1] == "-a"
+    assert not any("reconstruct_from" in part for part in command)
+
+
+def test_the_command_refuses_to_pass_both_mechanisms():
+    # The spider raises on both together; building it at all would waste a launch to find out.
+    with pytest.raises(run_crawls.RunCrawlsError, match="not both"):
+        run_crawls.build_command("a.gov.np", 600, "py.exe", reconstruct_from=RUN, resume=RUN)

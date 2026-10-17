@@ -37,11 +37,16 @@ CONTINUING, NOT RESTARTING
 --------------------------
 A site that was stopped still has its pages on disk, and restarting it from the seed re-fetches
 every one of them at that site's own Crawl-delay -- hours of requests to learn nothing. With
---reconstruct-from <run> each spider instead rebuilds that run's frontier from the stored pages
-and appends to the same run directory, so the window is spent only on URLs we do not have:
+--reconstruct-from <run> each spider instead continues that run and appends to the same run
+directory, so the window is spent only on URLs we do not have:
 
     .venv\Scripts\python.exe scripts/run_crawls.py --deadline 6h \
         --reconstruct-from 2026-10-16T165127Z --only nepalpolice.gov.np customs.gov.np
+
+Per site, the mechanism is whichever one that site's state on disk allows -- `resume=` for a
+run that stopped cleanly and saved its queue, `reconstruct_from=` for one that was hard-killed.
+crawler/jobdir.py refuses the wrong one, and refusing it kills that spider in seconds, so the
+choice is made here from the disk rather than left to the operator to remember per site.
 
 Preview one site's rebuilt frontier first; it writes nothing:
     .venv\Scripts\python.exe -m crawler.frontier <domain> data\raw\<domain>\<run>
@@ -56,11 +61,13 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import datetime as dt
+import json
 import re
 import subprocess
 import sys
 import time
 import tomllib
+from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -68,6 +75,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 # Imported after the sys.path line above: scripts/ is not a package, so the repo root has to
 # be on the path before crawler/ can be found. raw_root() is the one thing shared with the
 # crawler here, and crawler/pipelines.py is pure stdlib, so this pulls in no Scrapy.
+from crawler.jobdir import (
+    INTERRUPTED,
+    JOB_FILENAME,
+    QUEUE_STATE_FILE,
+    JobDirError,
+    check_reconstructable,
+    state_root,
+)
 from crawler.pipelines import raw_root
 
 REPO = Path(__file__).resolve().parent.parent
@@ -266,6 +281,7 @@ def build_command(
     timeout_seconds: int,
     python: str = sys.executable,
     reconstruct_from: str | None = None,
+    resume: str | None = None,
 ) -> list[str]:
     """The exact argv for one site's crawl.
 
@@ -278,6 +294,9 @@ def build_command(
     that never closed cleanly. One run name serves every site because this launcher stamps all
     of a night's runs with the same name.
     """
+    if reconstruct_from and resume:
+        # The spider refuses both together, and it is right to: they are different mechanisms.
+        raise RunCrawlsError(f"{domain}: give resume= or reconstruct_from=, not both")
     command = [
         python,
         "-m",
@@ -289,6 +308,8 @@ def build_command(
     ]
     if reconstruct_from:
         command += ["-a", f"reconstruct_from={reconstruct_from}"]
+    elif resume:
+        command += ["-a", f"resume={resume}"]
     command += ["-s", f"CLOSESPIDER_TIMEOUT={timeout_seconds}"]
     return command
 
@@ -301,6 +322,61 @@ def missing_run_dirs(domains: list[str], run_name: str, raw: Path) -> list[str]:
     clean stop, and quietly throws the whole window away.
     """
     return [domain for domain in domains if not (raw / domain / run_name).is_dir()]
+
+
+def continuation_for(
+    domain: str,
+    run_name: str,
+    raw: Path | None = None,
+    state: Path | None = None,
+) -> tuple[str, str]:
+    """How THIS site must continue `run_name`: ("reconstruct_from" | "resume", why).
+
+    The two mechanisms are not interchangeable and the operator cannot be expected to know which
+    each site needs. A run that stopped CLEANLY has a saved Scrapy queue, and crawler/jobdir.py
+    refuses to rebuild a frontier for it -- correctly, because resuming loses nothing while a
+    reconstruction only guesses from the stored pages. A run that was hard-killed has no queue
+    and can only be reconstructed. Which case a site is in is a fact on disk.
+
+    Getting it wrong is not a warning: the spider raises JobDirError and exits within seconds, so
+    one site in the wrong state silently costs that site the whole window. Measured on
+    2026-10-17, when a 60 s validation run left moest.gov.np cleanly closed and the next launch
+    killed it instantly while the operator believed five sites were crawling.
+
+    Raises RunCrawlsError with jobdir's own words for a run that can be neither resumed nor
+    reconstructed (finished, belonging to another domain, or still running). Changes nothing.
+    """
+    state = state or state_root(raw)
+    try:
+        check_reconstructable(domain, run_name, root=state, raw=raw)
+    except JobDirError as exc:
+        path = (state / domain / run_name) / JOB_FILENAME
+        if path.is_file():
+            try:
+                meta = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                meta = {}
+            if meta.get("status") == INTERRUPTED and (path.parent / QUEUE_STATE_FILE).is_file():
+                return "resume", "stopped cleanly, queue saved -- resuming loses nothing"
+        raise RunCrawlsError(f"{domain}: {exc}") from exc
+    return "reconstruct_from", "hard-killed, no saved queue -- frontier rebuilt from stored pages"
+
+
+def continuation_plan(
+    domains: list[str],
+    run_name: str,
+    raw: Path | None = None,
+    state: Path | None = None,
+) -> tuple[dict[str, str], list[str]]:
+    """{domain: mechanism} for every site, plus the problems, so one run reports them all."""
+    mechanisms: dict[str, str] = {}
+    problems: list[str] = []
+    for domain in domains:
+        try:
+            mechanisms[domain], _ = continuation_for(domain, run_name, raw, state)
+        except RunCrawlsError as exc:
+            problems.append(str(exc))
+    return mechanisms, problems
 
 
 def plan(sites: dict[str, dict], deadline_seconds: int) -> list[tuple[list[str], list[int]]]:
@@ -333,7 +409,8 @@ def run_lane(
     log_dir: Path,
     python: str,
     results: dict[str, tuple[int, Path]],
-    reconstruct_from: str | None = None,
+    continue_run: str | None = None,
+    mechanisms: dict[str, str] | None = None,
 ) -> None:
     """Crawl one lane's sites one after another until the lane is done or the deadline passes."""
     for index, domain in enumerate(lane):
@@ -344,7 +421,14 @@ def run_lane(
             print(f"  SKIP {domain}: only {slot}s left, below the {MIN_USEFUL_SECONDS}s floor")
             results[domain] = (-1, log_path)
             continue
-        command = build_command(domain, slot, python, reconstruct_from)
+        how = (mechanisms or {}).get(domain, "reconstruct_from") if continue_run else None
+        command = build_command(
+            domain,
+            slot,
+            python,
+            reconstruct_from=continue_run if how == "reconstruct_from" else None,
+            resume=continue_run if how == "resume" else None,
+        )
         print(f"  START {domain} (timeout {slot}s) -> {log_path}")
         with open(log_path, "w", encoding="utf-8") as log:
             # A non-zero exit is information we record and report, never a reason to raise: one
@@ -392,6 +476,7 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         sites = {d: sites[d] for d in args.only}
 
+    mechanisms: dict[str, str] = {}
     if args.reconstruct_from:
         absent = missing_run_dirs(sorted(sites), args.reconstruct_from, raw_root())
         if absent:
@@ -399,6 +484,19 @@ def main(argv: list[str] | None = None) -> int:
                 f"ERROR: no run {args.reconstruct_from!r} on disk for: {', '.join(absent)}."
                 f"{chr(10)}       Nothing was launched. Check the run name against "
                 f"{raw_root() / absent[0]}, or leave those sites out with --only.",
+                file=sys.stderr,
+            )
+            return 2
+        mechanisms, problems = continuation_plan(sorted(sites), args.reconstruct_from)
+        if problems:
+            print(
+                "ERROR: these sites cannot continue that run. Nothing was launched.",
+                file=sys.stderr,
+            )
+            for problem in problems:
+                print(f"       {problem}", file=sys.stderr)
+            print(
+                "       Leave them out with --only, or follow the advice above for each.",
                 file=sys.stderr,
             )
             return 2
@@ -410,11 +508,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
 
-    how = (
-        f"continuing run {args.reconstruct_from} (reconstructed frontier)"
-        if args.reconstruct_from
-        else "fresh from the seed"
-    )
+    if args.reconstruct_from:
+        tally = Counter(mechanisms.values())
+        detail = ", ".join(f"{n} by {name}=" for name, n in sorted(tally.items()))
+        how = f"continuing run {args.reconstruct_from} ({detail})"
+    else:
+        how = "fresh from the seed"
     print(
         f"{len(sites)} sites in {len(scheduled)} lanes, "
         f"{parallelism} at a time, window {deadline_seconds}s, {how}"
@@ -440,9 +539,20 @@ def main(argv: list[str] | None = None) -> int:
         for domain, slot in zip(lane, timeouts):
             print(f"    {domain:<28} timeout {slot}s")
             if args.dry_run:
+                chosen = mechanisms.get(domain, "reconstruct_from")
                 print(
                     "      "
-                    + " ".join(build_command(domain, slot, sys.executable, args.reconstruct_from))
+                    + " ".join(
+                        build_command(
+                            domain,
+                            slot,
+                            sys.executable,
+                            reconstruct_from=(
+                                args.reconstruct_from if chosen == "reconstruct_from" else None
+                            ),
+                            resume=args.reconstruct_from if chosen == "resume" else None,
+                        )
+                    )
                 )
     if args.dry_run:
         return 0
@@ -465,6 +575,7 @@ def main(argv: list[str] | None = None) -> int:
                 sys.executable,
                 results,
                 args.reconstruct_from,
+                mechanisms,
             )
             for lane in lanes
         ]

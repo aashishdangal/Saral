@@ -4,11 +4,13 @@
 
 ## What we did
 
-`scripts/run_crawls.py` gained `--reconstruct-from <run>`. With it, every spider the launcher
-starts rebuilds that run's frontier from the pages already on disk and appends to the same run
-directory, instead of starting from the seed. Before anything is launched, the launcher checks
-that every selected site actually has a directory with that run name, and refuses with exit 2 if
-one does not. Without the flag the behaviour is byte-for-byte what it was.
+`scripts/run_crawls.py` gained `--reconstruct-from <run>`: it continues an existing run instead
+of starting from the seed, appending to the same run directory. The flag names the run, and the
+launcher works out **per site** which of the two continuation mechanisms that site's state on disk
+actually allows -- `resume=` for a run that stopped cleanly and saved its Scrapy queue,
+`reconstruct_from=` for one that was hard-killed. Before anything is launched it checks every
+selected site and refuses with exit 2, listing all the problems at once, if any site can continue
+by neither. Without the flag the behaviour is byte-for-byte what it was.
 
 ## Why we did it
 
@@ -44,11 +46,21 @@ it started with.
 
 ## How it works
 
-- `scripts/run_crawls.py` → `build_command(domain, timeout, python, reconstruct_from=None)`:
-  inserts `-a reconstruct_from=<run>` between the domain argument and the timeout setting when
-  asked, and is unchanged when not. Still never sets `JOBDIR` — `jobdir.py` refuses an externally
-  supplied one, because it would let a fresh run inherit a stale frontier.
-- `scripts/run_crawls.py` → `missing_run_dirs(domains, run_name, raw)`: returns every domain with
+- `scripts/run_crawls.py` → `build_command(domain, timeout, python, reconstruct_from, resume)`:
+  inserts `-a reconstruct_from=<run>` **or** `-a resume=<run>` between the domain argument and the
+  timeout setting, and is unchanged when neither is asked for. It raises rather than build both,
+  because the spider refuses the combination and finding that out costs a launch. Still never sets
+  `JOBDIR` — `jobdir.py` refuses an externally supplied one, because it would let a fresh run
+  inherit a stale frontier.
+- `continuation_for(domain, run, raw, state)` → `("resume" | "reconstruct_from", why)`: asks
+  `crawler/jobdir.py` itself, via `check_reconstructable()`, which is read-only and cheap. If that
+  refuses, the job record is read: status `interrupted` **and** a saved queue file means the run
+  stopped cleanly and must be resumed. Anything else — finished, another domain's, or written to
+  in the last 15 minutes and therefore possibly still live — is raised with jobdir's own wording.
+  jobdir stays the authority on what may be continued; this function only routes the answer.
+- `continuation_plan(domains, ...)` collects both the mechanisms and the problems, so one launch
+  names every site that needs attention instead of stopping at the first.
+- `missing_run_dirs(domains, run_name, raw)`: returns every domain with
   no `<raw>/<domain>/<run_name>` **directory**. It is a pure function over a path, so the test
   builds a tiny tree in `tmp_path` and never touches `data/`. `is_dir()` rather than `exists()`,
   so a stray *file* named like a run is still reported as missing.
@@ -67,6 +79,13 @@ it started with.
 - **Resume automatically when a run directory exists.** Tempting and wrong: the launcher would
   append to whatever run happened to be newest, and that run's manifest would then describe two
   different crawls. A test now pins the default to a fresh crawl.
+- **Make the operator name the mechanism (`--resume` vs `--reconstruct-from`).** This is what the
+  first version effectively did, and it cost a launch the same day (below). The mechanism is not a
+  preference: it is a fact about each site's state, and the two cannot be mixed in one flag when
+  five sites are launched together. Reading it from disk is both easier and the only correct
+  option. One flag now means "continue this run", and the launcher works out how per site.
+- **Duplicate jobdir's decision in the launcher.** Faster to write and guaranteed to drift. The
+  launcher asks `check_reconstructable()` and only interprets the refusal.
 - **Per-site run names (`--reconstruct-from site=run,...`).** Not needed: the launcher stamps
   every site in one night with the same run name, so one name addresses them all. If per-site
   names are ever needed, the validation already reports which sites lack the name given.
@@ -113,6 +132,17 @@ confirming that the stored pages' fingerprints were pre-loaded so nothing alread
 re-fetched. It appended into the existing run directory (manifest 1,078 → 1,083) and created no
 new one.
 
+**The validation run invalidated the thing it validated, and cost the first launch.** The 60 s
+`moest` run closed *gracefully*, which is the whole point of `CLOSESPIDER_TIMEOUT` — and a graceful
+close saves the Scrapy queue. So `moest` stopped being a hard-killed run and became a cleanly
+stopped one, for which `jobdir.py` rightly refuses `reconstruct_from`. The next launch passed
+`reconstruct_from` to all five sites; `moest` raised `JobDirError` and died in seconds while the
+operator reasonably believed five sites were crawling. Nothing was lost — a graceful stop is the
+*better* state to be in — but it is a sharp lesson: **proving a mechanism works can change the
+state the mechanism depends on, so re-read the state afterwards, not before.** It is also what
+turned the per-site choice from a nicety into the fix, because the same thing will happen to any
+site whose window ends on a timeout.
+
 **`ruff format` does not pass on `tests/test_run_crawls.py` and did not before this change.**
 Three spots at `HEAD` are already non-conforming. Only the one line this step added was
 normalised; reformatting the rest would have buried a small change in unrelated diff noise.
@@ -132,6 +162,8 @@ the corpus.
 2. A mistyped run name would still have *run* five crawls. Why is that worse than a crash?
 3. Why does the launcher group sites into lanes by shared host, and why does continuing a run not
    change that grouping?
+4. A crawl is stopped by its `CLOSESPIDER_TIMEOUT` after a 6-hour window. Which mechanism
+   continues it the next night, and why is it not the one this note is named after?
 
 <details>
 <summary>Answers</summary>
@@ -149,4 +181,10 @@ the corpus.
    union-find over the hosts each site crawls, so sites sharing one run sequentially. Continuing
    a run changes only each spider's starting frontier, not which hosts it will touch, so the
    lanes are identical either way.
+4. `resume=`. A timeout is a *graceful* stop: Scrapy runs its close, saves the queue and the
+   "already seen" set, and the job is marked `interrupted` with a queue file on disk. Resuming
+   that loses nothing, whereas a reconstructed frontier only guesses from the stored pages and
+   re-tries anything that failed. `reconstruct_from` is for the runs that never got to close.
+   Every site the launcher stops on a deadline therefore wants `resume=` next time, which is why
+   the launcher decides per site instead of being told once.
 </details>
