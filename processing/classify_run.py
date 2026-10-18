@@ -129,6 +129,22 @@ def calibration_problems(items, records, site) -> list[str]:
             ("DOM", min_dom, site.chrome_dom_chars),
             ("payload", min_payload, site.chrome_payload_chars),
         ):
+            if observed == configured:
+                # Exact, so nothing to report. This is also the ONLY case for the payload of a
+                # site that has no payload at all: payload_text_length measures the flight chunks
+                # of one JS framework, and most of these sites are not built on it, so both the
+                # observed minimum and the configured baseline are a true 0. Dividing here raised
+                # ZeroDivisionError and made every such site impossible to configure: 0 crashed,
+                # and any other value was 100% off a 0 observation. 15 of 17 Phase 1 sites.
+                continue
+            if configured == 0:
+                # Configured "no baseline" while pages do have one. A ratio cannot express that,
+                # so say the number to set instead of dividing by zero.
+                problems.append(
+                    f"CALIBRATION: chrome_{name.lower()}_chars is 0 but the emptiest page has "
+                    f"{observed} {name} chars; set chrome_{name.lower()}_chars to {observed}"
+                )
+                continue
             deviation = abs(observed - configured) / configured
             if deviation > CHROME_TOLERANCE:
                 problems.append(

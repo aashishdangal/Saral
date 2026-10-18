@@ -461,6 +461,69 @@ def test_calibration_fails_when_every_page_looks_like_content(tmp_path):
         classify_run.run(run_dir, rules, out_root=tmp_path / "out", raw_root_dir=tmp_path / "raw")
 
 
+# ------------------------------------------------------- calibration of the chrome baselines
+
+
+class _Sig:
+    """The two fields calibration_problems reads off an HTML page's signals."""
+
+    kind = "html"
+    file_missing = False
+    has_embedded_document = False
+
+    def __init__(self, dom=600, payload=0):
+        self.dom_text_chars = dom
+        self.payload_text_chars = payload
+
+
+class _Site:
+    def __init__(self, dom, payload):
+        self.chrome_dom_chars = dom
+        self.chrome_payload_chars = payload
+
+
+def test_a_site_with_no_payload_at_all_calibrates_clean(capsys):
+    """15 of 17 Phase 1 sites, and the reason this guard used to be impossible to satisfy.
+
+    payload_text_length() measures one JS framework's flight chunks. A site not built on it has
+    no payload on any page, so the observed minimum and the configured baseline are both a true
+    0 -- which used to raise ZeroDivisionError, while any other configured value was 100% off a
+    0 observation and failed the tolerance. Neither 0 nor anything else could be configured.
+    """
+    assert classify_run.calibration_problems([(None, _Sig(payload=0))], [], _Site(600, 0)) == []
+    capsys.readouterr()
+
+
+def test_a_configured_zero_against_a_real_payload_names_the_number_to_set(capsys):
+    problems = classify_run.calibration_problems(
+        [(None, _Sig(payload=5000))], [], _Site(600, 0)
+    )
+    assert len(problems) == 1
+    # The number to set, not a ratio: there is no ratio against a configured 0.
+    assert "chrome_payload_chars is 0" in problems[0]
+    assert "5000" in problems[0]
+    capsys.readouterr()
+
+
+def test_an_exact_match_is_clean_for_both_baselines(capsys):
+    assert classify_run.calibration_problems([(None, _Sig(900, 24000))], [], _Site(900, 24000)) == []
+    capsys.readouterr()
+
+
+def test_the_live_nepalpassport_numbers_still_pass(capsys):
+    # Its real config is 960/24300 and its emptiest page measures 917/24211: 4.7% and 0.4%,
+    # both inside the 25% tolerance. A change to this guard must not break the one configured site.
+    assert classify_run.calibration_problems([(None, _Sig(917, 24211))], [], _Site(960, 24300)) == []
+    capsys.readouterr()
+
+
+def test_a_baseline_that_is_too_far_off_is_still_reported(capsys):
+    problems = classify_run.calibration_problems([(None, _Sig(100, 24211))], [], _Site(960, 24300))
+    assert len(problems) == 1
+    assert "deviates" in problems[0] and "fix chrome_dom_chars" in problems[0]
+    capsys.readouterr()
+
+
 def test_measure_filter_does_not_rewrite_locale_prefixes():
     # If someone reintroduces /ne/ stripping, these two would wrongly match.
     pred = [{"url": f"{BASE}/ne/pages/A", "label": SKIP, "reason": "r"}]
