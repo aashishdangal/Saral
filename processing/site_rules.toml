@@ -127,6 +127,10 @@ min_shingles = 20
 # 549 distinct blocks and 69,999 characters, all at page share 0.6378 or 0.6457. If 007a produces
 # a different set, the canonical-copy rule has not been checked for it, so the run refuses.
 expected_shared_blocks = 549
+# A name stored in this file is only "verified" if it occurs in that site's own crawled text. Two values that were
+# previously marked verified (opmcm en, mowcsc en) occurred zero times, so that check is now part of what
+# "verified" means. Count the phrase in the site's records before writing SOURCED/VERIFIED next to a name.
+
 expected_shared_chars = 69999
 
 # --- metadata tagging (processing/metadata.py): the columns step 004's documents/chunks need ---
@@ -589,9 +593,10 @@ expected_shared_blocks = 3
 expected_shared_chars = 45
 
 [sites."dofe.gov.np".metadata]
-# SOURCED: ne on 100% of sampled pages; en TODO: the site's own <title> reads 'Department of Foreign Emplyment' (their typo)
+# ne was sourced earlier (on 100% of sampled pages). en VERIFIED against the site's own crawled text (2026-10-19 run). Do not respell or translate.
+# "Department of Foreign Employment": 17 records / 185 occurrences.
 office_name_ne = "वैदेशिक रोजगार विभाग"
-office_name_en = "TODO_VERIFY"
+office_name_en = "Department of Foreign Employment"
 government_level = "federal"
 language_ne_min_share = 0.6
 language_en_max_share = 0.1
@@ -667,8 +672,9 @@ expected_shared_blocks = 0
 expected_shared_chars = 0
 
 [sites."donidcr.gov.np".metadata]
-# SOURCED: ne TODO: only two truncated image-alt fragments, so joining them would be a reconstruction
-office_name_ne = "TODO_VERIFY"
+# ne VERIFIED against the site's own crawled text (2026-10-19 run). Do not respell or translate.
+# "राष्ट्रिय परिचयपत्र तथा पञ्जीकरण विभाग": 126 records / 1,210 occurrences, the strongest attestation of any site.
+office_name_ne = "राष्ट्रिय परिचयपत्र तथा पञ्जीकरण विभाग"
 office_name_en = "Department of National ID and Civil Registration"
 government_level = "federal"
 language_ne_min_share = 0.6
@@ -733,9 +739,10 @@ expected_shared_blocks = 1
 expected_shared_chars = 3
 
 [sites."dotm.gov.np".metadata]
-# SOURCED: ne on 100% of sampled pages; en TODO: the site's <title> reads 'Department of Transportation managmenet' (their typo)
+# ne was sourced earlier (on 100% of sampled pages). en VERIFIED against the site's own crawled text (2026-10-19 run). Do not respell or translate.
+# "Department of Transport Management": 3 records / 25 occurrences. (The site's <title> typo is not used.)
 office_name_ne = "यातायात व्यवस्था विभाग"
-office_name_en = "TODO_VERIFY"
+office_name_en = "Department of Transport Management"
 government_level = "federal"
 language_ne_min_share = 0.6
 language_en_max_share = 0.1
@@ -871,9 +878,10 @@ expected_shared_blocks = 9
 expected_shared_chars = 146
 
 [sites."immigration.gov.np".metadata]
-# SOURCED: ne from <title> and <h1>; en TODO: the site gives no English name
+# ne from <title> and <h1>. en VERIFIED against the site's own crawled text (2026-10-19 run). Do not respell or translate.
+# "Department of Immigration": 58 records / 183 occurrences.
 office_name_ne = "अध्यागमन विभाग"
-office_name_en = "TODO_VERIFY"
+office_name_en = "Department of Immigration"
 government_level = "federal"
 language_ne_min_share = 0.6
 language_en_max_share = 0.1
@@ -930,9 +938,11 @@ expected_shared_blocks = 3
 expected_shared_chars = 346
 
 [sites."ird.gov.np".metadata]
-# SOURCED: ne from <title>; en TODO: the site gives no English name
+# ne from <title>. en VERIFIED against the site's own crawled text (2026-10-19 run). Do not respell or translate.
+# "Inland Revenue Department": 30 records / 82 occurrences. "Department of Inland Revenue" appears 0 times:
+# the name does not start with "Department", which is why a pattern looking only for "Department of ..." missed it.
 office_name_ne = "आन्तरिक राजस्व विभाग"
-office_name_en = "TODO_VERIFY"
+office_name_en = "Inland Revenue Department"
 government_level = "federal"
 language_ne_min_share = 0.6
 language_en_max_share = 0.1
@@ -996,9 +1006,11 @@ expected_shared_blocks = 2
 expected_shared_chars = 18
 
 [sites."moest.gov.np".metadata]
-# SOURCED: neither found: the header carries only news headlines, and its <title> 'Ministry of Education and Sports' is not corroborated in the site's Nepali text
-office_name_ne = "TODO_VERIFY"
-office_name_en = "TODO_VERIFY"
+# Both names VERIFIED against the site's own crawled text (2026-10-19 run). Do not respell or translate.
+# ne "शिक्षा, विज्ञान तथा प्रविधि मन्त्रालय": 53 records / 137 occurrences. en: 2 records / 6 occurrences.
+# The site writes "&", never "and": "Ministry of Education, Science and Technology" appears 0 times. Keep the "&".
+office_name_ne = "शिक्षा, विज्ञान तथा प्रविधि मन्त्रालय"
+office_name_en = "Ministry of Education, Science & Technology"
 government_level = "federal"
 language_ne_min_share = 0.6
 language_en_max_share = 0.1
@@ -1139,9 +1151,10 @@ expected_shared_blocks = 0
 expected_shared_chars = 0
 
 [sites."moha.gov.np".metadata]
-# SOURCED: ne from <title> and <h1>; en TODO: the site gives no English name
+# ne from <title> and <h1>. en VERIFIED against the site's own crawled text (2026-10-19 run). Do not respell or translate.
+# "Ministry of Home Affairs": 305 records / 721 occurrences.
 office_name_ne = "गृह मन्त्रालय"
-office_name_en = "TODO_VERIFY"
+office_name_en = "Ministry of Home Affairs"
 government_level = "federal"
 language_ne_min_share = 0.6
 language_en_max_share = 0.1
@@ -1311,9 +1324,15 @@ expected_shared_blocks = 2
 expected_shared_chars = 18
 
 [sites."mowcsc.gov.np".metadata]
-# SOURCED: both from the site; the unusual English title IS corroborated by the Nepali text
-office_name_ne = "लैङ्गिक तथा यौनिक अल्पसङ्ख्यक र सामाजिक सुरक्षा मन्त्रालय"
-office_name_en = "Ministry of Women, Children, Gender and Sexual Minorities, and Social Security"
+# Both names VERIFIED against the site's own crawled text (2026-10-19 run). Do not respell or translate.
+# ne "महिला, बालबालिका तथा ज्येष्ठ नागरिक मन्त्रालय": 30 records / 58 occurrences. en: 3 records / 5 occurrences.
+# DEVELOPER DECISION, 2026-10-19: the site's text carries two ministry names, and the pair stored before this change,
+# "लैङ्गिक तथा यौनिक अल्पसङ्ख्यक र सामाजिक सुरक्षा मन्त्रालय" (13 records) and
+# "Ministry of Women, Children, Gender and Sexual Minorities, and Social Security" (0 records), was not what the site
+# predominantly calls itself. The longer "महिला, बालबालिका, लैङ्गिक तथा यौनिक अल्पसङ्ख्यक र सामाजिक सुरक्षा मन्त्रालय"
+# also occurs (13 records) and may be a later rename; the question stays open.
+office_name_ne = "महिला, बालबालिका तथा ज्येष्ठ नागरिक मन्त्रालय"
+office_name_en = "Ministry of Women, Children and Senior Citizens"
 government_level = "federal"
 language_ne_min_share = 0.6
 language_en_max_share = 0.1
@@ -1573,9 +1592,10 @@ expected_shared_blocks = 2
 expected_shared_chars = 20
 
 [sites."nepalpolice.gov.np".metadata]
-# SOURCED: ne from <title>; en TODO: the site gives no English name
+# ne from <title>. en VERIFIED against the site's own crawled text (2026-10-19 run). Do not respell or translate.
+# "Nepal Police": 40 records / 187 occurrences.
 office_name_ne = "नेपाल प्रहरी"
-office_name_en = "TODO_VERIFY"
+office_name_en = "Nepal Police"
 government_level = "federal"
 language_ne_min_share = 0.6
 language_en_max_share = 0.1
@@ -1746,9 +1766,11 @@ expected_shared_blocks = 4
 expected_shared_chars = 237
 
 [sites."ocr.gov.np".metadata]
-# SOURCED: ne on 100% of sampled pages; en TODO: the site's <title> 'Office of company register' is informal
+# ne was sourced earlier (on 100% of sampled pages). en VERIFIED against the site's own crawled text (2026-10-19 run). Do not respell or translate.
+# The evidence for en is thin: 1 record / 2 occurrences. But the phrase is exact and matches the Nepali name
+# "कम्पनी रजिष्ट्रारको कार्यालय" (41 records / 88 occurrences), and "Office of Company Registrar" (no "the") appears 0 times.
 office_name_ne = "कम्पनी रजिष्ट्रारको कार्यालय"
-office_name_en = "TODO_VERIFY"
+office_name_en = "Office of the Company Registrar"
 government_level = "federal"
 language_ne_min_share = 0.6
 language_en_max_share = 0.1
@@ -1824,9 +1846,12 @@ expected_shared_blocks = 2
 expected_shared_chars = 18
 
 [sites."opmcm.gov.np".metadata]
-# SOURCED: ne TODO: the header carries only news headlines; en is the site's <title>
-office_name_ne = "TODO_VERIFY"
-office_name_en = "Office of Prime Minister and Council of Ministers"
+# Both names VERIFIED against the site's own crawled text (2026-10-19 run). Do not respell or translate.
+# ne "प्रधानमन्त्री तथा मन्त्रिपरिषद्को कार्यालय": 157 records / 788 occurrences. en: 9 records / 15 occurrences.
+# CORRECTED: the previously stored en, "Office of Prime Minister and Council of Ministers" (no "the"), appears 0 times
+# in the site's own text. It was recorded as verified but never checked against the corpus.
+office_name_ne = "प्रधानमन्त्री तथा मन्त्रिपरिषद्को कार्यालय"
+office_name_en = "Office of the Prime Minister and Council of Ministers"
 government_level = "federal"
 language_ne_min_share = 0.6
 language_en_max_share = 0.1
@@ -1890,9 +1915,10 @@ expected_shared_blocks = 0
 expected_shared_chars = 0
 
 [sites."ssf.gov.np".metadata]
-# SOURCED: ne from <title>; en TODO: the site gives no English name
+# ne from <title>. en VERIFIED against the site's own crawled text (2026-10-19 run). Do not respell or translate.
+# "Social Security Fund": 27 records / 98 occurrences.
 office_name_ne = "सामाजिक सुरक्षा कोष"
-office_name_en = "TODO_VERIFY"
+office_name_en = "Social Security Fund"
 government_level = "federal"
 language_ne_min_share = 0.6
 language_en_max_share = 0.1

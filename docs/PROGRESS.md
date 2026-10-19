@@ -25,6 +25,46 @@ Each step links to its learning note. The planner updates this file at the end o
 **Phase 1: 23 of 35 steps done. Phase 2: 0 of 8.** Phase 3 (753 local levels + 77 DAOs) is out of
 scope this month by decision, not by oversight.
 
+## Office names verified, 2026-10-19 (chore on 010b, no new concept so no learning note)
+
+**All 12 `TODO_VERIFY` office names are filled in, and 0 of 49,392 chunks carry the placeholder.**
+`documents.office_name` is `NOT NULL` and every citation shows it, so this was a user-facing string
+on 64% of the corpus, not a backlog item. `office_name` is filled from the **Nepali** name
+(developer's decision, 2026-10-19); both names stay on every chunk so a later migration can add an
+English column without re-tagging. Re-running `metadata_run` then `chunk_run` on the 12 sites left
+the corpus totals **exactly** unchanged (49,392 chunks / 20,574,379 tokens / 125.37 MB) — as it must,
+since only metadata changed and no chunk text moved.
+
+**What "verified" now means, because it did not mean this before.** A name counts as verified only
+if it **occurs in that site's own crawled text**. Two values already recorded as verified failed
+that test the first time it was applied:
+
+| site | stored value | occurrences in its own text |
+|---|---|---|
+| `opmcm` en | "Office of Prime Minister and Council of Ministers" | **0** — the site writes "Office of **the** Prime Minister…" (9 records) |
+| `mowcsc` en | "Ministry of Women, Children, Gender and Sexual Minorities, and Social Security" | **0** |
+
+- **`mowcsc` carried two different ministry names**, and the stored pair was the rarer one paired
+  with an English name the site never uses. Now `महिला, बालबालिका तथा ज्येष्ठ नागरिक मन्त्रालय`
+  (30 records) / "Ministry of Women, Children and Senior Citizens" (3) by the developer's decision.
+  The longer `महिला, बालबालिका, लैङ्गिक तथा यौनिक अल्पसङ्ख्यक र सामाजिक सुरक्षा मन्त्रालय` (13
+  records) may be a later rename; the comment in `site_rules.toml` keeps that question visible.
+- **`ird` is "Inland Revenue Department", not "Department of Inland Revenue"** (0 occurrences). The
+  name does not *start* with its head word, so the first search — which looked for `Department
+  of …` and `Ministry of …` — could not see it at all. **A pattern that assumes where a name
+  begins will silently miss the ones shaped differently**; the fix was an exact-phrase count per
+  candidate, which is also what produced the two zero-occurrence findings above.
+- **`moest` writes "Ministry of Education, Science & Technology"**, never "and" (0 occurrences), so
+  the `&` is kept as the site's own form.
+- **`ocr`'s English name rests on one record** ("Office of the Company Registrar", 2 occurrences).
+  Exact and consistent with its Nepali name (41 records), but thin, and the comment says so.
+
+**Recorded, not fixed: 931 of 10,628 records (8.8%) have a GUESSED language.** Their
+`language_source` is `site_default`, which is why `metadata_run` exits 2 on ten of the twelve sites.
+That is pre-existing and unrelated to the office names — the language is measured from the text, not
+the office — but `language` is a retrieval filter, so 931 records can be filtered into or out of an
+answer on a guess. Worth revisiting when retrieval is tuned.
+
 ## 012 is FINISHED, 2026-10-19
 
 **All 17 Phase 1 sites are chunked.** `python -m processing.chunk_run <processed run dir>` writes
@@ -178,7 +218,11 @@ unpinned ones (115 vs 97 pages/min) on under a fifth of the CPU.
   re-fetch.
 - **Every fee table is `verified: false`.** No fee is publishable until a human checks it against
   the source PDF. This is the rule, not a backlog item.
-- **11 sites still have `TODO_VERIFY` office names.** Fixing one costs a single `metadata_run`
+- ~~**11 sites still have `TODO_VERIFY` office names.**~~ **Resolved 2026-10-19** — all 12 values
+  measured against each site's own text and filled in; 0 chunks carry the placeholder. See the
+  "Office names" section above. The old estimate that follows was right about the mechanics and
+  wrong about the stakes: it was 64% of the corpus, in a field every citation shows a citizen.
+  ~~Fixing one costs a single `metadata_run`
   re-run, seconds.
 - **The depth limit still cuts 3,526 URLs** (`mofa` 1,840, `customs` 599, `dofe` 533, `ird` 250,
   `opmcm` 170, `moest` 134). Deferred by decision, not resolved.
@@ -525,7 +569,7 @@ and **012 is done**, so there is a full chunked corpus on disk (49,392 chunks, s
 FINISHED" section above). Nothing is blocking 013 technically. Three things should be settled
 before the 11-hour embedding run, because two of them are cheap now and expensive later.
 
-**1. 31,619 of 49,392 chunks (64.0%) carry `TODO_VERIFY` as their office name.** The known-gaps
+**1. ✓ DONE 2026-10-19 — 31,619 of 49,392 chunks (64.0%) carried `TODO_VERIFY` as their office name.** The known-gaps
 note above says "11 sites still have `TODO_VERIFY` office names. Fixing one costs a single
 `metadata_run` re-run, seconds" — which is true but badly understates it. `documents.office_name`
 is `NOT NULL CHECK (office_name <> '')` and **every citation shows the office to the user**, so
@@ -537,12 +581,12 @@ fix is to verify each site's two real office names against its crawled text (the
 **and** `chunk_run` for those 11 sites — minutes in total, and **no re-embedding**, because the
 chunk text does not change. Done after upload instead, it is a rewrite of 31,619 hosted rows.
 
-**2. The open `office_name` decision from 010b is now 013's to make.** `tags.json` carries both
+**2. ✓ DECIDED 2026-10-19 — `office_name` is filled from `office_name_ne` (the Nepali name).** The developer chose it, and the evidence agrees independently: the Nepali name outnumbers the English one on every single site (`immigration` 193 records to 58, `ocr` 41 to 1). The English name is still carried on every chunk, so a later migration can add a column without re-tagging. The original framing was: `tags.json` carries both
 `office_name_ne` and `office_name_en` because the column is a single `NOT NULL` text. 013 picks
 which one fills it. The UI is bilingual, so consider whether the column should hold the Nepali name
 with the English one added as a second column in a later migration, rather than discarding one.
 
-**3. `bge-m3` is not on this machine.** The HF cache died with `D:`; only the tokenizer was
+**3. ✓ DONE 2026-10-19 — `bge-m3` was not on this machine; it is now downloaded and verified (1024 dims, unit norms, batch-vs-single identical). Measured throughput: 615 tokens/sec on this CPU, so the corpus's 20.57M tokens is ~9–12 h. Two revisions landed in the cache (4.3 GB, see "Office names" below), so pin a revision before embedding.** The original note was: The HF cache died with `D:`; only the tokenizer was
 re-downloaded (2026-10-19, for 012's token counts). The model is ~2.2 GB and must be pulled before
 anything can be embedded. `HF_HOME` is still absent from `.env` and `.env.example` — an outstanding
 item since 003 — and `rag/embeddings._apply_hf_home()` must run before `huggingface_hub` is
