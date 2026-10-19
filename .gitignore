@@ -79,3 +79,4 @@ desktop.ini
 # Written by scripts/crawl_info.py every few seconds while a crawl runs, and worthless once it
 # ends. The committed record of coverage is docs/crawl-coverage.md.
 crawling-info.md
+processing-info.md
