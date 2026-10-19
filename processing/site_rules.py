@@ -265,6 +265,27 @@ def load_dedup_settings(domain: str, path: Path = DEFAULT_RULES_PATH) -> DedupSe
     return DedupSettings(**{key: data[key] for key in DEDUP_KEYS})
 
 
+def tables_cross_check(domain: str, path: Path = DEFAULT_RULES_PATH) -> bool:
+    """Should step 009b cross-check this site's fee tables? Default True.
+
+    A site opts out with `cross_check = false` under [sites."<domain>".tables]. The cost is
+    measured in TABLES, not pages: opmcm has 2,900 and customs 2,860, roughly five hours each,
+    while every cell produced is `verified: false` and unusable until a human checks it against
+    the PDF. Opting out is recorded in the output, never silent -- see processing/tables_run.py.
+    """
+    with path.open("rb") as handle:
+        site = tomllib.load(handle).get("sites", {}).get(domain)
+    data = (site or {}).get("tables")
+    if data is None:
+        return True  # no table settings at all means the default: do the cross-check
+    value = data.get("cross_check", True)
+    if not isinstance(value, bool):
+        raise SiteConfigError(
+            f"Site {domain!r}: tables.cross_check must be true or false, got {value!r}"
+        )
+    return value
+
+
 # ----------------------------------------------------------------- metadata settings ------------
 
 METADATA_KEYS = (

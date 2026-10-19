@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from processing import ocr, tables, tables_run
+from processing import ocr, site_rules, tables, tables_run
 from processing.extract_run import ExtractionError
 from processing.tables import (
     AGREE,
@@ -848,3 +848,108 @@ def test_the_report_banner_never_says_safe_and_not_verified_together(tmp_path, c
     printed = capsys.readouterr().out
     assert "NO DISAGREEMENTS FOUND (unverified)" in printed
     assert "SAFE TO PUBLISH, " not in printed.replace("NOT SAFE TO PUBLISH", "")
+
+
+# ------------------------------------------ a site may decline the cross-check, and it is RECORDED
+
+
+def _out(tmp_path: Path) -> Path:
+    return tmp_path / "processed" / "dom" / "run"
+
+
+def test_a_site_that_declines_writes_no_table_records(tmp_path, fake_pdf, monkeypatch):
+    """Step 009b OCRs every detected table cell a SECOND time. Measured in tables, not pages:
+    opmcm has 2,900 and customs 2,860, roughly five hours each -- more than all the page OCR of
+    the corpus together -- while every cell it writes is verified=false, which CLAUDE.md forbids
+    publishing from until a human checks it against the source PDF.
+    """
+    run_dir = make_tree(tmp_path, {SHA: route()}, {SHA: SOURCE})
+    monkeypatch.setattr(tables_run, "tables_cross_check", lambda domain: False)
+    assert run_cli(tmp_path, run_dir) == []
+    assert not (_out(tmp_path) / "tables" / f"{SHA}.json").exists()
+
+
+def test_declining_is_recorded_not_silent(tmp_path, fake_pdf, monkeypatch):
+    """The point of the note: a missing tables/ folder is indistinguishable from "we looked and
+    found nothing", and a curator or step 012 must be able to tell those apart.
+    """
+    run_dir = make_tree(tmp_path, {SHA: route()}, {SHA: SOURCE})
+    monkeypatch.setattr(tables_run, "tables_cross_check", lambda domain: False)
+    run_cli(tmp_path, run_dir)
+    note = json.loads(
+        (_out(tmp_path) / "tables" / tables_run.NOT_ATTEMPTED_NAME).read_text(encoding="utf-8")
+    )
+    assert note["attempted"] is False
+    assert note["reason"]
+    # It says exactly what was left undone, which is what makes turning it back on cheap.
+    assert note["documents_with_tables"] == 1
+    assert note["tables_not_cross_checked"] == SOURCE["table_count"]
+    # And that the content is not lost, only the two-reading worksheet.
+    assert "tables_recovered=false" in note["where_the_content_is"]
+
+
+def test_a_declined_site_does_not_count_a_document_with_no_tables(
+    tmp_path, fake_pdf, monkeypatch
+):
+    # ZERO_SHA has table_count 0, so it is not something left undone.
+    run_dir = make_tree(
+        tmp_path, {SHA: route(), ZERO_SHA: route()}, {SHA: SOURCE, ZERO_SHA: SOURCE_ZERO}
+    )
+    monkeypatch.setattr(tables_run, "tables_cross_check", lambda domain: False)
+    run_cli(tmp_path, run_dir)
+    note = json.loads(
+        (_out(tmp_path) / "tables" / tables_run.NOT_ATTEMPTED_NAME).read_text(encoding="utf-8")
+    )
+    assert note["documents_with_tables"] == 1
+
+
+def test_declining_runs_no_ocr_at_all(tmp_path, fake_pdf, monkeypatch):
+    # The whole point is the saved CPU: not one cell may be OCR'd, and the toolchain need not
+    # even be present.
+    calls = []
+    monkeypatch.setattr(tables_run, "tables_cross_check", lambda domain: False)
+    monkeypatch.setattr(
+        tables, "ocr_tables",
+        lambda *a, **k: calls.append(1) or [[["x"]]],
+    )
+    run_dir = make_tree(tmp_path, {SHA: route()}, {SHA: SOURCE})
+    run_cli(tmp_path, run_dir)
+    assert calls == []
+
+
+def test_the_default_is_still_to_cross_check(tmp_path, fake_pdf):
+    # A site with no [tables] table at all behaves exactly as before this change.
+    run_dir = make_tree(tmp_path, {SHA: route()}, {SHA: SOURCE})
+    records = run_cli(tmp_path, run_dir)
+    assert records and (_out(tmp_path) / "tables" / f"{SHA}.json").exists()
+    assert not (_out(tmp_path) / "tables" / tables_run.NOT_ATTEMPTED_NAME).exists()
+
+
+def test_the_setting_must_be_a_boolean(tmp_path):
+    rules = tmp_path / "rules.toml"
+    rules.write_text(
+        '[sites."example.test"]\nchrome_dom_chars = 1\nchrome_payload_chars = 1\n'
+        'content_dom_margin = 1\ncontent_payload_margin = 1\n'
+        '[sites."example.test".tables]\ncross_check = "no"\n',
+        encoding="utf-8",
+    )
+    with pytest.raises(site_rules.SiteConfigError, match="cross_check must be true or false"):
+        site_rules.tables_cross_check("example.test", rules)
+
+
+def test_a_site_with_no_tables_table_defaults_to_true(tmp_path):
+    rules = tmp_path / "rules.toml"
+    rules.write_text(
+        '[sites."example.test"]\nchrome_dom_chars = 1\nchrome_payload_chars = 1\n'
+        'content_dom_margin = 1\ncontent_payload_margin = 1\n',
+        encoding="utf-8",
+    )
+    assert site_rules.tables_cross_check("example.test", rules) is True
+
+
+def test_the_two_live_sites_that_declined_are_recorded_as_such():
+    # donidcr (1,721 tables) and opmcm (2,900): a silent revert would quietly cost hours.
+    assert site_rules.tables_cross_check("donidcr.gov.np") is False
+    assert site_rules.tables_cross_check("opmcm.gov.np") is False
+    # A site that did NOT decline must not have been swept up in it.
+    assert site_rules.tables_cross_check("nepalpassport.gov.np") is True

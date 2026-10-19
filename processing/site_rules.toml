@@ -603,6 +603,18 @@ context_allowance = 0.10
 content_dom_margin = 200
 content_payload_margin = 3000
 
+[sites."donidcr.gov.np".tables]
+# Developer's decision, 2026-10-19: do NOT cross-check this site's fee tables.
+# MEASURED: 1,721 tables across 36 documents. Step 009b OCRs every table cell a
+# SECOND time to put a text-layer reading beside an OCR reading, and at the rate mowcsc
+# actually managed (281 tables in 30 minutes) that is roughly 3 hours for this
+# site alone -- more than all the page OCR of the corpus put together. Nothing can use it
+# yet: every cell is verified=false and CLAUDE.md forbids publishing a fee until a human
+# has checked it against the PDF. The table CONTENT is not lost -- the OCR text of these
+# documents is in the corpus with tables_recovered=false, saying it is prose.
+# Reversible: set this true and re-run step 009b, which does only the work it then needs.
+cross_check = false
+
 [sites."donidcr.gov.np".extraction]
 chrome_df_share = 0.591
 shared_df_share = 0.5
@@ -1734,6 +1746,18 @@ chrome_payload_chars = 0
 context_allowance = 0.10
 content_dom_margin = 200
 content_payload_margin = 3000
+
+[sites."opmcm.gov.np".tables]
+# Developer's decision, 2026-10-19: do NOT cross-check this site's fee tables.
+# MEASURED: 2,900 tables across 89 documents. Step 009b OCRs every table cell a
+# SECOND time to put a text-layer reading beside an OCR reading, and at the rate mowcsc
+# actually managed (281 tables in 30 minutes) that is roughly 5 hours for this
+# site alone -- more than all the page OCR of the corpus put together. Nothing can use it
+# yet: every cell is verified=false and CLAUDE.md forbids publishing a fee until a human
+# has checked it against the PDF. The table CONTENT is not lost -- the OCR text of these
+# documents is in the corpus with tables_recovered=false, saying it is prose.
+# Reversible: set this true and re-run step 009b, which does only the work it then needs.
+cross_check = false
 
 [sites."opmcm.gov.np".extraction]
 chrome_df_share = 0.869

@@ -33,8 +33,12 @@ from processing.extract_run import (
 )
 from processing.ocr import OcrError, check_toolchain, ocr_dpi
 from processing.run_paths import processed_root, resolve_out_dir
+from processing.site_rules import tables_cross_check
 
 _HEAVY = ("tables",)  # the index keeps the counts, not the cells
+# Written when a site declines the cross-check, so "nobody looked" can never be mistaken for
+# "looked and found nothing". Step 012 and any curator reads this before trusting an absence.
+NOT_ATTEMPTED_NAME = "not_attempted.json"
 
 
 def work_list(quality_dir: Path) -> dict[str, dict]:
@@ -116,6 +120,46 @@ def cross_check_document(
     )  # fmt: skip
 
 
+def declined(domain: str, out_dir: Path, tables_dir: Path, work: dict[str, dict]) -> list[dict]:
+    """Record that this site's cross-check was declined, and write no table records.
+
+    The counts are taken from 007b so the note says exactly what was left undone, which is what
+    makes this reversible: turning the setting back on re-runs only that work.
+    """
+    documents = tables_total = 0
+    for sha in work:
+        try:
+            count = load_source(out_dir / "text", sha)["table_count"]
+        except ExtractionError:
+            continue
+        if count:
+            documents += 1
+            tables_total += count
+    note = {
+        "attempted": False,
+        "reason": "site declines the fee-table cross-check (site_rules.toml tables.cross_check)",
+        "documents_with_tables": documents,
+        "tables_not_cross_checked": tables_total,
+        # Said out loud: the table CONTENT is not lost, only the two-reading worksheet.
+        "where_the_content_is": (
+            "the OCR text of these documents is in ocr/, with tables_recovered=false: their "
+            "table content is present as prose, not as parsed cells"
+        ),
+    }
+    write_index(
+        tables_dir,
+        NOT_ATTEMPTED_NAME,
+        json.dumps(note, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+    )
+    print(
+        f"{domain}: fee-table cross-check DECLINED in site_rules.toml. "
+        f"{tables_total} table(s) in {documents} document(s) were not cross-checked; "
+        f"recorded in tables/{NOT_ATTEMPTED_NAME}. The OCR text of those documents is "
+        f"unaffected and already in the corpus."
+    )
+    return []
+
+
 def run(
     run_dir: Path, out_root: Path | None = None, raw_root_dir: Path | None = None
 ) -> list[dict]:
@@ -125,6 +169,8 @@ def run(
     work = work_list(out_dir / "quality")
     tables_dir = out_dir / "tables"
     tables_dir.mkdir(parents=True, exist_ok=True)
+    if not tables_cross_check(run_dir.parent.name):
+        return declined(run_dir.parent.name, out_dir, tables_dir, work)
     previous = previous_hashes(tables_dir / SIDECAR_INDEX_NAME)
     if previous and not work:
         # A truncated routes.json parses as {} and would silently delete every record.
