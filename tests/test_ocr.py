@@ -749,3 +749,71 @@ def test_real_tesseract_reads_a_generated_image():
     assert record["mean_confidence"] > LOW_CONFIDENCE_BELOW
     assert "\r" not in record["text"]
     assert ocr.check_toolchain().lower().startswith("tesseract")
+
+
+# ------------------------------------- a PDF only pdfium can open is OCR's job, not an error
+
+
+def _record_zero_pages(ws, sha: str) -> None:
+    """Rewrite 007b's sidecar to claim 0 pages, which is what pdfminer reports for a PDF whose
+    page tree it cannot walk."""
+    path = ws.out_dir / "text" / f"{sha}.json"
+    source = json.loads(path.read_text(encoding="utf-8"))
+    source["page_count"] = 0
+    path.write_text(json.dumps(source), encoding="utf-8")
+
+
+def test_a_document_007b_recorded_as_zero_pages_is_ocrd_on_the_rendered_count(ws):
+    """donidcr.gov.np stopped on a 643 KB PDF with two real pages that pdfplumber reports as
+    `len(pdf.pages) == 0`, while pypdfium2 renders both. 007b therefore wrote "0 pages, 0 chars"
+    for a document that is not empty -- and routing sent it here for exactly that reason, 0
+    extractable characters. Refusing it would mean the one reader that CAN read the file never
+    runs.
+    """
+    _record_zero_pages(ws, SHA_A)
+    records = ws.run()
+    done = next(r for r in records if r["body_sha256"] == SHA_A)
+    # The rendered count wins, and the pages are really there.
+    assert done["page_count"] == 2
+    assert len(json.loads(ws.read(f"{SHA_A}.json"))["pages"]) == 2
+
+
+def test_the_zero_page_disagreement_is_printed_not_silent(ws, capsys):
+    # Two readers disagreeing is worth saying out loud even when it is not fatal.
+    _record_zero_pages(ws, SHA_A)
+    ws.run()
+    out = capsys.readouterr().out
+    assert "007b recorded 0 pages" in out
+    assert "2 rendered" in out
+
+
+def test_a_nonzero_page_count_that_disagrees_still_stops_the_run(ws):
+    """The guard keeps its job. A recorded 0 means "pdfminer could not read it", which the
+    renderer disproves; a recorded 3 against 2 rendered means the two readers genuinely disagree
+    about a file both could read, and that is an inconsistency worth stopping for.
+    """
+    path = ws.out_dir / "text" / f"{SHA_A}.json"
+    source = json.loads(path.read_text(encoding="utf-8"))
+    source["page_count"] = 3
+    path.write_text(json.dumps(source), encoding="utf-8")
+    with pytest.raises(ExtractionError, match="2 pages rendered, 007b recorded 3"):
+        ws.run()
+
+
+def test_a_document_neither_reader_can_open_still_fails(ws, monkeypatch):
+    """"Neither reader found a page" is NOT the case this relaxation is for, and it stays fatal.
+
+    The relaxation only trusts the renderer when the renderer actually produced pages. When it
+    cannot open the file either, ocr_pdf raises (see
+    test_a_pdf_with_no_pages_is_an_error_not_an_empty_complete_document) and that is reported
+    against the document by name -- so a recorded 0 can never quietly become an empty OCR record
+    claiming to supersede the text layer.
+    """
+    _record_zero_pages(ws, SHA_A)
+
+    def cannot_open(path: Path, dpi: int):
+        raise ocr.OcrError("no pages")
+
+    monkeypatch.setattr(ocr_run, "ocr_pdf", cannot_open)
+    with pytest.raises(ExtractionError, match="could not open"):
+        ws.run()

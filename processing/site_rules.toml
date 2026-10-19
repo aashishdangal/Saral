@@ -1487,6 +1487,14 @@ chrome_payload_chars = 0
 context_allowance = 0.10
 content_dom_margin = 200
 content_payload_margin = 3000
+# MEASURED, and for a different reason than the thin-content sites above. 12,359 HTML pages:
+# DOM text p0=570 p5=2707 p25=6245 p50=7191 p90=18057, with a genuine empty band from 570 to
+# 2,600 chars -- exactly ONE page sits at the chrome baseline and the next has 2,600 chars. So
+# the pages are NOT uniformly thin; the skip rules (news, notices, career) have already removed
+# the empty ones, and the 213 pages that reach the content test all really do have content. The
+# guard measured 99.5%. No margin inside that 2,030-char band changes the share at all: the
+# only margins that would (~3,000-4,400) start discarding pages with 3-4k chars of real content.
+content_share_bounds = [0.05, 1.0]
 
 [sites."nepalpolice.gov.np".extraction]
 chrome_df_share = 0.751

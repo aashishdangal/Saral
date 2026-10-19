@@ -80,7 +80,19 @@ def ocr_document(sha: str, entry: dict, source: dict, run_dir: Path, dpi: int, e
         pages = ocr_pdf(pdf_path, dpi)
     except Exception as exc:  # an unreadable PDF must name itself, not just crash the run
         raise ExtractionError(f"could not open {pdf_path.name} for OCR: {exc!r}") from exc
-    if len(pages) != source["page_count"]:
+    # A recorded 0 means pdfminer could not walk the page tree -- not that the file is empty.
+    # pdfium just rendered it, which settles the question, so the rendered count wins and the
+    # disagreement is printed rather than fatal. donidcr.gov.np serves such a PDF: 643 KB, two
+    # real pages, and `len(pdfplumber.open(f).pages) == 0`. Refusing it would mean the only
+    # reader able to read the file never runs, on a document routed here for that exact reason.
+    if source["page_count"] == 0 and pages:
+        print(
+            f"  NOTE {pdf_path.name}: 007b recorded 0 pages (pdfminer could not read it); "
+            f"{len(pages)} rendered and OCR'd instead",
+            flush=True,
+        )
+    elif len(pages) != source["page_count"]:
+        # Two readers disagreeing on a NON-zero count is a real inconsistency: stop.
         raise ExtractionError(
             f"{pdf_path.name}: {len(pages)} pages rendered, 007b recorded {source['page_count']}"
         )
