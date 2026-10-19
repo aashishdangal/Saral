@@ -29,7 +29,12 @@ from processing.filtering import (
     html_signals,
     payload_text_length,
 )
-from processing.site_rules import SiteConfigError, load_site_rules, site_rules_from_dict
+from processing.site_rules import (
+    DEFAULT_CONTENT_SHARE_BOUNDS,
+    SiteConfigError,
+    load_site_rules,
+    site_rules_from_dict,
+)
 
 DOMAIN = "nepalpassport.gov.np"
 BASE = f"https://{DOMAIN}"
@@ -477,9 +482,10 @@ class _Sig:
 
 
 class _Site:
-    def __init__(self, dom, payload):
+    def __init__(self, dom, payload, bounds=DEFAULT_CONTENT_SHARE_BOUNDS):
         self.chrome_dom_chars = dom
         self.chrome_payload_chars = payload
+        self.content_share_bounds = bounds
 
 
 def test_a_site_with_no_payload_at_all_calibrates_clean(capsys):
@@ -536,3 +542,68 @@ def test_measure_filter_report_states_the_contamination_caveat():
     text = measure_filter.report({}, [], [], [])
     assert "consistency check" in text and "held-out" in text
     assert "held-out" in measure_filter.__doc__
+
+
+# ------------------------------------------------- the content-share band is a per-site number
+
+
+def test_the_default_band_is_unchanged():
+    # Every site that does not say otherwise keeps the band the guard was written with.
+    assert site_rules_from_dict("new.example", _rules_dict()).content_share_bounds == (0.05, 0.95)
+
+
+def test_a_site_may_declare_its_own_band(tmp_path):
+    """customs.gov.np and mowcsc.gov.np measure 98.7% and 96.0% has_content, and that is the
+    SITE, not the config: their DOM lengths are unimodal (customs p0=4517, p50=4974, p90=5139)
+    because the CMS wraps ~4,500 chars of chrome around ~450 of content on every page. No
+    threshold separates "chrome only" from "has content" there, so the band is per-site.
+    """
+    run_dir, rules = _calibration_run(tmp_path, 960, 24300)
+    rules.write_text(
+        rules.read_text(encoding="utf-8") + "content_share_bounds = [0.05, 1.0]\n",
+        encoding="utf-8",
+    )
+    for i in range(12):
+        (run_dir / f"{i}.html").write_text(page(1160, 24300), encoding="utf-8")
+    # The same corpus that raises on the default band now passes.
+    classify_run.run(run_dir, rules, out_root=tmp_path / "out", raw_root_dir=tmp_path / "raw")
+
+
+def test_the_lower_bound_still_fires_for_a_site_that_raised_the_upper_one(capsys):
+    """Raising the ceiling must not disarm the floor: if a change ever made NOTHING look like
+    content, that is still a broken config and must still stop the site.
+    """
+    records = [{"reason": "empty_shell"} for _ in range(20)]
+    problems = classify_run.calibration_problems(
+        [(None, _Sig(900, 24000))], records, _Site(900, 24000, bounds=(0.05, 1.0))
+    )
+    assert len(problems) == 1 and "has_content" in problems[0]
+    capsys.readouterr()
+
+
+def test_a_full_house_is_clean_only_when_the_site_asked_for_it(capsys):
+    records = [{"reason": "has_content"} for _ in range(20)]
+    assert classify_run.calibration_problems(
+        [(None, _Sig(900, 24000))], records, _Site(900, 24000, bounds=(0.05, 1.0))
+    ) == []
+    # ... and still fails on the default band.
+    assert classify_run.calibration_problems(
+        [(None, _Sig(900, 24000))], records, _Site(900, 24000)
+    ) != []
+    capsys.readouterr()
+
+
+@pytest.mark.parametrize(
+    "bad", [[0.5], [0.5, 0.4], [-0.1, 0.9], [0.1, 1.5], [0.1, 0.2, 0.3], ["a", "b"]]
+)
+def test_a_nonsense_band_is_refused(bad):
+    with pytest.raises(SiteConfigError, match="content_share_bounds"):
+        site_rules_from_dict("new.example", _rules_dict(content_share_bounds=bad))
+
+
+def test_the_four_live_thin_content_sites_declare_the_band():
+    # These are the sites the override was measured for; a silent revert would be a regression.
+    for domain in ("customs.gov.np", "mowcsc.gov.np", "dofe.gov.np", "immigration.gov.np"):
+        assert load_site_rules(domain).content_share_bounds == (0.05, 1.0), domain
+    # And a site outside that CMS family must NOT have been swept up in it.
+    assert load_site_rules("moha.gov.np").content_share_bounds == (0.05, 0.95)

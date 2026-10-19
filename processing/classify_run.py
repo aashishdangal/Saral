@@ -18,7 +18,12 @@ from pathlib import Path
 
 from processing.filtering import Signals, classify_all, content_kind, html_signals
 from processing.run_paths import RunDirError, processed_root, resolve_out_dir
-from processing.site_rules import DEFAULT_RULES_PATH, SiteConfigError, load_site_rules
+from processing.site_rules import (
+    DEFAULT_CONTENT_SHARE_BOUNDS,
+    DEFAULT_RULES_PATH,
+    SiteConfigError,
+    load_site_rules,
+)
 
 
 def read_manifest(run_dir: Path) -> list[dict]:
@@ -108,8 +113,10 @@ class CalibrationError(RuntimeError):
 CHROME_TOLERANCE = 0.25
 # Second, independent check on the pages decided by the content test (not by an explicit rule):
 # if nearly all or almost none have content, the thresholds are implausible for this site.
-# Skipped under MIN_PAGES_FOR_SHARE pages, where a share means nothing.
-CONTENT_SHARE_BOUNDS = (0.05, 0.95)
+# Skipped under MIN_PAGES_FOR_SHARE pages, where a share means nothing. The band is per-site
+# (SiteRules.content_share_bounds) because on some CMSs "nearly all" is simply true; this name
+# remains as the default those sites fall back to.
+CONTENT_SHARE_BOUNDS = DEFAULT_CONTENT_SHARE_BOUNDS
 MIN_PAGES_FOR_SHARE = 10
 _CONTENT_TEST_REASONS = {"has_content", "shell_with_document", "broken_source_link", "empty_shell"}
 
@@ -160,7 +167,7 @@ def calibration_problems(items, records, site) -> list[str]:
     if len(tested) >= MIN_PAGES_FOR_SHARE:
         share = sum(r["reason"] == "has_content" for r in tested) / len(tested)
         print(f"share of content-tested pages with has_content: {share:.1%} ({len(tested)} pages)")
-        low, high = CONTENT_SHARE_BOUNDS
+        low, high = site.content_share_bounds
         if not low <= share <= high:
             problems.append(
                 f"CALIBRATION: {share:.0%} of content-tested pages are has_content "

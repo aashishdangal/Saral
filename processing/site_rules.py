@@ -12,6 +12,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 DEFAULT_RULES_PATH = Path(__file__).resolve().parent / "site_rules.toml"
+# A plausible share of content-tested pages that end up as has_content. Outside this band the
+# chrome/margin numbers are not discriminating, which is nearly always a config mistake -- but
+# not always, so a site may override it. See SiteRules.content_share_bounds.
+DEFAULT_CONTENT_SHARE_BOUNDS = (0.05, 0.95)
 LABELS = ("keep_service", "keep_context", "skip")
 REQUIRED_KEYS = (
     "chrome_dom_chars",
@@ -42,6 +46,10 @@ class SiteRules:
     content_dom_margin: int
     content_payload_margin: int
     context_allowance: float = 0.10  # developer's global rule, so a default is intended
+    # The share of content-tested pages that may come out as has_content. The default suits a
+    # site whose pages vary; a site whose CMS puts the same thin content on every page declares
+    # its own (see customs.gov.np and the note in site_rules.toml).
+    content_share_bounds: tuple[float, float] = DEFAULT_CONTENT_SHARE_BOUNDS
     rules: tuple[Rule, ...] = field(default_factory=tuple)
 
 
@@ -79,6 +87,17 @@ def site_rules_from_dict(domain: str, data: dict) -> SiteRules:
     if not 0 <= allowance < 1:
         # 1.0 would divide by zero in the budget formula; >1 or <0 is meaningless.
         raise SiteConfigError(f"Site {domain!r}: context_allowance must be in [0, 1), got {allowance!r}")
+    bounds = tuple(data.get("content_share_bounds", DEFAULT_CONTENT_SHARE_BOUNDS))
+    if len(bounds) != 2 or not all(isinstance(b, (int, float)) for b in bounds):
+        raise SiteConfigError(
+            f"Site {domain!r}: content_share_bounds must be two numbers, got {bounds!r}"
+        )
+    low, high = float(bounds[0]), float(bounds[1])
+    if not 0 <= low <= high <= 1:
+        raise SiteConfigError(
+            f"Site {domain!r}: content_share_bounds must satisfy 0 <= low <= high <= 1, "
+            f"got ({low}, {high})"
+        )
     return SiteRules(
         domain=domain,
         chrome_dom_chars=data["chrome_dom_chars"],
@@ -86,6 +105,7 @@ def site_rules_from_dict(domain: str, data: dict) -> SiteRules:
         content_dom_margin=data["content_dom_margin"],
         content_payload_margin=data["content_payload_margin"],
         context_allowance=allowance,
+        content_share_bounds=(low, high),
         rules=tuple(rules),
     )
 
