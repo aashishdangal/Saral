@@ -552,3 +552,77 @@ def test_collision_with_another_extractors_record_raises(tmp_path):
     (text_dir / "index.jsonl").write_text(json.dumps({"body_sha256": "a" * 64}) + "\n", encoding="utf-8")
     with pytest.raises(extract_run.ExtractionError, match="collide"):
         extract_docs_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
+
+
+def _corrupt(path: Path) -> None:
+    """A valid PDF header and nothing that follows it -- what the CDN served opmcm.gov.np."""
+    path.write_bytes(b"%PDF-1.3\n%\xe2\xe3\xe4\xe5\n" + b"\x00" * 512)
+
+
+def test_a_pdf_that_will_not_parse_is_recorded_and_does_not_stop_the_site(tmp_path):
+    """opmcm.gov.np (1,252 pages) stopped on ONE PDF that giwmscdnone.gov.np itself truncates:
+    56,631 bytes, valid header, no xref. A HEAD request returns Content-Length: 56631, exactly
+    what we stored, so our copy is faithful and re-fetching would change nothing. The file's
+    brokenness is a fact about the file; losing the site over it is a choice, and the wrong one.
+    """
+    raw, out_root, rules = build_run_with_documents(tmp_path)
+    rows = [
+        json.loads(line)
+        for line in (raw / "manifest.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    broken = next(r for r in rows if r["stored_file"].endswith(".pdf"))
+    _corrupt(raw / broken["stored_file"])
+
+    extract_docs_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
+
+    gap = json.loads(
+        (out_root / DOMAIN / RUN / "text" / "unextractable.json").read_text(encoding="utf-8")
+    )
+    only = next(d for d in gap["documents"] if d["url"] == broken["url"])
+    assert only["reason"] == "extraction_failed"
+    # The error text must survive: "it failed" without saying how is not a usable record.
+    assert only["error"]
+    assert only["stored_file"] == broken["stored_file"]
+    # And it must NOT appear in the corpus index.
+    index = (out_root / DOMAIN / RUN / "text" / "index_documents.jsonl").read_text(
+        encoding="utf-8"
+    )
+    assert broken["body_sha256"] not in index
+
+
+def test_a_broken_reader_still_stops_the_site(tmp_path, monkeypatch):
+    """The failure this relaxation must not hide. A missing dependency fails on EVERY file, and
+    a site that silently extracted nothing looks exactly like a site with nothing to extract --
+    so a failure RATE is still fatal and names itself.
+    """
+    raw, out_root, rules = build_run_with_documents(tmp_path)
+    monkeypatch.setattr(
+        extract_docs_run,
+        "build_record",
+        lambda *a, **k: (_ for _ in ()).throw(RuntimeError("pdfminer is not installed")),
+    )
+    monkeypatch.setattr(extract_docs_run, "MIN_FAILED_TO_JUDGE", 1)
+    with pytest.raises(extract_docs_run.ExtractionError, match="broken reader"):
+        extract_docs_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
+
+
+def test_one_bad_file_on_a_small_site_does_not_trip_the_rate_check(tmp_path):
+    """MIN_FAILED_TO_JUDGE exists for this: on a site with few documents, one corrupt file is
+    100% of nothing much, and a share alone would make the relaxation useless.
+    """
+    raw, out_root, rules = build_run_with_documents(tmp_path)
+    rows = [
+        json.loads(line)
+        for line in (raw / "manifest.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    for row in rows:
+        if row["stored_file"].endswith(".pdf"):
+            _corrupt(raw / row["stored_file"])
+    # Every document fails, but fewer than MIN_FAILED_TO_JUDGE of them, so the site completes.
+    assert extract_docs_run.MIN_FAILED_TO_JUDGE > 1
+    extract_docs_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
+    gap = json.loads(
+        (out_root / DOMAIN / RUN / "text" / "unextractable.json").read_text(encoding="utf-8")
+    )
+    assert gap["count"] >= 1
+    assert all(d["reason"] == "extraction_failed" for d in gap["documents"])

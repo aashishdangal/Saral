@@ -65,6 +65,32 @@ STEPS = [
 ]
 
 
+# Exit codes that mean "output written, with a caveat worth recording" rather than "stop". Each
+# comes from that step's own documented contract, read before trusting it:
+#   preeti_run exits 1 BOTH for a real failure and for "records were written, but a page was
+#     refused by the gates" -- the code alone cannot tell them apart, so the log is checked for an
+#     ERROR line. A refused page is expected: Preeti text is CONVERTED, NOT VERIFIED either way,
+#     and dedup already excludes an unsafe conversion as `quarantined`. It must not cost a site.
+#   metadata_run exit 2 is documented as "tags.json written, but a language is only the site
+#     default and a person should look". The file is written, and this is the last step.
+# dedup_run's exit 2 is deliberately NOT here: a plan with pipeline gaps is one metadata_run
+# refuses anyway, so the site should stop and be reported.
+TOLERATED: dict[str, set[int]] = {
+    "preeti_run": {1},
+    "metadata_run": {2},
+}
+
+
+def tolerated(module: str, code: int, log_path: Path) -> bool:
+    """True when this exit code is a recorded caveat for this step, not a failure."""
+    if code not in TOLERATED.get(module, ()):
+        return False
+    try:
+        return "ERROR:" not in log_path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+
+
 def best_runs(domains: list[str]) -> dict[str, str]:
     """The run each domain's coverage record names, via the coverage script's own rule."""
     import importlib.util
@@ -158,6 +184,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--sites", nargs="*", help="limit to these domains")
     parser.add_argument("--dry-run", action="store_true", help="print the plan, run nothing")
     parser.add_argument(
+        "--tag",
+        help=(
+            "suffix for this instance's progress file: processing-info-<tag>.md. Give every "
+            "concurrent instance its own tag, or they overwrite each other's progress."
+        ),
+    )
+    parser.add_argument(
         "--from-step",
         help="skip every step before this one (e.g. ocr_run); their outputs must exist",
     )
@@ -196,7 +229,7 @@ def main(argv: list[str] | None = None) -> int:
     stamp = dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H%M%SZ")
     log_dir = REPO / "logs" / f"process-{stamp}"
     log_dir.mkdir(parents=True, exist_ok=True)
-    progress = REPO / "processing-info.md"
+    progress = REPO / (f"processing-info-{args.tag}.md" if args.tag else "processing-info.md")
     began = time.monotonic()
 
     state = {
@@ -234,8 +267,14 @@ def main(argv: list[str] | None = None) -> int:
                     stderr=subprocess.STDOUT,
                 )
             code = completed.returncode
-            # dedup_run exit 2 means "plan written but it has pipeline gaps" -- a real finding to
-            # report, and metadata_run refuses such a plan anyway, so stop the site here.
+            if code != 0 and tolerated(module, code, log_path):
+                note = state["sites"][site].get("note") or ""
+                state["sites"][site]["note"] = (
+                    f"{note} `{module}` exited {code}: output written, with a caveat to read in "
+                    f"{log_path.name}."
+                ).strip()
+                print(f"  NOTE  {site} {module} exit={code} (output written; caveat recorded)")
+                continue
             if code != 0:
                 state["sites"][site].update(
                     status="failed",

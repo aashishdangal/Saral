@@ -49,6 +49,12 @@ from processing.site_rules import (
 INDEX_NAME = "index_documents.jsonl"
 # Kept documents we cannot read, recorded so the gap is countable instead of silent.
 UNEXTRACTABLE_NAME = "unextractable.json"
+# A corrupt file is a fact about that one file. A BROKEN READER fails on everything, and an
+# empty corpus reporting success is worse than a stopped site -- so individual failures are
+# recorded, while a failure rate this high stops the site and says why. MIN_FAILED_TO_JUDGE
+# keeps a site with a handful of documents from tripping the share on one bad file.
+MAX_FAILED_SHARE = 0.10
+MIN_FAILED_TO_JUDGE = 5
 _DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 # Fields that make the index heavy; the index keeps everything else (greppable, small).
 _HEAVY = ("pages", "tables", "text")
@@ -169,10 +175,38 @@ def run(
             raise ExtractionError(f"kept document {row['url']} is missing on disk: {path}")
         try:
             record = build_record(row, cls, path, kind, settings)
-        except Exception as exc:  # a corrupt file must name itself, not just crash the run
-            raise ExtractionError(f"could not extract {row['url']} ({path.name}): {exc!r}") from exc
+        except Exception as exc:
+            # The file is broken, which is a fact about the file rather than a reason to lose
+            # 1,252 pages: opmcm.gov.np links a PDF the government CDN itself truncates, and a
+            # HEAD request proves our copy is byte-for-byte what it serves. Recorded, never
+            # silent; a broken READER trips the share check after the loop instead.
+            unextractable.append(
+                {
+                    "url": row["url"],
+                    "content_type": row["content_type"],
+                    "body_sha256": row["body_sha256"],
+                    "title_hint": row.get("title_hint"),
+                    "reason": "extraction_failed",
+                    "error": repr(exc),
+                    "stored_file": row["stored_file"],
+                }
+            )
+            continue
         by_sha[sha] = record
         records.append(record)
+
+    # A readable type that would not read. One such file is the file's fault; one in ten is
+    # ours, and stopping is the only honest answer -- a site that silently extracted nothing
+    # would otherwise look exactly like a site that has nothing to extract.
+    failed = [d for d in unextractable if d["reason"] == "extraction_failed"]
+    readable = len(records) + len(failed)
+    if len(failed) >= MIN_FAILED_TO_JUDGE and len(failed) > MAX_FAILED_SHARE * readable:
+        raise ExtractionError(
+            f"{len(failed)} of {readable} documents of a supported type failed to extract "
+            f"({len(failed) / readable:.0%}, over the {MAX_FAILED_SHARE:.0%} ceiling). That is a "
+            f"broken reader or a missing dependency, not broken files. First: "
+            f"{failed[0]['url']} -- {failed[0]['error']}"
+        )
 
     # Reconciliation: every kept document is a record, a duplicate URL folded onto one, or an
     # unreadable type. Explicit raise: `python -O` strips asserts.
@@ -217,7 +251,12 @@ def run(
 def report(records: list[dict], show: bool, unextractable: list[dict] | None = None) -> None:
     print(f"{len(records)} kept documents extracted")
     for item in unextractable or []:
-        print(f"  SKIPPED (unreadable type {item['content_type']}): {item['url'][:88]}")
+        why = (
+            f"unreadable type {item['content_type']}"
+            if item["reason"] == "unsupported_content_type"
+            else f"file will not parse: {item.get('error', '')[:60]}"
+        )
+        print(f"  SKIPPED ({why}): {item['url'][:88]}")
     if unextractable:
         print(
             f"{len(unextractable)} kept document(s) could not be read and are NOT in the "

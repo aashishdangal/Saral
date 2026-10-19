@@ -401,6 +401,107 @@ path_regex = '^(/(ne|en|np))?/(gallery|gallery-list|gallery-detail|carousel-deta
 
 # ---- dofe.gov.np ----
 # chrome measured on 2026-10-16T165127Z: 685 readable HTML pages.
+
+# --- document triage (developer's decision, 2026-10-19): what is NOT citizen
+# service content. Every rule requires .pdf, so the HTML page set -- and with it the
+# measured extraction calibration above -- is untouched. Keep rules come first because
+# processing.filtering.classify takes the FIRST matching rule.
+
+# acts, rules, ordinances and procedures -- CLAUDE.md keeps 'acts/rules relevant to services'.
+[[sites."customs.gov.np".rules]]
+label = "keep_service"
+reason = "official_document"
+path_regex = '(?i)\.pdf'
+title_regex = 'नियमावली|अध्यादेश|ऐन|विनियम|निर्देशिका|कार्यविधि|मापदण्ड|मार्गदर्शन|(?:^|[^a-z])(?:act|regulations?|rules|directives?|guidelines?|procedures?)(?:[^a-z]|$)'
+
+# citizen charters (नागरिक बडापत्र) are core service content.
+[[sites."customs.gov.np".rules]]
+label = "keep_service"
+reason = "service_section"
+path_regex = '(?i)\.pdf'
+title_regex = 'बडापत्र|citizen.{0,3}charter'
+
+# forms, fees and required documents -- the reason a citizen comes to us, and the carve-out that keeps a fee published as a सूचना from falling to the notice rule.
+[[sites."customs.gov.np".rules]]
+label = "keep_service"
+reason = "service_section"
+path_regex = '(?i)\.pdf'
+title_regex = 'फारम|फाराम|निवेदन|अनुसूची|अनुसुची|शुल्क|दस्तुर|आवश्यक कागजात|(?:^|[^a-z])(?:forms?|fees?|charges?)(?:[^a-z]|$)'
+
+# the CURRENT customs tariff (२०८३।०८४, 683 pages). This is the fee schedule a citizen actually needs, so it is kept ahead of the rule that drops the superseded editions.
+[[sites."customs.gov.np".rules]]
+label = "keep_service"
+reason = "official_document"
+path_regex = '(?i)\.pdf'
+title_regex = 'दरबन्दी\s*२०८३'
+
+# staff transfers, postings and promotions -- 6,240 pages, 485 documents. CLAUDE.md's skip list names 'staff transfer notices'.
+[[sites."customs.gov.np".rules]]
+label = "skip"
+reason = "staff_paperwork"
+path_regex = '(?i)\.pdf'
+title_regex = 'सरुवा|पदस्थापन|बढुवा|काजमा|रमाना|नियुक्ति|नियुक्ती|ka\.sa\.mu'
+# Same class, matched on the filename: these documents have no usable title.
+[[sites."customs.gov.np".rules]]
+label = "skip"
+reason = "staff_paperwork"
+path_regex = '(?i)(saruwa|padasthapan|transfer|posting)[^/]*\.pdf'
+
+# journals, publications, magazines and periodic plans -- 3,087 pages. Institutional reading, not how a citizen obtains a service.
+[[sites."customs.gov.np".rules]]
+label = "skip"
+reason = "skip_section"
+path_regex = '(?i)\.pdf'
+title_regex = 'जर्नल|प्रकाशन|पुस्तिका|पुस्तक|स्मारिका|दर्पण|योजना|अध्ययन|सर्वेक्षण|तथ्याङ्क|बुलेटिन|सशक्तीकरण|(?:^|[^a-z])(?:journals?|publications?|bulletins?|souvenirs?|magazines?|mirrors?|stud(?:y|ies)|surveys?|statistics)(?:[^a-z]|$)'
+# Same class, matched on the filename: these documents have no usable title.
+[[sites."customs.gov.np".rules]]
+label = "skip"
+reason = "skip_section"
+path_regex = '(?i)(journal|police[-_ ]?mirror|pustika|prakashan|smarika|bulletin|magazine|empowerment|surakshit[-_ ]?jeevan)[^/]*\.pdf'
+
+# annual, quarterly, progress, audit and expenditure reports -- 2,223 pages. Performance reporting, not service information.
+[[sites."customs.gov.np".rules]]
+label = "skip"
+reason = "skip_section"
+path_regex = '(?i)\.pdf'
+title_regex = 'वार्षिक|त्रैमासिक|अर्धवार्षिक|प्रतिवेदन|लेखापरीक्षण|बजेट|फाँटबारी|आय व्यय|(?:^|[^a-z])(?:annual|quarterly|progress|audits?|budgets?|accounts?|expenditures?|reports?)(?:[^a-z]|$)'
+# Same class, matched on the filename: these documents have no usable title.
+[[sites."customs.gov.np".rules]]
+label = "skip"
+reason = "skip_section"
+path_regex = '(?i)(annual|quarterly|traimasik|pragati|prati[bv]edan|budget|audit|account|report)[^/]*\.pdf'
+
+# exam notices, results and vacancies -- 1,716 pages. Recruitment, and stale within weeks.
+[[sites."customs.gov.np".rules]]
+label = "skip"
+reason = "staff_paperwork"
+path_regex = '(?i)\.pdf'
+title_regex = 'नतिजा|परीक्षा|लिखित|अन्तर्वार्ता|अन्तरवार्ता|सिफारिस|योग्यताक्रम|विज्ञापन|पदपूर्ति|(?:^|[^a-z])(?:results?|exams?|examinations?|vacanc(?:y|ies)|shortlist|merit)(?:[^a-z]|$)'
+# Same class, matched on the filename: these documents have no usable title.
+[[sites."customs.gov.np".rules]]
+label = "skip"
+reason = "staff_paperwork"
+path_regex = '(?i)(natija|result|exam|vacancy|merit|pc-final|prahari[-_ ]?jawan)[^/]*\.pdf'
+
+# tenders, bid invitations, notices, press releases and greetings -- 1,309 pages. CLAUDE.md skips news, tender notices and event announcements.
+[[sites."customs.gov.np".rules]]
+label = "skip"
+reason = "skip_section"
+path_regex = '(?i)\.pdf'
+title_regex = 'बोलपत्र|टेन्डर|सिलबन्दी|प्रस्ताव आह्वान|सूचना|समाचार|प्रेस|माइन्युट|शोक|बधाई|शुभकामना|(?:^|[^a-z])(?:tenders?|bids?|notices?|press|minutes|invitations?|greetings?)(?:[^a-z]|$)'
+# Same class, matched on the filename: these documents have no usable title.
+[[sites."customs.gov.np".rules]]
+label = "skip"
+reason = "skip_section"
+path_regex = '(?i)(tender|bolpatra|invitation[-_ ]?for[-_ ]?bids|suchana|su[bh]hakamana|listed[-_ ]?firm|notice)[^/]*\.pdf'
+
+# superseded customs tariff editions -- ten of eleven, 7,983 pages. Only the edition in force is useful; an older rate retrieved as current would be a wrong answer.
+[[sites."customs.gov.np".rules]]
+label = "skip"
+reason = "skip_section"
+path_regex = '(?i)\.pdf'
+title_regex = 'दरबन्दी'
+
 [sites."dofe.gov.np"]
 chrome_dom_chars = 7738
 chrome_payload_chars = 0
@@ -996,6 +1097,93 @@ path_regex = '^(/(ne|en|np))?/pdf-viewer(/|$)'
 
 # ---- mowcsc.gov.np ----
 # chrome measured on 2026-10-16T165127Z: 805 readable HTML pages.
+
+# --- document triage (developer's decision, 2026-10-19): what is NOT citizen
+# service content. Every rule requires .pdf, so the HTML page set -- and with it the
+# measured extraction calibration above -- is untouched. Keep rules come first because
+# processing.filtering.classify takes the FIRST matching rule.
+
+# acts, rules, ordinances and procedures -- CLAUDE.md keeps 'acts/rules relevant to services'.
+[[sites."moha.gov.np".rules]]
+label = "keep_service"
+reason = "official_document"
+path_regex = '(?i)\.pdf'
+title_regex = 'नियमावली|अध्यादेश|ऐन|विनियम|निर्देशिका|कार्यविधि|मापदण्ड|मार्गदर्शन|(?:^|[^a-z])(?:act|regulations?|rules|directives?|guidelines?|procedures?)(?:[^a-z]|$)'
+
+# citizen charters (नागरिक बडापत्र) are core service content.
+[[sites."moha.gov.np".rules]]
+label = "keep_service"
+reason = "service_section"
+path_regex = '(?i)\.pdf'
+title_regex = 'बडापत्र|citizen.{0,3}charter'
+
+# forms, fees and required documents -- the reason a citizen comes to us, and the carve-out that keeps a fee published as a सूचना from falling to the notice rule.
+[[sites."moha.gov.np".rules]]
+label = "keep_service"
+reason = "service_section"
+path_regex = '(?i)\.pdf'
+title_regex = 'फारम|फाराम|निवेदन|अनुसूची|अनुसुची|शुल्क|दस्तुर|आवश्यक कागजात|(?:^|[^a-z])(?:forms?|fees?|charges?)(?:[^a-z]|$)'
+
+# staff transfers, postings and promotions -- 6,240 pages, 485 documents. CLAUDE.md's skip list names 'staff transfer notices'.
+[[sites."moha.gov.np".rules]]
+label = "skip"
+reason = "staff_paperwork"
+path_regex = '(?i)\.pdf'
+title_regex = 'सरुवा|पदस्थापन|बढुवा|काजमा|रमाना|नियुक्ति|नियुक्ती|ka\.sa\.mu'
+# Same class, matched on the filename: these documents have no usable title.
+[[sites."moha.gov.np".rules]]
+label = "skip"
+reason = "staff_paperwork"
+path_regex = '(?i)(saruwa|padasthapan|transfer|posting)[^/]*\.pdf'
+
+# journals, publications, magazines and periodic plans -- 3,087 pages. Institutional reading, not how a citizen obtains a service.
+[[sites."moha.gov.np".rules]]
+label = "skip"
+reason = "skip_section"
+path_regex = '(?i)\.pdf'
+title_regex = 'जर्नल|प्रकाशन|पुस्तिका|पुस्तक|स्मारिका|दर्पण|योजना|अध्ययन|सर्वेक्षण|तथ्याङ्क|बुलेटिन|सशक्तीकरण|(?:^|[^a-z])(?:journals?|publications?|bulletins?|souvenirs?|magazines?|mirrors?|stud(?:y|ies)|surveys?|statistics)(?:[^a-z]|$)'
+# Same class, matched on the filename: these documents have no usable title.
+[[sites."moha.gov.np".rules]]
+label = "skip"
+reason = "skip_section"
+path_regex = '(?i)(journal|police[-_ ]?mirror|pustika|prakashan|smarika|bulletin|magazine|empowerment|surakshit[-_ ]?jeevan)[^/]*\.pdf'
+
+# annual, quarterly, progress, audit and expenditure reports -- 2,223 pages. Performance reporting, not service information.
+[[sites."moha.gov.np".rules]]
+label = "skip"
+reason = "skip_section"
+path_regex = '(?i)\.pdf'
+title_regex = 'वार्षिक|त्रैमासिक|अर्धवार्षिक|प्रतिवेदन|लेखापरीक्षण|बजेट|फाँटबारी|आय व्यय|(?:^|[^a-z])(?:annual|quarterly|progress|audits?|budgets?|accounts?|expenditures?|reports?)(?:[^a-z]|$)'
+# Same class, matched on the filename: these documents have no usable title.
+[[sites."moha.gov.np".rules]]
+label = "skip"
+reason = "skip_section"
+path_regex = '(?i)(annual|quarterly|traimasik|pragati|prati[bv]edan|budget|audit|account|report)[^/]*\.pdf'
+
+# exam notices, results and vacancies -- 1,716 pages. Recruitment, and stale within weeks.
+[[sites."moha.gov.np".rules]]
+label = "skip"
+reason = "staff_paperwork"
+path_regex = '(?i)\.pdf'
+title_regex = 'नतिजा|परीक्षा|लिखित|अन्तर्वार्ता|अन्तरवार्ता|सिफारिस|योग्यताक्रम|विज्ञापन|पदपूर्ति|(?:^|[^a-z])(?:results?|exams?|examinations?|vacanc(?:y|ies)|shortlist|merit)(?:[^a-z]|$)'
+# Same class, matched on the filename: these documents have no usable title.
+[[sites."moha.gov.np".rules]]
+label = "skip"
+reason = "staff_paperwork"
+path_regex = '(?i)(natija|result|exam|vacancy|merit|pc-final|prahari[-_ ]?jawan)[^/]*\.pdf'
+
+# tenders, bid invitations, notices, press releases and greetings -- 1,309 pages. CLAUDE.md skips news, tender notices and event announcements.
+[[sites."moha.gov.np".rules]]
+label = "skip"
+reason = "skip_section"
+path_regex = '(?i)\.pdf'
+title_regex = 'बोलपत्र|टेन्डर|सिलबन्दी|प्रस्ताव आह्वान|सूचना|समाचार|प्रेस|माइन्युट|शोक|बधाई|शुभकामना|(?:^|[^a-z])(?:tenders?|bids?|notices?|press|minutes|invitations?|greetings?)(?:[^a-z]|$)'
+# Same class, matched on the filename: these documents have no usable title.
+[[sites."moha.gov.np".rules]]
+label = "skip"
+reason = "skip_section"
+path_regex = '(?i)(tender|bolpatra|invitation[-_ ]?for[-_ ]?bids|suchana|su[bh]hakamana|listed[-_ ]?firm|notice)[^/]*\.pdf'
+
 [sites."mowcsc.gov.np"]
 chrome_dom_chars = 9986
 chrome_payload_chars = 0
@@ -1062,6 +1250,93 @@ path_regex = '^(/(ne|en|np))?/(gallery|gallery-list|gallery-detail|carousel-deta
 
 # ---- nepalconsular.gov.np ----
 # chrome measured on 2026-10-16T131103Z: 92 readable HTML pages.
+
+# --- document triage (developer's decision, 2026-10-19): what is NOT citizen
+# service content. Every rule requires .pdf, so the HTML page set -- and with it the
+# measured extraction calibration above -- is untouched. Keep rules come first because
+# processing.filtering.classify takes the FIRST matching rule.
+
+# acts, rules, ordinances and procedures -- CLAUDE.md keeps 'acts/rules relevant to services'.
+[[sites."mowcsc.gov.np".rules]]
+label = "keep_service"
+reason = "official_document"
+path_regex = '(?i)\.pdf'
+title_regex = 'नियमावली|अध्यादेश|ऐन|विनियम|निर्देशिका|कार्यविधि|मापदण्ड|मार्गदर्शन|(?:^|[^a-z])(?:act|regulations?|rules|directives?|guidelines?|procedures?)(?:[^a-z]|$)'
+
+# citizen charters (नागरिक बडापत्र) are core service content.
+[[sites."mowcsc.gov.np".rules]]
+label = "keep_service"
+reason = "service_section"
+path_regex = '(?i)\.pdf'
+title_regex = 'बडापत्र|citizen.{0,3}charter'
+
+# forms, fees and required documents -- the reason a citizen comes to us, and the carve-out that keeps a fee published as a सूचना from falling to the notice rule.
+[[sites."mowcsc.gov.np".rules]]
+label = "keep_service"
+reason = "service_section"
+path_regex = '(?i)\.pdf'
+title_regex = 'फारम|फाराम|निवेदन|अनुसूची|अनुसुची|शुल्क|दस्तुर|आवश्यक कागजात|(?:^|[^a-z])(?:forms?|fees?|charges?)(?:[^a-z]|$)'
+
+# staff transfers, postings and promotions -- 6,240 pages, 485 documents. CLAUDE.md's skip list names 'staff transfer notices'.
+[[sites."mowcsc.gov.np".rules]]
+label = "skip"
+reason = "staff_paperwork"
+path_regex = '(?i)\.pdf'
+title_regex = 'सरुवा|पदस्थापन|बढुवा|काजमा|रमाना|नियुक्ति|नियुक्ती|ka\.sa\.mu'
+# Same class, matched on the filename: these documents have no usable title.
+[[sites."mowcsc.gov.np".rules]]
+label = "skip"
+reason = "staff_paperwork"
+path_regex = '(?i)(saruwa|padasthapan|transfer|posting)[^/]*\.pdf'
+
+# journals, publications, magazines and periodic plans -- 3,087 pages. Institutional reading, not how a citizen obtains a service.
+[[sites."mowcsc.gov.np".rules]]
+label = "skip"
+reason = "skip_section"
+path_regex = '(?i)\.pdf'
+title_regex = 'जर्नल|प्रकाशन|पुस्तिका|पुस्तक|स्मारिका|दर्पण|योजना|अध्ययन|सर्वेक्षण|तथ्याङ्क|बुलेटिन|सशक्तीकरण|(?:^|[^a-z])(?:journals?|publications?|bulletins?|souvenirs?|magazines?|mirrors?|stud(?:y|ies)|surveys?|statistics)(?:[^a-z]|$)'
+# Same class, matched on the filename: these documents have no usable title.
+[[sites."mowcsc.gov.np".rules]]
+label = "skip"
+reason = "skip_section"
+path_regex = '(?i)(journal|police[-_ ]?mirror|pustika|prakashan|smarika|bulletin|magazine|empowerment|surakshit[-_ ]?jeevan)[^/]*\.pdf'
+
+# annual, quarterly, progress, audit and expenditure reports -- 2,223 pages. Performance reporting, not service information.
+[[sites."mowcsc.gov.np".rules]]
+label = "skip"
+reason = "skip_section"
+path_regex = '(?i)\.pdf'
+title_regex = 'वार्षिक|त्रैमासिक|अर्धवार्षिक|प्रतिवेदन|लेखापरीक्षण|बजेट|फाँटबारी|आय व्यय|(?:^|[^a-z])(?:annual|quarterly|progress|audits?|budgets?|accounts?|expenditures?|reports?)(?:[^a-z]|$)'
+# Same class, matched on the filename: these documents have no usable title.
+[[sites."mowcsc.gov.np".rules]]
+label = "skip"
+reason = "skip_section"
+path_regex = '(?i)(annual|quarterly|traimasik|pragati|prati[bv]edan|budget|audit|account|report)[^/]*\.pdf'
+
+# exam notices, results and vacancies -- 1,716 pages. Recruitment, and stale within weeks.
+[[sites."mowcsc.gov.np".rules]]
+label = "skip"
+reason = "staff_paperwork"
+path_regex = '(?i)\.pdf'
+title_regex = 'नतिजा|परीक्षा|लिखित|अन्तर्वार्ता|अन्तरवार्ता|सिफारिस|योग्यताक्रम|विज्ञापन|पदपूर्ति|(?:^|[^a-z])(?:results?|exams?|examinations?|vacanc(?:y|ies)|shortlist|merit)(?:[^a-z]|$)'
+# Same class, matched on the filename: these documents have no usable title.
+[[sites."mowcsc.gov.np".rules]]
+label = "skip"
+reason = "staff_paperwork"
+path_regex = '(?i)(natija|result|exam|vacancy|merit|pc-final|prahari[-_ ]?jawan)[^/]*\.pdf'
+
+# tenders, bid invitations, notices, press releases and greetings -- 1,309 pages. CLAUDE.md skips news, tender notices and event announcements.
+[[sites."mowcsc.gov.np".rules]]
+label = "skip"
+reason = "skip_section"
+path_regex = '(?i)\.pdf'
+title_regex = 'बोलपत्र|टेन्डर|सिलबन्दी|प्रस्ताव आह्वान|सूचना|समाचार|प्रेस|माइन्युट|शोक|बधाई|शुभकामना|(?:^|[^a-z])(?:tenders?|bids?|notices?|press|minutes|invitations?|greetings?)(?:[^a-z]|$)'
+# Same class, matched on the filename: these documents have no usable title.
+[[sites."mowcsc.gov.np".rules]]
+label = "skip"
+reason = "skip_section"
+path_regex = '(?i)(tender|bolpatra|invitation[-_ ]?for[-_ ]?bids|suchana|su[bh]hakamana|listed[-_ ]?firm|notice)[^/]*\.pdf'
+
 [sites."nepalconsular.gov.np"]
 chrome_dom_chars = 2275
 chrome_payload_chars = 0
@@ -1196,6 +1471,100 @@ path_regex = '^(/(ne|en|np))?/career(/|$)'
 
 # ---- ocr.gov.np ----
 # chrome measured on 2026-10-16T131104Z: 225 readable HTML pages.
+
+# --- document triage (developer's decision, 2026-10-19): what is NOT citizen
+# service content. Every rule requires .pdf, so the HTML page set -- and with it the
+# measured extraction calibration above -- is untouched. Keep rules come first because
+# processing.filtering.classify takes the FIRST matching rule.
+
+# acts, rules, ordinances and procedures -- CLAUDE.md keeps 'acts/rules relevant to services'.
+[[sites."nepalpolice.gov.np".rules]]
+label = "keep_service"
+reason = "official_document"
+path_regex = '(?i)\.pdf'
+title_regex = 'नियमावली|अध्यादेश|ऐन|विनियम|निर्देशिका|कार्यविधि|मापदण्ड|मार्गदर्शन|(?:^|[^a-z])(?:act|regulations?|rules|directives?|guidelines?|procedures?)(?:[^a-z]|$)'
+
+# citizen charters (नागरिक बडापत्र) are core service content.
+[[sites."nepalpolice.gov.np".rules]]
+label = "keep_service"
+reason = "service_section"
+path_regex = '(?i)\.pdf'
+title_regex = 'बडापत्र|citizen.{0,3}charter'
+
+# forms, fees and required documents -- the reason a citizen comes to us, and the carve-out that keeps a fee published as a सूचना from falling to the notice rule.
+[[sites."nepalpolice.gov.np".rules]]
+label = "keep_service"
+reason = "service_section"
+path_regex = '(?i)\.pdf'
+title_regex = 'फारम|फाराम|निवेदन|अनुसूची|अनुसुची|शुल्क|दस्तुर|आवश्यक कागजात|(?:^|[^a-z])(?:forms?|fees?|charges?)(?:[^a-z]|$)'
+
+# staff transfers, postings and promotions -- 6,240 pages, 485 documents. CLAUDE.md's skip list names 'staff transfer notices'.
+[[sites."nepalpolice.gov.np".rules]]
+label = "skip"
+reason = "staff_paperwork"
+path_regex = '(?i)\.pdf'
+title_regex = 'सरुवा|पदस्थापन|बढुवा|काजमा|रमाना|नियुक्ति|नियुक्ती|ka\.sa\.mu'
+# Same class, matched on the filename: these documents have no usable title.
+[[sites."nepalpolice.gov.np".rules]]
+label = "skip"
+reason = "staff_paperwork"
+path_regex = '(?i)(saruwa|padasthapan|transfer|posting)[^/]*\.pdf'
+
+# journals, publications, magazines and periodic plans -- 3,087 pages. Institutional reading, not how a citizen obtains a service.
+[[sites."nepalpolice.gov.np".rules]]
+label = "skip"
+reason = "skip_section"
+path_regex = '(?i)\.pdf'
+title_regex = 'जर्नल|प्रकाशन|पुस्तिका|पुस्तक|स्मारिका|दर्पण|योजना|अध्ययन|सर्वेक्षण|तथ्याङ्क|बुलेटिन|सशक्तीकरण|(?:^|[^a-z])(?:journals?|publications?|bulletins?|souvenirs?|magazines?|mirrors?|stud(?:y|ies)|surveys?|statistics)(?:[^a-z]|$)'
+# Same class, matched on the filename: these documents have no usable title.
+[[sites."nepalpolice.gov.np".rules]]
+label = "skip"
+reason = "skip_section"
+path_regex = '(?i)(journal|police[-_ ]?mirror|pustika|prakashan|smarika|bulletin|magazine|empowerment|surakshit[-_ ]?jeevan)[^/]*\.pdf'
+
+# annual, quarterly, progress, audit and expenditure reports -- 2,223 pages. Performance reporting, not service information.
+[[sites."nepalpolice.gov.np".rules]]
+label = "skip"
+reason = "skip_section"
+path_regex = '(?i)\.pdf'
+title_regex = 'वार्षिक|त्रैमासिक|अर्धवार्षिक|प्रतिवेदन|लेखापरीक्षण|बजेट|फाँटबारी|आय व्यय|(?:^|[^a-z])(?:annual|quarterly|progress|audits?|budgets?|accounts?|expenditures?|reports?)(?:[^a-z]|$)'
+# Same class, matched on the filename: these documents have no usable title.
+[[sites."nepalpolice.gov.np".rules]]
+label = "skip"
+reason = "skip_section"
+path_regex = '(?i)(annual|quarterly|traimasik|pragati|prati[bv]edan|budget|audit|account|report)[^/]*\.pdf'
+
+# exam notices, results and vacancies -- 1,716 pages. Recruitment, and stale within weeks.
+[[sites."nepalpolice.gov.np".rules]]
+label = "skip"
+reason = "staff_paperwork"
+path_regex = '(?i)\.pdf'
+title_regex = 'नतिजा|परीक्षा|लिखित|अन्तर्वार्ता|अन्तरवार्ता|सिफारिस|योग्यताक्रम|विज्ञापन|पदपूर्ति|(?:^|[^a-z])(?:results?|exams?|examinations?|vacanc(?:y|ies)|shortlist|merit)(?:[^a-z]|$)'
+# Same class, matched on the filename: these documents have no usable title.
+[[sites."nepalpolice.gov.np".rules]]
+label = "skip"
+reason = "staff_paperwork"
+path_regex = '(?i)(natija|result|exam|vacancy|merit|pc-final|prahari[-_ ]?jawan)[^/]*\.pdf'
+
+# tenders, bid invitations, notices, press releases and greetings -- 1,309 pages. CLAUDE.md skips news, tender notices and event announcements.
+[[sites."nepalpolice.gov.np".rules]]
+label = "skip"
+reason = "skip_section"
+path_regex = '(?i)\.pdf'
+title_regex = 'बोलपत्र|टेन्डर|सिलबन्दी|प्रस्ताव आह्वान|सूचना|समाचार|प्रेस|माइन्युट|शोक|बधाई|शुभकामना|(?:^|[^a-z])(?:tenders?|bids?|notices?|press|minutes|invitations?|greetings?)(?:[^a-z]|$)'
+# Same class, matched on the filename: these documents have no usable title.
+[[sites."nepalpolice.gov.np".rules]]
+label = "skip"
+reason = "skip_section"
+path_regex = '(?i)(tender|bolpatra|invitation[-_ ]?for[-_ ]?bids|suchana|su[bh]hakamana|listed[-_ ]?firm|notice)[^/]*\.pdf'
+
+# pdf_1.pdf / pdf_2.pdf -- first-page OCR shows a district-office staff roster and an HR circular; the filenames carry no other signal.
+# Same class, matched on the filename: these documents have no usable title.
+[[sites."nepalpolice.gov.np".rules]]
+label = "skip"
+reason = "staff_paperwork"
+path_regex = '(?i)/pdf[-_ ]?\d+\.pdf$'
+
 [sites."ocr.gov.np"]
 chrome_dom_chars = 4519
 chrome_payload_chars = 0

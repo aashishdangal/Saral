@@ -80,3 +80,4 @@ desktop.ini
 # ends. The committed record of coverage is docs/crawl-coverage.md.
 crawling-info.md
 processing-info.md
+processing-info-*.md
