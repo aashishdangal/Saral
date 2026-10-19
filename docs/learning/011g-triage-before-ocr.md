@@ -245,7 +245,13 @@ Get-Content data\processed\opmcm.gov.np\<run>\text\unextractable.json
   `verified: false`. No fee is publishable until a human checks it against the source PDF.
 - **The depth limit** still cuts 3,526 URLs (`mofa` 1,840, `customs` 599, `dofe` 533). Deferred
   by decision, not resolved.
-- **~3,800 pages of untitled documents are still being OCR'd** on the four triaged sites. The
-  sample says they are mostly journals and reports; they are kept because nothing in a title or
-  filename distinguishes them from service content, and that residue is a known quality item for
-  chunking rather than a settled question.
+- **`mowcsc`'s untitled documents were skipped** after this note was first written (developer's
+  decision, 2026-10-19). They were 2,401 of its 2,708 OCR pages and the critical path for the
+  whole corpus. Listing all 182 of them first was what made this safe, and it changed the fix:
+  the CMS puts a menu label where the title belongs, so real service content arrives titled
+  `डाउनलोड`, `सामान्य अभिलेख` or just `3`. A blanket "no title, no OCR" rule would have dropped
+  thirty कार्यविधि, निर्देशिका, नीति and महासन्धि documents -- exactly the acts and rules CLAUDE.md
+  keeps. So the keep rules were extended to match the **filename** as well as the title, placed
+  at the front of the rule list where nothing can outrank them, and only then were numeric-titled
+  PDFs skipped. 1,615 pages of residue remain across the four sites and are a known quality item
+  for chunking rather than a settled question.

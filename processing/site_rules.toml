@@ -378,6 +378,17 @@ language_min_letters = 50
 language_title_min_letters = 5
 language_site_default = "ne"
 
+# --- document triage, part two (developer's decision, 2026-10-19): the SAME keep classes
+# as below, but matched on the FILENAME. These sites' CMSs put a menu label where the title
+# belongs ('डाउनलोड', 'सामान्य अभिलेख', or just '3'), so a directive or a national policy can
+# arrive with no usable title at all and only the filename to go on. At the front of the list
+# because processing.filtering.classify takes the FIRST match and CLAUDE.md keeps acts and
+# rules: nothing below may outrank them. PDF-scoped, so HTML pages are untouched.
+[[sites."customs.gov.np".rules]]
+label = "keep_service"
+reason = "official_document"
+path_regex = '(?i)(निर्देशिका|कार्यविधि|कार्यवविधि|कार्यविधी|मापदण्ड|नियमावली|अध्यादेश|ऐन|विनियम|नीति|महासन्धि|सन्धि|प्रतिबद्धता|संहिता|nirdeshika|karyabidhi|karyavidhi|niyamawali|niyamavali|ain|niti|sansodhan|directives?|guidelines?|procedures?|regulations?|policy|policies|convention|treaty)[^/]*\.pdf'
+
 # Navigation, not content.
 [[sites."customs.gov.np".rules]]
 label = "skip"
@@ -1075,6 +1086,17 @@ language_min_letters = 50
 language_title_min_letters = 5
 language_site_default = "ne"
 
+# --- document triage, part two (developer's decision, 2026-10-19): the SAME keep classes
+# as below, but matched on the FILENAME. These sites' CMSs put a menu label where the title
+# belongs ('डाउनलोड', 'सामान्य अभिलेख', or just '3'), so a directive or a national policy can
+# arrive with no usable title at all and only the filename to go on. At the front of the list
+# because processing.filtering.classify takes the FIRST match and CLAUDE.md keeps acts and
+# rules: nothing below may outrank them. PDF-scoped, so HTML pages are untouched.
+[[sites."moha.gov.np".rules]]
+label = "keep_service"
+reason = "official_document"
+path_regex = '(?i)(निर्देशिका|कार्यविधि|कार्यवविधि|कार्यविधी|मापदण्ड|नियमावली|अध्यादेश|ऐन|विनियम|नीति|महासन्धि|सन्धि|प्रतिबद्धता|संहिता|nirdeshika|karyabidhi|karyavidhi|niyamawali|niyamavali|ain|niti|sansodhan|directives?|guidelines?|procedures?|regulations?|policy|policies|convention|treaty)[^/]*\.pdf'
+
 [[sites."moha.gov.np".rules]]
 label = "skip"
 reason = "homepage_navigation"
@@ -1227,6 +1249,17 @@ language_min_letters = 50
 language_title_min_letters = 5
 language_site_default = "ne"
 
+# --- document triage, part two (developer's decision, 2026-10-19): the SAME keep classes
+# as below, but matched on the FILENAME. These sites' CMSs put a menu label where the title
+# belongs ('डाउनलोड', 'सामान्य अभिलेख', or just '3'), so a directive or a national policy can
+# arrive with no usable title at all and only the filename to go on. At the front of the list
+# because processing.filtering.classify takes the FIRST match and CLAUDE.md keeps acts and
+# rules: nothing below may outrank them. PDF-scoped, so HTML pages are untouched.
+[[sites."mowcsc.gov.np".rules]]
+label = "keep_service"
+reason = "official_document"
+path_regex = '(?i)(निर्देशिका|कार्यविधि|कार्यवविधि|कार्यविधी|मापदण्ड|नियमावली|अध्यादेश|ऐन|विनियम|नीति|महासन्धि|सन्धि|प्रतिबद्धता|संहिता|nirdeshika|karyabidhi|karyavidhi|niyamawali|niyamavali|ain|niti|sansodhan|directives?|guidelines?|procedures?|regulations?|policy|policies|convention|treaty)[^/]*\.pdf'
+
 # Navigation, not content.
 [[sites."mowcsc.gov.np".rules]]
 label = "skip"
@@ -1337,6 +1370,17 @@ label = "skip"
 reason = "skip_section"
 path_regex = '(?i)(tender|bolpatra|invitation[-_ ]?for[-_ ]?bids|suchana|su[bh]hakamana|listed[-_ ]?firm|notice)[^/]*\.pdf'
 
+
+# A title that is nothing but a number is not a title: the CMS wrote a list position there.
+# 155 of mowcsc's documents are like this, 1,797 OCR pages, and first-page OCR of a sample
+# showed journals, national reports, a PM greeting and a phone-number sheet. Skipped by
+# decision (developer, 2026-10-19). The filename keep rule above runs first, so a numbered
+# कार्यविधि survives this.
+[[sites."mowcsc.gov.np".rules]]
+label = "skip"
+reason = "untitled_document"
+path_regex = '(?i)\.pdf'
+title_regex = '^\s*\d+\s*$'
 [sites."nepalconsular.gov.np"]
 chrome_dom_chars = 2275
 chrome_payload_chars = 0
@@ -1445,6 +1489,17 @@ language_en_max_share = 0.1
 language_min_letters = 50
 language_title_min_letters = 5
 language_site_default = "ne"
+
+# --- document triage, part two (developer's decision, 2026-10-19): the SAME keep classes
+# as below, but matched on the FILENAME. These sites' CMSs put a menu label where the title
+# belongs ('डाउनलोड', 'सामान्य अभिलेख', or just '3'), so a directive or a national policy can
+# arrive with no usable title at all and only the filename to go on. At the front of the list
+# because processing.filtering.classify takes the FIRST match and CLAUDE.md keeps acts and
+# rules: nothing below may outrank them. PDF-scoped, so HTML pages are untouched.
+[[sites."nepalpolice.gov.np".rules]]
+label = "keep_service"
+reason = "official_document"
+path_regex = '(?i)(निर्देशिका|कार्यविधि|कार्यवविधि|कार्यविधी|मापदण्ड|नियमावली|अध्यादेश|ऐन|विनियम|नीति|महासन्धि|सन्धि|प्रतिबद्धता|संहिता|nirdeshika|karyabidhi|karyavidhi|niyamawali|niyamavali|ain|niti|sansodhan|directives?|guidelines?|procedures?|regulations?|policy|policies|convention|treaty)[^/]*\.pdf'
 
 [[sites."nepalpolice.gov.np".rules]]
 label = "skip"
