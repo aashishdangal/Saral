@@ -41,6 +41,11 @@ TEXT_SOURCE = "ocr"
 LANGUAGES = "nep+eng"
 PAGE_SEGMENTATION_MODE = 3  # --psm 3: fully automatic layout, what the spike validated
 DEFAULT_DPI = 300
+# Threads per Tesseract process. ONE by default: this pipeline parallelises by running an
+# instance per site, so a Tesseract that helps itself to every core turns N instances into N
+# processes each fighting for the same 16 threads. Measured: four instances held a Ryzen 7 7700
+# at 87% and overheated it. With this at 1, cores used == instances running.
+DEFAULT_OMP_THREAD_LIMIT = 1
 # Words Tesseract itself scores below this are "low confidence". 60 is the project's chosen
 # line, recorded in every record so the number's meaning travels with the data.
 LOW_CONFIDENCE_BELOW = 60
@@ -91,6 +96,19 @@ def ocr_dpi() -> int:
     if not 72 <= dpi <= 1200:  # below 72 is unreadable; above 1200 is pure memory waste
         raise OcrError(f"OCR_DPI must be between 72 and 1200, got {dpi}")
     return dpi
+
+
+def omp_thread_limit() -> int:
+    """Threads one Tesseract process may use. See DEFAULT_OMP_THREAD_LIMIT for why it is 1."""
+    load_dotenv()
+    raw = os.getenv("OCR_THREADS", "").strip() or str(DEFAULT_OMP_THREAD_LIMIT)
+    try:
+        threads = int(raw)
+    except ValueError:
+        raise OcrError(f"OCR_THREADS must be an integer, got {raw!r}") from None
+    if threads < 1:
+        raise OcrError(f"OCR_THREADS must be at least 1, got {threads}")
+    return threads
 
 
 # --------------------------------------------------------------------------- text cleanup -------
@@ -149,7 +167,13 @@ def run_tesseract(png: bytes, dpi: int, psm: int | None = None) -> str:
     ]  # fmt: skip
     # Hand the RESOLVED folder to the child explicitly (the configured value may be empty or
     # relative); we never write to os.environ ourselves.
-    env = {**os.environ, "TESSDATA_PREFIX": str(tessdata_dir())}
+    # OMP_THREAD_LIMIT caps OpenMP inside Tesseract. Without it one page spreads across every
+    # core, so running one instance per site oversubscribes the machine many times over.
+    env = {
+        **os.environ,
+        "TESSDATA_PREFIX": str(tessdata_dir()),
+        "OMP_THREAD_LIMIT": str(omp_thread_limit()),
+    }
     try:
         done = subprocess.run(
             command,

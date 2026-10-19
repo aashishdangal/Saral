@@ -817,3 +817,61 @@ def test_a_document_neither_reader_can_open_still_fails(ws, monkeypatch):
     monkeypatch.setattr(ocr_run, "ocr_pdf", cannot_open)
     with pytest.raises(ExtractionError, match="could not open"):
         ws.run()
+
+
+# ------------------------------------------------------- one Tesseract, one core (OCR_THREADS)
+
+
+def test_tesseract_is_handed_a_thread_cap_of_one_by_default(monkeypatch):
+    """Tesseract is built with OpenMP and, unpinned, spreads ONE page over every core it sees.
+
+    This pipeline gets its parallelism from running an instance per site, so an unpinned
+    Tesseract turns N instances into N processes each claiming all 16 threads. Measured on a
+    Ryzen 7 7700: four instances held the CPU at 87% and overheated it, while 16 threads made a
+    single page 0.99x faster -- that is, not faster at all. So the cap is 1 and the parallelism
+    is the instance count.
+    """
+    seen = {}
+
+    def fake_run(command, **kwargs):
+        seen.update(kwargs.get("env") or {})
+        return SimpleNamespace(returncode=0, stdout=TSV.encode("utf-8"), stderr=b"")
+
+    monkeypatch.delenv("OCR_THREADS", raising=False)
+    monkeypatch.setattr(ocr.subprocess, "run", fake_run)
+    ocr.run_tesseract(b"png", 300)
+    assert seen["OMP_THREAD_LIMIT"] == "1"
+    # The resolved tessdata folder must still be handed over; this must not have displaced it.
+    assert seen["TESSDATA_PREFIX"]
+
+
+def test_ocr_threads_overrides_the_cap(monkeypatch):
+    seen = {}
+
+    def fake_run(command, **kwargs):
+        seen.update(kwargs.get("env") or {})
+        return SimpleNamespace(returncode=0, stdout=TSV.encode("utf-8"), stderr=b"")
+
+    monkeypatch.setenv("OCR_THREADS", "4")
+    monkeypatch.setattr(ocr.subprocess, "run", fake_run)
+    ocr.run_tesseract(b"png", 300)
+    assert seen["OMP_THREAD_LIMIT"] == "4"
+
+
+def test_an_empty_ocr_threads_means_the_default(monkeypatch):
+    # Same convention as OCR_DPI and TESSDATA_PREFIX: empty in .env.example means "default".
+    monkeypatch.setenv("OCR_THREADS", "   ")
+    assert ocr.omp_thread_limit() == ocr.DEFAULT_OMP_THREAD_LIMIT
+
+
+@pytest.mark.parametrize("bad", ["0", "-2"])
+def test_a_thread_cap_below_one_is_refused(monkeypatch, bad):
+    monkeypatch.setenv("OCR_THREADS", bad)
+    with pytest.raises(ocr.OcrError, match="at least 1"):
+        ocr.omp_thread_limit()
+
+
+def test_a_non_numeric_thread_cap_names_the_value(monkeypatch):
+    monkeypatch.setenv("OCR_THREADS", "many")
+    with pytest.raises(ocr.OcrError, match="must be an integer.*many"):
+        ocr.omp_thread_limit()
