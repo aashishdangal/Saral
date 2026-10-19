@@ -117,8 +117,8 @@ def test_embed_passes_normalize_batch_size_and_returns_lists(monkeypatch):
             return [[0.0] * 1024]
 
     class FakeST:
-        def __init__(self, name, device):
-            calls["init"] = (name, device)
+        def __init__(self, name, device, revision):
+            calls["init"] = (name, device, revision)
 
         def encode(self, texts, **kwargs):
             calls["encode"] = (texts, kwargs)
@@ -130,7 +130,7 @@ def test_embed_passes_normalize_batch_size_and_returns_lists(monkeypatch):
     monkeypatch.setattr(embeddings, "_apply_hf_home", lambda: None)
 
     out = CpuBackend().embed(["x"], batch_size=7)
-    assert calls["init"] == ("BAAI/bge-m3", "cpu")
+    assert calls["init"] == ("BAAI/bge-m3", "cpu", embeddings.MODEL_REVISION)  # pinned weights
     assert calls["encode"][1]["normalize_embeddings"] is True
     assert calls["encode"][1]["batch_size"] == 7
     assert isinstance(out, list) and isinstance(out[0], list)

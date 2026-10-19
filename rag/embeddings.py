@@ -29,6 +29,11 @@ from typing import Protocol, runtime_checkable
 from dotenv import load_dotenv
 
 MODEL_NAME = "BAAI/bge-m3"
+# Pinned for the same reason MODEL_NAME is hardcoded: vectors are only comparable if the
+# weights are identical. The local cache holds two different snapshots of this repo (one
+# pytorch_model.bin, one model.safetensors); without a pin a future re-embed could silently
+# load different weights than the ones behind the stored vectors.
+MODEL_REVISION = "5617a9f61b028005a4858fdac845db406aefb181"
 EMBEDDING_DIM = 1024
 DEFAULT_BATCH_SIZE = 16
 
@@ -105,7 +110,7 @@ class CpuBackend:
             _apply_hf_home()
             from sentence_transformers import SentenceTransformer
 
-            self._model = SentenceTransformer(MODEL_NAME, device="cpu")
+            self._model = SentenceTransformer(MODEL_NAME, device="cpu", revision=MODEL_REVISION)
         return self._model
 
     def embed(self, texts: list[str], batch_size: int | None = None) -> list[list[float]]:
@@ -138,7 +143,7 @@ def get_tokenizer():
         _apply_hf_home()
         from transformers import AutoTokenizer
 
-        _tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
+        _tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME, revision=MODEL_REVISION)
     return _tokenizer
 
 
