@@ -123,14 +123,18 @@ def detect_unicode_damage(text: str | None) -> dict:
     """Evidence, reasons and a severity for one document's text. Never returns text.
 
     severity:
-      `severe`            the ि/े ratio is below the threshold AND there are at least
-                          MIN_E_MATRA_FOR_SEVERE े (ि is being destroyed in bulk). Needs OCR.
+      `severe`            EITHER the text contains at least one NUL character (proof that a glyph
+                          was lost, whatever else the text looks like), OR the ि/े ratio is below
+                          the threshold AND there are at least MIN_E_MATRA_FOR_SEVERE े (ि is being
+                          destroyed in bulk). Needs OCR.
       `partial`           some evidence but not enough for `severe`: a known bad form with a
                           healthy ratio (charter 2083_5_17), a low ratio on too few े to trust, or
                           500+ Devanagari characters with no े at all.
       `insufficient_text` fewer than MIN_DEVANAGARI_CHARS and no known bad form: no verdict possible.
       `clean`             no signal fired. This means "no evidence found", NOT "verified clean".
-    reasons: the signals that fired, named like extract_docs.suspect_encoding_reasons().
+    reasons: the signals that fired, named like extract_docs.suspect_encoding_reasons():
+      `nul_characters_in_text`, `i_matra_ratio_below_threshold`, `no_e_matra_to_compare`,
+      `known_bad_forms_found`.
 
     Scope: this takes the text of ONE document. For PDFs the caller passes the joined page texts;
     that already contains the table cells (007b: tables_included_in_text), so tables need no
@@ -141,6 +145,15 @@ def detect_unicode_damage(text: str | None) -> dict:
     ratio = i_matra_evidence(body, total)
     forms = known_bad_forms_found(body)
     reasons = []
+    # Unlike every other signal, a NUL is PROOF, not a heuristic. pypdfium2 (007b) emits U+0000 where
+    # the PDF font has no mapping for a glyph, so the character is already gone. The other signals
+    # are evidence about text that is present; this one shows text is absent, and only OCR can
+    # recover it. Hence no threshold, and it outranks every other verdict. chr(0), not a literal,
+    # so this source file can never contain a real NUL byte. Measured cost of being strict: 6
+    # records corpus-wide, only 2 not already routed to OCR, i.e. 6 extra pages of OCR.
+    nul_count = body.count(chr(0))
+    if nul_count:
+        reasons.append("nul_characters_in_text")
     if ratio["fired"]:
         reasons.append("i_matra_ratio_below_threshold")
     if ratio["no_e_matra"]:
@@ -148,7 +161,7 @@ def detect_unicode_damage(text: str | None) -> dict:
     if forms:
         reasons.append("known_bad_forms_found")
 
-    if ratio["fired"] and ratio["e_count"] >= MIN_E_MATRA_FOR_SEVERE:
+    if nul_count or (ratio["fired"] and ratio["e_count"] >= MIN_E_MATRA_FOR_SEVERE):
         severity = "severe"
     elif reasons:
         severity = "partial"
@@ -165,6 +178,7 @@ def detect_unicode_damage(text: str | None) -> dict:
                 "threshold": I_TO_E_RATIO_THRESHOLD,
                 "min_e_for_severe": MIN_E_MATRA_FOR_SEVERE,
             },
+            "nul_characters": nul_count,
             "known_bad_forms": forms,
             "doubled_consonants_per_1000": doubled_consonant_rate(body, total),
         },

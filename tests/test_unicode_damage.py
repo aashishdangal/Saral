@@ -227,7 +227,12 @@ def test_the_result_contains_no_text_and_no_repaired_form():
     dumped = json.dumps(result, ensure_ascii=False)
     # Only these keys exist: nothing like "text" or "repaired".
     assert set(result) == {"severity", "reasons", "evidence"}
-    assert set(result["evidence"]) == {"i_matra", "known_bad_forms", "doubled_consonants_per_1000"}
+    assert set(result["evidence"]) == {
+        "i_matra",
+        "nul_characters",
+        "known_bad_forms",
+        "doubled_consonants_per_1000",
+    }
     # No intended (correct) spelling leaks out, and no input sentence is echoed back.
     for correct in [
         "नागरिक",
@@ -413,3 +418,35 @@ def test_a_missing_document_index_is_still_an_error(tmp_path):
             out_root=processed,
             raw_root_dir=tmp_path / "raw",
         )
+
+
+# --- NUL is proof of a lost glyph (pypdfium2 emits it for an unmapped glyph) ---------------------
+
+NUL = chr(0)  # never a literal, so this file cannot contain a real NUL byte
+
+
+def test_one_nul_outranks_an_otherwise_clean_verdict():
+    assert detect_unicode_damage(HEALTHY)["severity"] == "clean"
+    result = detect_unicode_damage(HEALTHY + NUL)
+    assert result["severity"] == "severe"
+    assert "nul_characters_in_text" in result["reasons"]
+
+
+def test_a_nul_in_very_short_text_is_still_severe():
+    assert detect_unicode_damage(SHORT_HEALTHY)["severity"] == "insufficient_text"
+    result = detect_unicode_damage(SHORT_HEALTHY + NUL)
+    assert result["severity"] == "severe"
+    assert result["reasons"] == ["nul_characters_in_text"]
+
+
+def test_nul_evidence_counts_every_nul():
+    text = HEALTHY + NUL + "प्रयोगकता" + NUL + "हरुको" + NUL
+    assert detect_unicode_damage(text)["evidence"]["nul_characters"] == 3
+
+
+def test_text_without_nul_reports_zero_and_keeps_its_severity():
+    for text, expected in ((HEALTHY, "clean"), (SEVERE, "severe"), (PARTIAL, "partial")):
+        result = detect_unicode_damage(text)
+        assert result["severity"] == expected
+        assert result["evidence"]["nul_characters"] == 0
+        assert "nul_characters_in_text" not in result["reasons"]

@@ -25,6 +25,46 @@ Each step links to its learning note. The planner updates this file at the end o
 **Phase 1: 23 of 35 steps done. Phase 2: 0 of 8.** Phase 3 (753 local levels + 77 DAOs) is out of
 scope this month by decision, not by oversight.
 
+## A NUL is proof of lost text, 2026-10-19 (008b)
+
+Found while measuring the hosted cost of the chunks: **PostgreSQL cannot store `U+0000` in a `text`
+column**, and 4 chunks did contain one, so step 013's upload would have crashed. The interesting
+part is what the NUL turned out to be.
+
+`pypdfium2` emits NUL where a PDF font has **no mapping for a glyph**, so a NUL marks a character
+that was *lost* — not noise:
+
+- `लागु औषध प्रयोगकता<NUL>हरुको` should read `प्रयोगकर्ताहरुको`; the NUL stands where `र्` was.
+- `उ<NUL>ोग, वािणज्य तथा आपू<NUL>त <NUL> मन्त्रालय` should read `उद्योग, वाणिज्य तथा आपूर्ति मन्त्रालय`.
+
+**So the fix was not to strip it.** Stripping would have deleted the evidence and kept the damaged
+word. Instead 008b now treats any NUL as **proof** of damage, which forces `severe` and routes the
+document to OCR — and OCR reads the pixels, so the characters come back. Verified: the moha record
+now reads `प्रयोगकर्ताहरुको` correctly.
+
+**Why that one signal is decisive while every other one is weighted.** 008b's other signals (the
+ि/े ratio, known bad forms, doubled consonants) are heuristics *about text that is present*, so they
+have thresholds and a `partial` severity. A NUL is proof that text is *absent*. There is nothing to
+weigh: one NUL is one character already gone, and OCR is the only way to get it back.
+
+**The detector was mostly right already.** Measured over all 10,882 extracted records: 6 contain
+NULs (7,850 characters), and **4 of the 6 were already routed `ocr`** on other evidence. Only two
+slipped through, both at a NUL density too low to trip any threshold — 28 NULs over 5 pages
+(`moha`) and 50 over 1 page (`ocr.gov.np`). Being strict therefore cost 6 pages of extra OCR, and
+all 6 records now route to OCR.
+
+Corpus effect: 49,392 chunks and 10,179 records unchanged, tokens 20,574,379 → **20,574,374**
+(−5), and **0 NULs in chunk text**. Both rebuilt sites still pass the round-trip invariant.
+
+**Honest limit:** the recovered moha document is a district table, and its OCR body is noisy — stray
+Latin fragments (`TATA`, `SL`, `deat`), some garbled rows, a few wrong digits. District names are
+mostly right. The lost characters are recovered, but **no numeric cell in it may be quoted without
+checking the source PDF**, which is the standing rule for every fee and figure in this corpus.
+
+**Carried to 013:** the uploader must **reject** a NUL loudly rather than crash mid-load. We now
+know they can occur, and failing closed at the boundary is cheaper than discovering it 9 hours into
+an embedding run.
+
 ## Office names verified, 2026-10-19 (chore on 010b, no new concept so no learning note)
 
 **All 12 `TODO_VERIFY` office names are filled in, and 0 of 49,392 chunks carry the placeholder.**
