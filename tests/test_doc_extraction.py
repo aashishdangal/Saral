@@ -418,14 +418,45 @@ def test_documents_run_removes_only_files_its_own_index_listed(tmp_path):
     assert not gone.exists() and foreign.exists()
 
 
-def test_cli_raises_when_a_kept_document_type_has_no_reader(tmp_path):
+def test_a_kept_document_with_no_reader_is_recorded_and_does_not_stop_the_site(tmp_path):
+    """It used to raise, so ONE unreadable file cost the whole site. The corpus holds 218 such
+    kept documents (167 .xlsx, 48 .doc, 3 .xls), and the .xlsx are overwhelmingly customs
+    monthly statistics rather than service content, so they are skipped by decision
+    (developer, 2026-10-19). Skipped, but RECORDED: a silent drop is the thing to avoid.
+    """
     raw, out_root, rules = build_run_with_documents(tmp_path)
+    manifest = raw / "manifest.jsonl"
+    rows = [json.loads(line) for line in manifest.read_text(encoding="utf-8").splitlines()]
+    rows[-1]["content_type"] = "application/vnd.ms-excel"
+    rows[-1]["url"] = f"https://{DOMAIN}/uploads/revenue.xls"
+    manifest.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
     class_path = out_root / DOMAIN / RUN / "classification.jsonl"
     lines = class_path.read_text(encoding="utf-8").splitlines()
-    lines[-1] = json.dumps({"url": f"https://{DOMAIN}/uploads/staff.doc", "label": "keep_service", "reason": "x"})
+    lines[-1] = json.dumps(
+        {"url": rows[-1]["url"], "label": "keep_service", "reason": "official_document"}
+    )
     class_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    with pytest.raises(extract_run.ExtractionError, match="unsupported type"):
-        extract_docs_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
+
+    extract_docs_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
+
+    gap = json.loads(
+        (out_root / DOMAIN / RUN / "text" / "unextractable.json").read_text(encoding="utf-8")
+    )
+    assert gap["count"] == 1
+    only = gap["documents"][0]
+    assert only["url"] == rows[-1]["url"]
+    assert only["content_type"] == "application/vnd.ms-excel"
+    assert only["reason"] == "unsupported_content_type"
+
+
+def test_the_gap_file_is_written_even_when_there_is_no_gap(tmp_path):
+    # "No unreadable documents" and "nobody looked" must not be the same state on disk.
+    raw, out_root, rules = build_run_with_documents(tmp_path)
+    extract_docs_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
+    gap = json.loads(
+        (out_root / DOMAIN / RUN / "text" / "unextractable.json").read_text(encoding="utf-8")
+    )
+    assert gap == {"count": 0, "documents": []}
 
 
 def test_cli_raises_when_a_kept_file_is_missing_on_disk(tmp_path):

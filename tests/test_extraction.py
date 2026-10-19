@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import unicodedata
+from pathlib import Path
 
 import pytest
 
@@ -475,14 +476,69 @@ def test_cli_raises_when_classification_does_not_match_manifest(tmp_path):
         extract_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
 
 
-def test_cli_raises_when_two_kept_items_share_a_body(tmp_path):
-    raw, out_root, rules = build_run(tmp_path, synthetic_pages())
+def _share_one_body(raw: Path) -> tuple[str, str]:
+    """Make the second kept page serve the first one's body. Returns (canonical, duplicate) URL."""
     manifest = raw / "manifest.jsonl"
     rows = [json.loads(line) for line in manifest.read_text(encoding="utf-8").splitlines()]
     rows[1]["body_sha256"], rows[1]["stored_file"] = rows[0]["body_sha256"], rows[0]["stored_file"]
     manifest.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
-    with pytest.raises(extract_run.ExtractionError, match="share body_sha256"):
-        extract_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
+    return rows[0]["url"], rows[1]["url"]
+
+
+def test_two_kept_items_sharing_a_body_give_one_record_carrying_both_urls(tmp_path):
+    """It used to raise. 11 of 17 Phase 1 sites do this -- immigration.gov.np 173 times -- so
+    refusing meant refusing most of the corpus. One record per body (two would overwrite each
+    other's <sha>.json) with every URL kept, which is what dedup.group_exact_duplicates reads
+    and what CLAUDE.md rule 4 asks for: one canonical copy, the other URLs recorded.
+    """
+    raw, out_root, rules = build_run(tmp_path, synthetic_pages())
+    canonical, duplicate = _share_one_body(raw)
+    extract_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
+
+    records = [
+        json.loads(line)
+        for line in (out_root / DOMAIN / RUN / "text" / "index.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    ]
+    shared = [r for r in records if r["url"] == canonical]
+    assert len(shared) == 1, "one body must produce exactly one record"
+    assert shared[0]["duplicate_urls"] == [duplicate]
+    # The duplicate must NOT appear as a record of its own: that is the overwrite being avoided.
+    assert not [r for r in records if r["url"] == duplicate]
+
+
+def test_a_record_without_duplicates_has_no_duplicate_urls_key(tmp_path):
+    # The field appears only when there is something to record, so an unchanged corpus produces
+    # byte-identical records to before this change.
+    raw, out_root, rules = build_run(tmp_path, synthetic_pages())
+    extract_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
+    records = [
+        json.loads(line)
+        for line in (out_root / DOMAIN / RUN / "text" / "index.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    ]
+    assert records and not any("duplicate_urls" in r for r in records)
+
+
+def test_three_urls_on_one_body_are_all_kept_and_sorted(tmp_path):
+    raw, out_root, rules = build_run(tmp_path, synthetic_pages())
+    manifest = raw / "manifest.jsonl"
+    rows = [json.loads(line) for line in manifest.read_text(encoding="utf-8").splitlines()]
+    for i in (1, 2):
+        rows[i]["body_sha256"] = rows[0]["body_sha256"]
+        rows[i]["stored_file"] = rows[0]["stored_file"]
+    manifest.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    extract_run.run(raw, rules, out_root, raw_root_dir=raw.parent.parent)
+    records = [
+        json.loads(line)
+        for line in (out_root / DOMAIN / RUN / "text" / "index.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    ]
+    shared = next(r for r in records if r["url"] == rows[0]["url"])
+    assert shared["duplicate_urls"] == sorted([rows[1]["url"], rows[2]["url"]])
 
 
 # ---------------------------------------------------------------------------- config --------

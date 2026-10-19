@@ -54,14 +54,17 @@ class DedupError(ValueError):
 def group_exact_duplicates(rows: list[dict]) -> dict[str, list[str]]:
     """body_sha256 -> every URL that served it, sorted. The first URL is the canonical one.
 
-    Upstream (007a) currently refuses to run when two kept pages share a body, so on today's data
-    every group has one URL. The grouping is still done here because step 010 is where that
-    refusal was promised to be resolved. "Lowest URL first" is a CHOSEN rule (any fixed order
-    would do); what matters is that it is deterministic and that no URL is dropped.
+    That refusal IS now resolved (2026-10-19). 007a and 007b write one record per body and carry
+    the other URLs on it as `duplicate_urls`, which is what this reads. 11 of 17 Phase 1 sites
+    serve one body from more than one kept URL -- immigration.gov.np 173 times -- so a group with
+    several URLs is the normal case now, not a future one. "Lowest URL first" is a CHOSEN rule
+    (any fixed order would do); what matters is that it is deterministic and no URL is dropped.
     """
     urls: dict[str, set[str]] = {}
     for row in rows:
-        urls.setdefault(row["body_sha256"], set()).add(row["url"])
+        found = urls.setdefault(row["body_sha256"], set())
+        found.add(row["url"])
+        found.update(row.get("duplicate_urls") or [])
     return {sha: sorted(found) for sha, found in sorted(urls.items())}
 
 

@@ -392,3 +392,38 @@ def test_cli_report_prints_the_ocr_page_total_and_the_floor(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "3 pages to OCR" in out  # junk + no-text + severe, one page each
     assert "NOT 'verified clean'" in out
+
+
+def test_a_site_with_no_documents_at_all_is_a_no_op_not_an_error(tmp_path):
+    """election.gov.np is 11 pages and 0 PDFs. 007b runs, finds nothing, and writes an EMPTY
+    index -- and 008c used to answer "run step 007b first", which was false and stopped the
+    site. An empty index means the step ran; a MISSING one still means it did not.
+    """
+    processed = tmp_path / "processed"
+    text_dir = processed / DOMAIN / RUN / "text"
+    text_dir.mkdir(parents=True)
+    (text_dir / "index_documents.jsonl").write_text("", encoding="utf-8")
+    (processed / DOMAIN / RUN / "quality").mkdir(parents=True, exist_ok=True)
+    (processed / DOMAIN / RUN / "quality" / "unicode_damage.json").write_text(
+        "{}", encoding="utf-8"
+    )
+
+    sidecar = routing_run.run(
+        tmp_path / "raw" / DOMAIN / RUN,
+        out_root=processed,
+        raw_root_dir=tmp_path / "raw",
+    )
+    assert sidecar.is_file()
+    assert json.loads(sidecar.read_text(encoding="utf-8")) == {}
+
+
+def test_a_missing_document_index_is_still_an_error(tmp_path):
+    # The guard this relaxes still has a job: 007b genuinely not having run.
+    processed = tmp_path / "processed"
+    (processed / DOMAIN / RUN / "text").mkdir(parents=True)
+    with pytest.raises(ExtractionError, match="run step 007b first"):
+        routing_run.run(
+            tmp_path / "raw" / DOMAIN / RUN,
+            out_root=processed,
+            raw_root_dir=tmp_path / "raw",
+        )

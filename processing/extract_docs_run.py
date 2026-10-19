@@ -47,6 +47,8 @@ from processing.site_rules import (
 )
 
 INDEX_NAME = "index_documents.jsonl"
+# Kept documents we cannot read, recorded so the gap is countable instead of silent.
+UNEXTRACTABLE_NAME = "unextractable.json"
 _DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 # Fields that make the index heavy; the index keeps everything else (greppable, small).
 _HEAVY = ("pages", "tables", "text")
@@ -135,25 +137,51 @@ def run(
         and content_kind(row.get("content_type", "")) == "document"
     ]
     records: list[dict] = []
-    seen: set[str] = set()
+    by_sha: dict[str, dict] = {}
+    unextractable: list[dict] = []
+    duplicate_count = 0
     for row, cls in kept:
         kind = document_kind(row["content_type"])
         if kind is None:
-            raise ExtractionError(f"kept document {row['url']} has unsupported type {row['content_type']!r}")
-        if row["body_sha256"] in seen:
-            raise ExtractionError(f"two kept items share body_sha256 {row['body_sha256']}")
-        seen.add(row["body_sha256"])
+            # Skipped, RECORDED, and not fatal: one .xlsx used to cost the whole site, and the
+            # 218 such documents in this corpus are mostly customs monthly statistics.
+            # Developer's decision, 2026-10-19.
+            unextractable.append(
+                {
+                    "url": row["url"],
+                    "content_type": row["content_type"],
+                    "body_sha256": row["body_sha256"],
+                    "title_hint": row.get("title_hint"),
+                    "reason": "unsupported_content_type",
+                }
+            )
+            continue
+        sha = row["body_sha256"]
+        if sha in by_sha:
+            # One record per body, carrying every URL that served it (see extract_run).
+            by_sha[sha]["duplicate_urls"] = sorted(
+                {*by_sha[sha].get("duplicate_urls", []), row["url"]}
+            )
+            duplicate_count += 1
+            continue
         path = run_dir / row["stored_file"]
         if not path.is_file():
             raise ExtractionError(f"kept document {row['url']} is missing on disk: {path}")
         try:
-            records.append(build_record(row, cls, path, kind, settings))
+            record = build_record(row, cls, path, kind, settings)
         except Exception as exc:  # a corrupt file must name itself, not just crash the run
             raise ExtractionError(f"could not extract {row['url']} ({path.name}): {exc!r}") from exc
+        by_sha[sha] = record
+        records.append(record)
 
-    # Reconciliation: exactly one record per kept document. Explicit raise: `python -O` strips asserts.
-    if len(records) != len(kept):
-        raise ExtractionError(f"{len(records)} records for {len(kept)} kept documents")
+    # Reconciliation: every kept document is a record, a duplicate URL folded onto one, or an
+    # unreadable type. Explicit raise: `python -O` strips asserts.
+    accounted = len(records) + duplicate_count + len(unextractable)
+    if accounted != len(kept):
+        raise ExtractionError(
+            f"{len(records)} records + {duplicate_count} duplicate URLs + "
+            f"{len(unextractable)} unreadable = {accounted}, for {len(kept)} kept documents"
+        )
 
     text_dir = out_dir / "text"
     text_dir.mkdir(parents=True, exist_ok=True)
@@ -169,13 +197,32 @@ def run(
     )
     delete_stale(text_dir, previous, {r["body_sha256"] for r in records})
     write_index(text_dir, INDEX_NAME, index)
+    # Always written, empty included, so "no gap" and "never measured" cannot be confused.
+    write_index(
+        text_dir,
+        UNEXTRACTABLE_NAME,
+        json.dumps(
+            {"count": len(unextractable), "documents": unextractable},
+            ensure_ascii=False,
+            indent=2,
+            sort_keys=True,
+        )
+        + "\n",
+    )
 
-    report(records, show)
+    report(records, show, unextractable)
     return text_dir / INDEX_NAME
 
 
-def report(records: list[dict], show: bool) -> None:
+def report(records: list[dict], show: bool, unextractable: list[dict] | None = None) -> None:
     print(f"{len(records)} kept documents extracted")
+    for item in unextractable or []:
+        print(f"  SKIPPED (unreadable type {item['content_type']}): {item['url'][:88]}")
+    if unextractable:
+        print(
+            f"{len(unextractable)} kept document(s) could not be read and are NOT in the "
+            f"corpus; every one is listed in text/{UNEXTRACTABLE_NAME}."
+        )
     for r in records:
         pages_empty = sum(NO_TEXT_LAYER in p["flags"] for p in r.get("pages", []))
         title = (r["title_hint"] or r["url"])[:48]

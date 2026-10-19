@@ -67,9 +67,12 @@ def run(run_dir: Path, out_root: Path | None = None, raw_root_dir: Path | None =
     text_dir = out_dir / "text"
     # The index says which records are DOCUMENTS (text/ also holds 007a's HTML records).
     hashes = sorted(previous_hashes(text_dir / INDEX_NAME))
-    if not hashes:
+    if not hashes and not (text_dir / INDEX_NAME).is_file():
+        # A MISSING index means 007b never ran, which is the mistake this guard is for. An EMPTY
+        # one means 007b ran and the site has no documents at all (election.gov.np: 11 pages, 0
+        # PDFs) -- a site, not a mistake, so fall through and write the empty sidecar.
         raise ExtractionError(
-            f"no document records in {text_dir / INDEX_NAME}; run step 007b first"
+            f"no {text_dir / INDEX_NAME}; run step 007b first (processing.extract_docs_run)"
         )
 
     entries: dict[str, dict] = {}

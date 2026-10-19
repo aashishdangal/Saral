@@ -190,13 +190,21 @@ def run(
         if cls["label"] != "skip" and read_html(row) is not None
     ]
     seen_sha: set[str] = set()
+    by_sha: dict[str, dict] = {}
+    duplicate_count = 0
     records: list[dict] = []
     for row, cls in kept:
         sha = row["body_sha256"]
         if sha in seen_sha:
-            # Two kept URLs with one body would overwrite each other's <sha>.json. Fail loudly
-            # rather than lose a citation URL; step 010 (dedup) is where this gets handled.
-            raise ExtractionError(f"two kept items share body_sha256 {sha}")
+            # Two kept URLs serving one body. ONE record per body -- they would overwrite each
+            # other's <sha>.json -- carrying every other URL so no citation is lost. This is the
+            # resolution dedup.group_exact_duplicates' docstring promised and CLAUDE.md rule 4
+            # asks for. MEASURED: 11 of 17 Phase 1 sites do it, immigration 173 times.
+            by_sha[sha]["duplicate_urls"] = sorted(
+                {*by_sha[sha].get("duplicate_urls", []), row["url"]}
+            )
+            duplicate_count += 1
+            continue
         seen_sha.add(sha)
         survivors, removed = remove_chrome(blocks_by_sha[sha], chrome)
         segments = to_segments(survivors)
@@ -227,10 +235,15 @@ def run(
                 "segments": segments,
             }
         )
+        by_sha[sha] = records[-1]
 
-    # Reconciliation: one record per kept HTML item. Explicit raise: `python -O` strips asserts.
-    if len(records) != len(kept):
-        raise ExtractionError(f"{len(records)} records for {len(kept)} kept HTML items")
+    # Reconciliation: every kept item is a record or a duplicate URL folded onto one.
+    # Explicit raise: `python -O` strips asserts.
+    if len(records) + duplicate_count != len(kept):
+        raise ExtractionError(
+            f"{len(records)} records + {duplicate_count} duplicate URLs "
+            f"for {len(kept)} kept HTML items"
+        )
 
     text_dir = out_dir / "text"
     text_dir.mkdir(parents=True, exist_ok=True)

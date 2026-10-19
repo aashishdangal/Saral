@@ -629,6 +629,31 @@ def test_cli_excludes_an_unrouted_document_and_says_so_loudly(tmp_path, capsys):
     assert "WARNING" in shown and "route_unknown" in shown and "scan.pdf" in shown
 
 
+def test_group_exact_duplicates_reads_the_urls_007a_folded_onto_the_record():
+    """007a/007b write ONE record per body carrying the others as duplicate_urls; this is the
+    step that was promised to consume them, and 11 of 17 Phase 1 sites need it.
+    """
+    rows = [
+        {"body_sha256": "a" * 64, "url": "https://x.test/b", "duplicate_urls": ["https://x.test/a"]},
+        {"body_sha256": "b" * 64, "url": "https://x.test/c"},
+    ]
+    groups = group_exact_duplicates(rows)
+    # Sorted, so the canonical URL is deterministic and neither URL is dropped.
+    assert groups["a" * 64] == ["https://x.test/a", "https://x.test/b"]
+    assert groups["b" * 64] == ["https://x.test/c"]
+
+
+def test_group_exact_duplicates_is_unchanged_without_the_field():
+    rows = [{"body_sha256": "a" * 64, "url": "https://x.test/a"}]
+    assert group_exact_duplicates(rows) == {"a" * 64: ["https://x.test/a"]}
+
+
+def test_group_exact_duplicates_tolerates_a_null_field():
+    # A record written before this change, or one with the key explicitly null, must not crash.
+    rows = [{"body_sha256": "a" * 64, "url": "https://x.test/a", "duplicate_urls": None}]
+    assert group_exact_duplicates(rows) == {"a" * 64: ["https://x.test/a"]}
+
+
 def cli_exit_code(tmp_path: Path, monkeypatch) -> int:
     """Run dedup_run.main against the fake run, with the real config lookups pointed at tmp_path."""
     monkeypatch.setattr(dedup_run, "processed_root", lambda: tmp_path / "processed")
