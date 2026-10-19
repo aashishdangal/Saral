@@ -22,8 +22,104 @@ Each step links to its learning note. The planner updates this file at the end o
 > and survived — schema intact, `db.check_db` clean, 0 documents / 0 chunks, which is where it
 > already stood.
 
-**Phase 1: 22 of 35 steps done. Phase 2: 0 of 8.** Phase 3 (753 local levels + 77 DAOs) is out of
+**Phase 1: 23 of 35 steps done. Phase 2: 0 of 8.** Phase 3 (753 local levels + 77 DAOs) is out of
 scope this month by decision, not by oversight.
+
+## 012 is FINISHED, 2026-10-19
+
+**All 17 Phase 1 sites are chunked.** `python -m processing.chunk_run <processed run dir>` writes
+`chunks/chunks.jsonl`, `chunks/skipped.json` and `chunks/index.json` per run. No database is
+touched and nothing is embedded — that is 013.
+
+| what | count |
+|---|---|
+| chunks | **49,392** |
+| bge-m3 tokens | **20,574,379** |
+| records chunked | **10,179** |
+| records that produced no chunk | 690 |
+| chunk text | 125.4 MB |
+| the `halfvec(1024)` vectors this implies | 101.2 MB |
+
+The 690 records that produced nothing are each named with a reason in `skipped.json`: 427
+`below_letter_floor` (under 30 letters — the "No contents found." and "Updated: <date>" stubs,
+including the HTML shells of PDFs shown in an `<iframe>`, whose PDF *is* chunked separately), 240
+already quarantined upstream, 22 empty once the shared FAQ was stripped, 1 incomplete OCR.
+
+### The chunk count is 35% above the estimate, and the reason is a biased sample
+
+The plan was built on **3.78 chars per bge-m3 token**, measured over 184 records — but by sampling
+the first 4,000 characters of records longer than 1,500 chars. That under-weighted the digit- and
+table-dense PDFs, where tokens are far denser. The whole-corpus figure is **2.91** (`customs`
+2.58), so the real output is **49,392 chunks, not the ~36,500 predicted**, and 013's embedding run
+is **~11 hours, not 8**. This is the same error 011g recorded from the other direction, where the
+nine sites that finished first were the nine small ones: *a sample drawn for convenience is sorted
+by the thing you are trying to measure.*
+
+### The ladder follows the corpus, because the corpus has almost no structure
+
+Blocks → lines → sentences → hard word window, walked only as far as needed. **9,171 of 10,628
+records contain no blank line at all**, so paragraph splitting was never available; only 1,457 have
+one. Inside records over 2,000 chars, lines run median 39 characters / p90 89, so the **line** is
+the real boundary. The sentence level exists for the 254 lines over 1,000 chars, and the hard
+window fired on just **20 records (156 chunks)** in the whole corpus. Settings: target 512 tokens,
+overlap 77 (15%), hard cap 1,024, atom limit 947, letter floor 30. bge-m3 accepts 8,192 tokens, so
+nothing is ever truncated.
+
+### Every chunk is a slice of its page, and that is checked
+
+Each chunk records `overlap_chars`, the number of its leading characters repeated from the previous
+chunk. So dropping that prefix and rejoining a record's chunks in order must reproduce the source
+text **exactly** — verified on all 10,179 chunked records, on all 17 sites. That invariant is what
+lets a citation quote a chunk and be sure the words are really on the page. Verified independently
+of the step's own tests: a real-tokenizer recount of all 49,392 `token_count` values, no chunk over
+the cap, no empty chunk, no first chunk carrying overlap, and every metadata field equal to
+`tags.json`.
+
+**`embed_prefix` is stored as its own field and `text` is never modified.** A chunk from the middle
+of the 683-page customs tariff says nothing about customs duty, and 005 found all 86 of
+nepalpassport's `/process/` pages share one identical `<title>` with no headings at all — so the
+title is worth embedding. But 013 decides that, because changing what was embedded costs a full
+re-embed, while the database stores clean `text` so citations and the full-text index see the real
+page text.
+
+### What review caught, recorded because the lesson outlives the fix
+
+- **A silent-corruption bug in the hard word window.** It split an over-long run with
+  `re.findall(r"\S+\s*")`, which never matches *leading* whitespace, so for a piece starting with
+  spaces or a tab the windows did not rejoin to their input. Since position is tracked by summing
+  atom lengths, every later slice was then misaligned — chunks could cut mid-word and **quote text
+  that is not on the page**. Reproduced with `"   " + "alpha " * 100`, fixed to `r"\s*\S+\s*"`
+  plus an assertion inside the splitter. No record in the current corpus triggered it (all 17
+  round-tripped before the fix, and the output is byte-identical after it), but an indented
+  minified line or a flattened table cell in a re-crawl would. **Lesson: when correctness rests on
+  "the pieces rejoin to the whole", assert it in the splitter that can break it — the failure mode
+  is silent drift, not a crash.**
+- **An alarm that could never be cleared.** Exit 2 first fired on any use of the hard window, which
+  is the *designed* path for an over-long run, so `moha.gov.np` would have exited 2 on every run
+  forever and the signal would have been learned-ignored. Exit 2 now means only a chunk over 1,024
+  tokens, or a record above the letter floor that produced no chunk; hard-window use is reported as
+  counts in `index.json` instead.
+- **The change ran to 887 lines** (`chunk.py` 423, `chunk_run.py` 145, `tests/test_chunk.py` 319)
+  against CLAUDE.md's instruction to stop and report at about 200. The coder should have stopped.
+  Review judged the size mostly inherent — splitter, packer and overlap are about 250 lines, and
+  the rest is the index/report building the budget decision below needs — so it was recorded rather
+  than re-split. Worth watching rather than ignoring.
+
+### 013 cannot upload all of this, and now there are numbers
+
+If every chunk were uploaded the hosted database would come to roughly **424 MB**: 125 MB text +
+101 MB vectors + ~12 MB denormalized metadata + ~142 MB HNSW + ~44 MB full-text GIN. That is past
+the project's own **400 MB alert** and under Supabase's 500 MB cap — and **015's planned trigram
+index (004 estimated 50–100 MB) would push it over**. So 013 has to *select*, and `index.json`
+carries per-site, per-`document_type` and per-language breakdowns of chunks, tokens and text bytes
+so the choice is made on measurement rather than instinct.
+
+**`document_type` cannot carry that selection:** it is null on **49,074 of 49,392 chunks (99.4%)**,
+because only `nepalpassport.gov.np` has `document_types` patterns in `site_rules.toml`. Measured on
+the other 16 sites, only 31.0% of records even have a usable title (not blank, not a bare number
+like `3`, not a CMS menu label like `डाउनलोड`), and title plus decoded URL slug together classify
+28.9%, leaving 71.1% null. Backfilling it is cheap *after* embedding — it is a denormalized column,
+so an `UPDATE`, not a re-embed — which is why 012 went first (developer's decision, 2026-10-19).
 
 ## Processing is FINISHED, 2026-10-19
 
@@ -90,7 +186,7 @@ unpinned ones (115 vs 97 pages/min) on under a fifth of the CPU.
   nothing in a title or filename distinguished them from service content. Mostly journals and
   reports by sample; a quality item for chunking rather than a settled question.
 
-**Next step: 012, chunking.** Nothing in crawling or processing is blocking it any more.
+**012 (chunking) is finished too — see the section above. Next step: 013, embeddings.**
 
 ## 011b is FINISHED, 2026-10-17
 
@@ -210,7 +306,7 @@ target service for that site, on a host we never request.
 |---|---|---|
 | Setup (001–004) | 4 / 4 | — |
 | Crawling + processing (005–011) | 18 / 18 | — |
-| RAG (012–017) | 0 / 6 | all |
+| RAG (012–017) | 1 / 6 | 013–017 |
 | Website (018–024) | 0 / 7 | all |
 | Phase 2 (025–032) | 0 / 8 | all |
 
@@ -351,12 +447,13 @@ learning note.
   - [x] defaults to running **every** lane: with a smaller pool the unlucky lanes hold no slot and crawl nothing, and heaviest-first means those would be `moha` and `nepalpolice`
 
 ### RAG — 0 / 6 done
-- [ ] 012 Chunking — the first consumer of **both** `dedup/plan.json` and `metadata/tags.json`. **Unblocked 2026-10-19:** all 17 sites are processed through 010b
-  - [ ] skip every record with `include_in_chunking: false`, and refuse to run if `counts.reasons` holds `ocr_missing`, `preeti_missing` or `route_unknown`
-  - [ ] strip each record's `strip_block_shas` by calling **`dedup.remove_lines`**, never a new line filter of its own: the plan records *which* blocks to strip, not what stripping means, so a second implementation would drift from 010a and 010b (review, 2026-10-13)
-  - [ ] chunk the shared body once, from its owner
-  - [ ] copy the owner's `url`, `duplicate_urls` **and** `shared_body_carrier_urls` into chunk metadata, or 78 URLs vanish from citations
-  - [ ] every chunk inherits its document's metadata from `tags.json` — retrieval filters on it, so it can never be dropped. `authoritative_text` is meaningless when `include_in_chunking` is false, so check that field first
+- [x] 012 Chunking — the first consumer of **both** `dedup/plan.json` and `metadata/tags.json`. **Done 2026-10-19:** 49,392 chunks from all 17 sites ([note](learning/012-chunking.md))
+  - [x] skip every record with `include_in_chunking: false`, and refuse to run if `counts.reasons` holds `ocr_missing`, `preeti_missing` or `route_unknown`
+  - [x] strip each record's `strip_block_shas` by calling **`dedup.remove_lines`** — satisfied by reusing `metadata_run.authoritative_texts()` whole, which is the same call 010b measured language on, so 012 added no second implementation that could drift
+  - [x] chunk the shared body once, from its owner
+  - [x] copy the owner's `url`, `duplicate_urls` **and** `shared_body_carrier_urls` into chunk metadata — verified: all 46 owner chunks carry all 79 URLs
+  - [x] every chunk inherits its document's metadata from `tags.json` — verified field by field on all 49,392 chunks
+  - [x] honours 007b's rule to embed the text **or** the rows, never both: 012 never reads `tables/`, and the text layer already contains the cells
 - [ ] 013 Document embeddings (local `bge-m3`) + upload to the hosted DB
   - [ ] `halfvec(1024)`; drop the HNSW index, bulk load, then recreate it (migration 001 will not do this for you)
   - [ ] only service-relevant chunks are uploaded — the hosted DB has a 500 MB hard limit
@@ -413,6 +510,7 @@ learning note.
 - [010b – Metadata tagging: measure the language, don't copy the label](learning/010b-metadata.md)
 - [011 – One config-driven crawler, and an honest account of what it did not crawl](learning/011-config-driven-crawler.md)
 - [011d – Running every crawl at once (without being rude)](learning/011d-parallel-crawl-runner.md)
+- [012 – Chunking: every chunk is a slice of the page](learning/012-chunking.md)
 
 ## Decisions
 - **No transliterator or translator subsystem** (decided 2026-10-10). Romanized Nepali queries ("passport kasari banaune") are handled with what we already build: `bge-m3` directly if it proves good enough, otherwise a hand-curated alias table for the few hundred service terms, plus optional LLM query normalisation, fused through the RRF machinery from step 015 as extra query variants rather than replacing the query. Rejected because Romanized Nepali has no standard spelling, so rule-based conversion fails on exactly the messy queries that need help, and the existing Python libraries target names/addresses.

@@ -123,6 +123,25 @@ class CpuBackend:
         return vectors.tolist()
 
 
+_tokenizer = None
+
+
+def get_tokenizer():
+    """The BAAI/bge-m3 tokenizer, loaded once.
+
+    It lives here because documents and queries must be tokenized by the same model, so there
+    is exactly one place that knows which model that is (MODEL_NAME). `transformers` is imported
+    inside the function for the same reason torch is: importing this module stays cheap.
+    """
+    global _tokenizer
+    if _tokenizer is None:
+        _apply_hf_home()
+        from transformers import AutoTokenizer
+
+        _tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
+    return _tokenizer
+
+
 # Add new backends here (e.g. "directml": DirectMLBackend).
 BACKENDS: dict[str, Callable[[], EmbeddingBackend]] = {"cpu": CpuBackend}
 
