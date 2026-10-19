@@ -519,11 +519,67 @@ learning note.
 This section is append-only: each round's notes are kept, and superseded plans are marked rather than
 deleted, so a wrong call stays visible next to the correction. The scannable checklist is at the top.
 
-**Recommended next (2026-10-15): 011b, the Phase 1 re-crawl.** This supersedes every "next step"
+**Recommended next (2026-10-19): 013, document embeddings + upload — but fix the office names
+first.** This supersedes the 011b entry below it: the re-crawl and all of processing are finished,
+and **012 is done**, so there is a full chunked corpus on disk (49,392 chunks, see the "012 is
+FINISHED" section above). Nothing is blocking 013 technically. Three things should be settled
+before the 11-hour embedding run, because two of them are cheap now and expensive later.
+
+**1. 31,619 of 49,392 chunks (64.0%) carry `TODO_VERIFY` as their office name.** The known-gaps
+note above says "11 sites still have `TODO_VERIFY` office names. Fixing one costs a single
+`metadata_run` re-run, seconds" — which is true but badly understates it. `documents.office_name`
+is `NOT NULL CHECK (office_name <> '')` and **every citation shows the office to the user**, so
+uploading as-is puts the literal string `TODO_VERIFY` in front of citizens on two thirds of the
+corpus. Affected: `opmcm` 7,703 chunks, `donidcr` 4,669, `moha` 4,187, `dofe` 3,985, `ssf` 2,379,
+`immigration` 2,366, `nepalpolice` 2,158, `ird` 1,918, `moest` 1,339, `ocr` 682, `dotm` 233. The
+fix is to verify each site's two real office names against its crawled text (the way
+`nepalpassport`'s were), put them in that site's `[metadata]` block, then re-run `metadata_run`
+**and** `chunk_run` for those 11 sites — minutes in total, and **no re-embedding**, because the
+chunk text does not change. Done after upload instead, it is a rewrite of 31,619 hosted rows.
+
+**2. The open `office_name` decision from 010b is now 013's to make.** `tags.json` carries both
+`office_name_ne` and `office_name_en` because the column is a single `NOT NULL` text. 013 picks
+which one fills it. The UI is bilingual, so consider whether the column should hold the Nepali name
+with the English one added as a second column in a later migration, rather than discarding one.
+
+**3. `bge-m3` is not on this machine.** The HF cache died with `D:`; only the tokenizer was
+re-downloaded (2026-10-19, for 012's token counts). The model is ~2.2 GB and must be pulled before
+anything can be embedded. `HF_HOME` is still absent from `.env` and `.env.example` — an outstanding
+item since 003 — and `rag/embeddings._apply_hf_home()` must run before `huggingface_hub` is
+imported or the cache lands in the default `C:` location anyway.
+
+**What 013 must honour, carried forward from earlier steps:**
+- **It cannot upload everything.** All 49,392 chunks would cost roughly 424 MB hosted against a
+  500 MB cap and a 400 MB alert, and 015's trigram index (50–100 MB) would push it over. Select,
+  using `chunks/index.json`'s per-site, per-`document_type` and per-language breakdowns.
+  **`document_type` cannot carry the selection**: null on 99.4% of chunks, and measured on the
+  other 16 sites only 31.0% of records even have a usable title, with title + decoded URL slug
+  together reaching 28.9%. A likely-better basis is site plus title/slug class plus chunk size.
+- **Drop the HNSW index, bulk load, then recreate it** (004: `migrate` will not recreate a dropped
+  index, and building during inserts is slower and yields a worse graph). The statement and the
+  `maintenance_work_mem` setting are in a comment in `001_initial_schema.sql`.
+- **Build incremental embedding keyed by content hash** (003: "the real cost is re-embedding, not
+  embedding"). 012's `content_hash` per chunk is the key; this is worth more than a GPU.
+- **Decide whether to embed `embed_prefix`.** 012 records the title line per chunk but never puts
+  it in `text`. Embedding it helps a chunk from the middle of a long document, but the choice is
+  locked in by the 11-hour run, so make it deliberately and record it.
+- Chunks must not be uploaded unclassified *as a rule we wrote in 004's comments* — with 99.4%
+  null that rule now blocks almost everything, so it needs restating in terms of what is actually
+  measurable, not quietly ignored.
+- A re-crawl that changes a document's metadata (above all `crawl_date`) requires rewriting its
+  chunks, or citations show a stale date (004's consistency rule).
+
+**Done since this was last written: 011e, 011f, 011g, 012.** The learning notes index above is
+missing 011e/011f/011g lines; 012's is there.
+
+
+**Superseded — Recommended next (2026-10-15): 011b, the Phase 1 re-crawl.** (Done; the corpus was re-crawled and is on disk. Kept because its account of the drive failure is the record.)
+This superseded every "next step"
 below it, for a reason none of them anticipated: **the `D:` drive failed and `data/` is gone.**
 The repo itself came back from GitHub intact at `2a64eed`, but raw and processed data are
-gitignored, so the whole Phase 1 corpus has to be crawled again. **012 (chunking) cannot run** —
-there is nothing on disk for it to consume. The earlier recommendations below assumed that corpus
+gitignored, so the whole Phase 1 corpus had to be crawled again. **012 (chunking) could not run** —
+there was nothing on disk for it to consume. (Both are resolved: the corpus was re-crawled and
+012 finished on 2026-10-19.) The earlier recommendations below assumed that corpus
 existed; they are still correct about *what* to do, just not about *when*.
 
 **Done since this was last written: 011d**, a parallel crawl runner, built because the re-crawl
