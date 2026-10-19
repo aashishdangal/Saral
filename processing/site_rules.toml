@@ -341,6 +341,19 @@ chrome_payload_chars = 0
 context_allowance = 0.10
 content_dom_margin = 200
 content_payload_margin = 3000
+
+[sites."customs.gov.np".tables]
+# Developer's decision, 2026-10-19: do NOT cross-check this site's fee tables.
+# MEASURED: 2,860 tables across 25 documents, about 5 hour(s) for this site
+# alone at the rate mowcsc managed (281 tables in 30 minutes). Step 009b was the binding
+# constraint on the entire corpus -- 17 CPU-hours across the five sites that had not yet
+# run it, more than all the page OCR put together -- while producing nothing usable yet:
+# every cell is verified=false and CLAUDE.md forbids publishing a fee until a human has
+# checked it against the PDF. The table CONTENT is still in the corpus: the OCR text of
+# these documents carries tables_recovered=false, meaning its tables are present as prose.
+# Reversible: set this true and re-run step 009b. The twelve sites that already completed
+# the cross-check keep their worksheets untouched.
+cross_check = false
 # MEASURED, not relaxed to make a failure go away. The content-share guard asks whether the
 # chrome/margin numbers discriminate, and on this site they cannot: 1,682 HTML pages: DOM text p0=4517 p25=4911 p50=4974 p90=5139 p100=27140. ~4,500 chars
 # of chrome around ~450 of content on every page; widest empty band 130 chars.
@@ -528,6 +541,19 @@ chrome_payload_chars = 0
 context_allowance = 0.10
 content_dom_margin = 200
 content_payload_margin = 3000
+
+[sites."dofe.gov.np".tables]
+# Developer's decision, 2026-10-19: do NOT cross-check this site's fee tables.
+# MEASURED: 1,092 tables across 26 documents, about 2 hour(s) for this site
+# alone at the rate mowcsc managed (281 tables in 30 minutes). Step 009b was the binding
+# constraint on the entire corpus -- 17 CPU-hours across the five sites that had not yet
+# run it, more than all the page OCR put together -- while producing nothing usable yet:
+# every cell is verified=false and CLAUDE.md forbids publishing a fee until a human has
+# checked it against the PDF. The table CONTENT is still in the corpus: the OCR text of
+# these documents carries tables_recovered=false, meaning its tables are present as prose.
+# Reversible: set this true and re-run step 009b. The twelve sites that already completed
+# the cross-check keep their worksheets untouched.
+cross_check = false
 # MEASURED, not relaxed to make a failure go away. The content-share guard asks whether the
 # chrome/margin numbers discriminate, and on this site they cannot: same CMS family: ~7,700 chars of chrome around ~300 of content.
 # Every page genuinely carries a little content and none carries much, so no threshold
@@ -1499,6 +1525,19 @@ chrome_payload_chars = 0
 context_allowance = 0.10
 content_dom_margin = 200
 content_payload_margin = 3000
+
+[sites."nepalpolice.gov.np".tables]
+# Developer's decision, 2026-10-19: do NOT cross-check this site's fee tables.
+# MEASURED: 1,043 tables across 146 documents, about 2 hour(s) for this site
+# alone at the rate mowcsc managed (281 tables in 30 minutes). Step 009b was the binding
+# constraint on the entire corpus -- 17 CPU-hours across the five sites that had not yet
+# run it, more than all the page OCR put together -- while producing nothing usable yet:
+# every cell is verified=false and CLAUDE.md forbids publishing a fee until a human has
+# checked it against the PDF. The table CONTENT is still in the corpus: the OCR text of
+# these documents carries tables_recovered=false, meaning its tables are present as prose.
+# Reversible: set this true and re-run step 009b. The twelve sites that already completed
+# the cross-check keep their worksheets untouched.
+cross_check = false
 # MEASURED, and for a different reason than the thin-content sites above. 12,359 HTML pages:
 # DOM text p0=570 p5=2707 p25=6245 p50=7191 p90=18057, with a genuine empty band from 570 to
 # 2,600 chars -- exactly ONE page sits at the chrome baseline and the next has 2,600 chars. So

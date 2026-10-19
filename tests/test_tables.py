@@ -947,9 +947,15 @@ def test_a_site_with_no_tables_table_defaults_to_true(tmp_path):
     assert site_rules.tables_cross_check("example.test", rules) is True
 
 
-def test_the_two_live_sites_that_declined_are_recorded_as_such():
-    # donidcr (1,721 tables) and opmcm (2,900): a silent revert would quietly cost hours.
-    assert site_rules.tables_cross_check("donidcr.gov.np") is False
-    assert site_rules.tables_cross_check("opmcm.gov.np") is False
-    # A site that did NOT decline must not have been swept up in it.
-    assert site_rules.tables_cross_check("nepalpassport.gov.np") is True
+def test_the_live_sites_that_declined_are_recorded_as_such():
+    """The five sites that had not yet run the cross-check when it was measured as the binding
+    constraint: 9,616 tables between them, about 17 CPU-hours. A silent revert would quietly
+    cost all of it back.
+    """
+    for domain in ("customs.gov.np", "dofe.gov.np", "donidcr.gov.np", "nepalpolice.gov.np",
+                   "opmcm.gov.np"):
+        assert site_rules.tables_cross_check(domain) is False, domain
+    # The twelve that already completed it keep it: their worksheets exist and stay valid.
+    for domain in ("nepalpassport.gov.np", "mowcsc.gov.np", "ssf.gov.np", "immigration.gov.np",
+                   "moha.gov.np", "mofa.gov.np"):
+        assert site_rules.tables_cross_check(domain) is True, domain
