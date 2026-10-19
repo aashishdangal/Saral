@@ -2,7 +2,7 @@
 
 Each step links to its learning note. The planner updates this file at the end of every step. Work goes straight onto `main` — no step branches, issues, or PRs (step 001 is the one exception, from before that decision). Steps can be split further when they turn out to be bigger than expected.
 
-## Status — updated 2026-10-15
+## Status — updated 2026-10-19
 
 > ### ⚠️ THE CRAWLED CORPUS NO LONGER EXISTS
 >
@@ -12,9 +12,10 @@ Each step links to its learning note. The planner updates this file at the end o
 > `moha` and `nepalpolice` runs, and the one site that had been processed end to end. `data/raw`
 > and `data/processed` are empty.
 >
-> **SUPERSEDED 2026-10-17:** `data/raw` is no longer empty. The 011b re-crawl below rebuilt the
-> corpus larger than it was before the failure (18,537 unique pages against a pre-failure 1,721 MB).
-> `data/processed` IS still empty: nothing has been processed since the failure.
+> **SUPERSEDED 2026-10-19:** both trees are full. The 011b re-crawl below rebuilt `data/raw`
+> larger than it was before the failure (36,091 MB across 136,493 files), and **all 17 sites are
+> now processed end to end through step 010b** — see "Processing is FINISHED" below. The drive
+> failure cost time, not ground.
 >
 > Also rebuilt from scratch: `.venv`, `.env` (secrets re-entered), the Nepali `tessdata`, and the
 > `immigration` + `election` CA intermediates. The local Postgres `saral` database lived on `C:`
@@ -23,6 +24,73 @@ Each step links to its learning note. The planner updates this file at the end o
 
 **Phase 1: 22 of 35 steps done. Phase 2: 0 of 8.** Phase 3 (753 local levels + 77 DAOs) is out of
 scope this month by decision, not by oversight.
+
+## Processing is FINISHED, 2026-10-19
+
+**All 17 Phase 1 sites are processed through step 010b.** Every one ran on the best crawl run
+available for it — verified, not assumed: `update_crawl_coverage.pick_best_run` and the run
+actually processed agree for all 17, which is the trap the handoff warned about (the run with the
+most manifest rows is the `www.`-duplicated one for 8 sites).
+
+| what | count |
+|---|---|
+| HTML pages kept and extracted | **8,587** |
+| documents extracted | **2,282** |
+| documents OCR'd | **1,399** |
+| documents with Preeti converted | **244** |
+| fee-table worksheets written | **111** |
+| tagged metadata records | **10,628** |
+| kept documents we could not read | **219** |
+
+### What was decided along the way, and what it cost
+
+**The OCR queue was triaged before it ran (developer's decision, 2026-10-19).** Measured at
+36,965 pages — 56 hours serial — and bucketing it by what the documents *are* showed the project
+was about to spend two days of CPU on content CLAUDE.md's own skip list names: 6,240 pages of
+staff transfer and posting notices, 3,087 of journals and plans, 2,223 of annual and audit
+reports, 1,716 of exam results, 1,309 of tenders. Skipping them is not only cheaper but more
+accurate — a transfer notice in the corpus is something retrieval can surface *instead of* a
+service answer. Of eleven customs tariff editions only the current one (२०८३।०८४) is kept: six
+superseded tariff books beside it would let a 2077 rate come back as today's.
+
+**405 documents had no usable title** (`5`, `2`, `pdf 1.pdf`). Their first pages were OCR'd to
+identify them rather than guessing, and listing all of mowcsc's 182 changed the fix: that CMS
+puts a menu label where the title belongs, so real service content arrives titled `डाउनलोड` or
+`3`. A blanket "no title, no OCR" rule would have dropped thirty कार्यविधि, निर्देशिका, नीति and
+महासन्धि documents. Keep rules now match the **filename** as well as the title.
+
+**Step 009b, the fee-table cross-check, is declined by five sites** (`customs`, `dofe`,
+`donidcr`, `nepalpolice`, `opmcm`). It was the binding constraint on the whole corpus: 9,616
+tables between them, roughly 17 CPU-hours, more than all the page OCR put together — while every
+cell it writes is `verified: false` and unpublishable until a human checks it against the PDF.
+Each declining site records what it skipped in `tables/not_attempted.json`, and the table content
+is still in the corpus as OCR prose flagged `tables_recovered: false`. Reversible per site when
+fee verification begins. The twelve sites that already ran it keep their worksheets.
+
+**Tesseract is now pinned to one core per process.** Unpinned it spread one page over all 16
+threads, so ten instances meant ~160 threads on 16 cores. Measured: 16 threads make a page
+**0.99x** faster — that is, not faster at all — while holding the CPU at 87% and overheating it.
+With `OMP_THREAD_LIMIT=1`, cores used equals instances running; three pinned instances beat ten
+unpinned ones (115 vs 97 pages/min) on under a fifth of the CPU.
+
+### Known gaps, recorded rather than fixed
+
+- **219 kept documents could not be read** (167 `.xlsx`, 48 `.doc`, 3 `.xls`, plus files the
+  source itself serves broken). Every one is listed in that site's `text/unextractable.json`, so
+  the gap is countable instead of silent. `opmcm` links a PDF `giwmscdnone.gov.np` truncates: a
+  `HEAD` returns `Content-Length: 56631`, exactly the bytes we stored, so there is nothing to
+  re-fetch.
+- **Every fee table is `verified: false`.** No fee is publishable until a human checks it against
+  the source PDF. This is the rule, not a backlog item.
+- **11 sites still have `TODO_VERIFY` office names.** Fixing one costs a single `metadata_run`
+  re-run, seconds.
+- **The depth limit still cuts 3,526 URLs** (`mofa` 1,840, `customs` 599, `dofe` 533, `ird` 250,
+  `opmcm` 170, `moest` 134). Deferred by decision, not resolved.
+- **1,615 pages of untitled documents were OCR'd anyway** on the four triaged sites, because
+  nothing in a title or filename distinguished them from service content. Mostly journals and
+  reports by sample; a quality item for chunking rather than a settled question.
+
+**Next step: 012, chunking.** Nothing in crawling or processing is blocking it any more.
 
 ## 011b is FINISHED, 2026-10-17
 
@@ -283,7 +351,7 @@ learning note.
   - [x] defaults to running **every** lane: with a smaller pool the unlucky lanes hold no slot and crawl nothing, and heaviest-first means those would be `moha` and `nepalpolice`
 
 ### RAG — 0 / 6 done
-- [ ] 012 Chunking — the first consumer of **both** `dedup/plan.json` and `metadata/tags.json`
+- [ ] 012 Chunking — the first consumer of **both** `dedup/plan.json` and `metadata/tags.json`. **Unblocked 2026-10-19:** all 17 sites are processed through 010b
   - [ ] skip every record with `include_in_chunking: false`, and refuse to run if `counts.reasons` holds `ocr_missing`, `preeti_missing` or `route_unknown`
   - [ ] strip each record's `strip_block_shas` by calling **`dedup.remove_lines`**, never a new line filter of its own: the plan records *which* blocks to strip, not what stripping means, so a second implementation would drift from 010a and 010b (review, 2026-10-13)
   - [ ] chunk the shared body once, from its owner

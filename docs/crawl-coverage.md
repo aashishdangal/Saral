@@ -12,7 +12,7 @@ no fee is publishable without the human check in [009b](learning/009b-fee-tables
 
 <!-- BEGIN GENERATED: measured -->
 
-**Generated 2026-10-17** by `scripts/update_crawl_coverage.py`, from the files on disk. Re-run it after every crawl; do not hand-edit anything between the generated markers.
+**Generated 2026-10-19** by `scripts/update_crawl_coverage.py`, from the files on disk. Re-run it after every crawl; do not hand-edit anything between the generated markers.
 
 **Totals on disk:** 36,091 MB across 136,493 files.
 
