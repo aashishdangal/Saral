@@ -341,6 +341,15 @@ chrome_payload_chars = 0
 context_allowance = 0.10
 content_dom_margin = 200
 content_payload_margin = 3000
+# MEASURED, not relaxed to make a failure go away. The content-share guard asks whether the
+# chrome/margin numbers discriminate, and on this site they cannot: 1,682 HTML pages: DOM text p0=4517 p25=4911 p50=4974 p90=5139 p100=27140. ~4,500 chars
+# of chrome around ~450 of content on every page; widest empty band 130 chars.
+# Every page genuinely carries a little content and none carries much, so no threshold
+# separates "chrome only" from "has content" and forcing one would discard real service pages.
+# The guard measured 98.7% here. The LOWER bound is kept, so a change that made nothing look
+# like content still fails loudly; the companion check that chrome_dom_chars equals the observed
+# minimum exactly is untouched and still guards the baseline.
+content_share_bounds = [0.05, 1.0]
 
 [sites."customs.gov.np".tables]
 # Developer's decision, 2026-10-19: do NOT cross-check this site's fee tables.
@@ -354,15 +363,6 @@ content_payload_margin = 3000
 # Reversible: set this true and re-run step 009b. The twelve sites that already completed
 # the cross-check keep their worksheets untouched.
 cross_check = false
-# MEASURED, not relaxed to make a failure go away. The content-share guard asks whether the
-# chrome/margin numbers discriminate, and on this site they cannot: 1,682 HTML pages: DOM text p0=4517 p25=4911 p50=4974 p90=5139 p100=27140. ~4,500 chars
-# of chrome around ~450 of content on every page; widest empty band 130 chars.
-# Every page genuinely carries a little content and none carries much, so no threshold
-# separates "chrome only" from "has content" and forcing one would discard real service pages.
-# The guard measured 98.7% here. The LOWER bound is kept, so a change that made nothing look
-# like content still fails loudly; the companion check that chrome_dom_chars equals the observed
-# minimum exactly is untouched and still guards the baseline.
-content_share_bounds = [0.05, 1.0]
 
 [sites."customs.gov.np".extraction]
 chrome_df_share = 0.624
@@ -541,6 +541,14 @@ chrome_payload_chars = 0
 context_allowance = 0.10
 content_dom_margin = 200
 content_payload_margin = 3000
+# MEASURED, not relaxed to make a failure go away. The content-share guard asks whether the
+# chrome/margin numbers discriminate, and on this site they cannot: same CMS family: ~7,700 chars of chrome around ~300 of content.
+# Every page genuinely carries a little content and none carries much, so no threshold
+# separates "chrome only" from "has content" and forcing one would discard real service pages.
+# The guard measured 96.7% here. The LOWER bound is kept, so a change that made nothing look
+# like content still fails loudly; the companion check that chrome_dom_chars equals the observed
+# minimum exactly is untouched and still guards the baseline.
+content_share_bounds = [0.05, 1.0]
 
 [sites."dofe.gov.np".tables]
 # Developer's decision, 2026-10-19: do NOT cross-check this site's fee tables.
@@ -554,14 +562,6 @@ content_payload_margin = 3000
 # Reversible: set this true and re-run step 009b. The twelve sites that already completed
 # the cross-check keep their worksheets untouched.
 cross_check = false
-# MEASURED, not relaxed to make a failure go away. The content-share guard asks whether the
-# chrome/margin numbers discriminate, and on this site they cannot: same CMS family: ~7,700 chars of chrome around ~300 of content.
-# Every page genuinely carries a little content and none carries much, so no threshold
-# separates "chrome only" from "has content" and forcing one would discard real service pages.
-# The guard measured 96.7% here. The LOWER bound is kept, so a change that made nothing look
-# like content still fails loudly; the companion check that chrome_dom_chars equals the observed
-# minimum exactly is untouched and still guards the baseline.
-content_share_bounds = [0.05, 1.0]
 
 [sites."dofe.gov.np".extraction]
 chrome_df_share = 0.87
@@ -1525,6 +1525,14 @@ chrome_payload_chars = 0
 context_allowance = 0.10
 content_dom_margin = 200
 content_payload_margin = 3000
+# MEASURED, and for a different reason than the thin-content sites above. 12,359 HTML pages:
+# DOM text p0=570 p5=2707 p25=6245 p50=7191 p90=18057, with a genuine empty band from 570 to
+# 2,600 chars -- exactly ONE page sits at the chrome baseline and the next has 2,600 chars. So
+# the pages are NOT uniformly thin; the skip rules (news, notices, career) have already removed
+# the empty ones, and the 213 pages that reach the content test all really do have content. The
+# guard measured 99.5%. No margin inside that 2,030-char band changes the share at all: the
+# only margins that would (~3,000-4,400) start discarding pages with 3-4k chars of real content.
+content_share_bounds = [0.05, 1.0]
 
 [sites."nepalpolice.gov.np".tables]
 # Developer's decision, 2026-10-19: do NOT cross-check this site's fee tables.
@@ -1538,14 +1546,6 @@ content_payload_margin = 3000
 # Reversible: set this true and re-run step 009b. The twelve sites that already completed
 # the cross-check keep their worksheets untouched.
 cross_check = false
-# MEASURED, and for a different reason than the thin-content sites above. 12,359 HTML pages:
-# DOM text p0=570 p5=2707 p25=6245 p50=7191 p90=18057, with a genuine empty band from 570 to
-# 2,600 chars -- exactly ONE page sits at the chrome baseline and the next has 2,600 chars. So
-# the pages are NOT uniformly thin; the skip rules (news, notices, career) have already removed
-# the empty ones, and the 213 pages that reach the content test all really do have content. The
-# guard measured 99.5%. No margin inside that 2,030-char band changes the share at all: the
-# only margins that would (~3,000-4,400) start discarding pages with 3-4k chars of real content.
-content_share_bounds = [0.05, 1.0]
 
 [sites."nepalpolice.gov.np".extraction]
 chrome_df_share = 0.751
