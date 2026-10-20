@@ -1258,9 +1258,12 @@ deleted, so a wrong call stays visible next to the correction. The scannable che
 measured the hybrid and it is not better (9/20 → 7/20 hit@5). That is a finding, not a revert: no
 code shipped hybrid as a default.
 
-**015c is still worth doing, and 015b-3's data says why.** q08 returns an **empty keyword leg** — its
-terms select nothing at all — so it is untouchable by any amount of fusion tuning; only a
-trilingual alias table (passport / राहदानी / rahadani) can reach it. And 015c fuses alias **query
+**015c is still worth doing, and 015b-3's data says why.** q08 returns an **empty keyword leg**, and
+the reason is the one the alias table exists to fix: term selection works fine (`nagarikta`,
+`pramanpatra`, `kasari`, `banaune` — four terms), but **no chunk contains the Latin-script
+spellings**. Measured: `nagarikta` matches 0 chunks while `नागरिकता` matches 712 and `प्रमाणपत्र` 970.
+No amount of fusion tuning can match a string the corpus does not contain; only a cross-script alias
+table (passport / राहदानी / rahadani) can. And 015c fuses alias **query
 variants** through 015b-2's existing machinery, where both legs are vector-quality: the
 agreement bias that hurt the vector+keyword hybrid is appropriate between variants of the same
 question. So 015c tests fusion in the setting it actually suits.

@@ -96,7 +96,7 @@ Expected: three coverage lines at 100%, the headline table above, "Reproduces: *
 - Four questions whose vector top 5 differed from 014b's judged set (explained by `ef_search`).
 
 ## What's next
-**015c**: the trilingual alias table (passport / राहदानी / rahadani) fused as extra *query variants* through 015b-2's machinery. It is the only thing that can reach q08, whose keyword leg is empty because its terms select nothing. Then the **corpus cleanup**, which will remove the ~17% of the index that is Preeti-damaged or annual/progress-report chunks, plus the tender and procurement notices CLAUDE.md already says to skip. After that, fusion is worth re-measuring, because today's verdict was reached on a corpus that violates the project's own skip rules.
+**015c**: the trilingual alias table (passport / राहदानी / rahadani) fused as extra *query variants* through 015b-2's machinery. It is the only thing that can reach q08, whose keyword leg is empty not because term selection failed — it picks four terms — but because no chunk contains the Latin-script spellings: `nagarikta` matches 0 chunks where `नागरिकता` matches 712. Then the **corpus cleanup**, which will remove the ~17% of the index that is Preeti-damaged or annual/progress-report chunks, plus the tender and procurement notices CLAUDE.md already says to skip. After that, fusion is worth re-measuring, because today's verdict was reached on a corpus that violates the project's own skip rules.
 
 ## Check your understanding
 1. Why does `score.py` count an unjudged hit as "unknown" instead of "not relevant"?
