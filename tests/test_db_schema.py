@@ -303,8 +303,25 @@ def test_vector_search_returns_nearest_first(conn):
     assert [r[0] for r in rows] == [ids["near"], ids["middle"], ids["far"]]
 
 
+def test_text_search_tsv_is_generated_and_indexed(conn):
+    # Migration 004: the tsvector is derived by Postgres from text_search, never written.
+    doc_id = _insert_document(conn)
+    chunk_id = _insert_chunk(conn, doc_id, 0)
+    conn.execute("UPDATE chunks SET text_search = 'passport fee' WHERE id = %s", (chunk_id,))
+    got = conn.execute(
+        "SELECT text_search_tsv @@ plainto_tsquery('simple', 'passport') "
+        "FROM chunks WHERE id = %s", (chunk_id,)
+    ).fetchone()[0]
+    assert got is True  # the generated column followed the UPDATE
+    indexes = {r[0] for r in conn.execute("SELECT indexname FROM pg_indexes WHERE tablename='chunks'")}
+    assert "idx_chunks_text_search_tsv" in indexes
+    assert "idx_chunks_text_search_fts" not in indexes  # dropped by 004
+    with pytest.raises(errors.GeneratedAlways), conn.transaction():
+        conn.execute("UPDATE chunks SET text_search_tsv = to_tsvector('x') WHERE id = %s", (chunk_id,))
+
+
 def test_simple_fulltext_search_matches_devanagari(conn):
-    # Behaviour of the 'simple' config on Nepali text (the GIN index serves this expression).
+    # Behaviour of the 'simple' config on Nepali text (config behaviour only, not an index).
     doc_id = _insert_document(conn)
     _insert_chunk(conn, doc_id, 0, text="नेपाल सरकार सेवा प्रवाह")
     _insert_chunk(conn, doc_id, 1, text="TEST unrelated text")

@@ -351,9 +351,10 @@ def test_text_search_is_normalised_and_text_is_byte_identical(throwaway_db_url, 
         lc.write_database(conn, kept, cache)
         text, search = conn.execute("SELECT text, text_search FROM chunks").fetchone()
         assert text == original and search == "आ.व. 2081 कष fee"
-        # the GIN index built over text_search finds the ASCII form of a Devanagari-digit text
+        # text_search folds Devanagari digits to ASCII, so the generated text_search_tsv
+        # (migration 004) is matchable by the ASCII form of the number
         assert conn.execute(
-            "SELECT count(*) FROM chunks WHERE to_tsvector('simple', text_search) "
+            "SELECT count(*) FROM chunks WHERE text_search_tsv "
             "@@ plainto_tsquery('simple', '2081')"
         ).fetchone()[0] == 1
     cache.close()

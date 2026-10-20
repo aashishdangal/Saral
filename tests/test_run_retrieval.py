@@ -171,6 +171,6 @@ def test_keyword_report_says_recall_does_not_apply():
 
 
 def test_keyword_plan_guard_requires_the_gin_index():
-    rr.check_keyword_plan("Bitmap Index Scan on idx_chunks_text_search_fts")
+    rr.check_keyword_plan("Bitmap Index Scan on idx_chunks_text_search_tsv")
     with pytest.raises(RuntimeError):
         rr.check_keyword_plan("Seq Scan on chunks")

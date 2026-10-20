@@ -92,7 +92,7 @@ def test_bad_k_rejected_before_sql(k):
 def test_hit_has_every_citation_field():
     names = {f.name for f in dataclasses.fields(s.Hit)}
     assert names == {
-        "chunk_id", "similarity", "text", "source_url", "citation_urls", "crawl_date",
+        "chunk_id", "score", "text", "source_url", "citation_urls", "crawl_date",
         "office_name", "office_name_en", "title", "document_type", "is_ocr", "language",
         "chunk_index", "token_count",
     }
@@ -142,9 +142,9 @@ def test_a_chunks_own_vector_returns_that_chunk_first(ro_conn):
     ).fetchone()
     hits = s.vector_search(ro_conn, [float(x) for x in emb.to_list()], 3)
     # Duplicated texts share a vector, so another chunk may tie at rank 1; accept a tie.
-    assert math.isclose(hits[0].similarity, 1.0, abs_tol=1e-3)
-    assert cid in {h.chunk_id for h in hits if math.isclose(h.similarity, 1.0, abs_tol=1e-3)}
-    assert [h.similarity for h in hits] == sorted((h.similarity for h in hits), reverse=True)
+    assert math.isclose(hits[0].score, 1.0, abs_tol=1e-3)
+    assert cid in {h.chunk_id for h in hits if math.isclose(h.score, 1.0, abs_tol=1e-3)}
+    assert [h.score for h in hits] == sorted((h.score for h in hits), reverse=True)
 
 
 # --- keyword search (step 015a) ---------------------------------------------------------
@@ -169,17 +169,25 @@ def test_keyword_query_binds_every_term_and_never_embeds_text():
     assert sql.count("plainto_tsquery('simple', %s)") == 4  # two terms, WHERE and rank
     assert sql.count("%s") == len(params)  # placeholders and params stay in step
     assert params == ("a", "b", "a", "b", 5)
-    assert "to_tsvector('simple', text_search)" in sql
+    assert "text_search_tsv @@" in sql and "ts_rank(text_search_tsv," in sql
     assert " || " in sql and " && " in s.build_keyword_query(["a", "b"], 5, "and")[0]
     with pytest.raises(ValueError):
         s.build_keyword_query(["a"], 5, "xor")
+
+
+def test_keyword_sql_reads_the_stored_tsvector_not_a_rebuilt_one():
+    # The whole point of migration 004: ranking must read the stored column. If to_tsvector
+    # creeps back in, ts_rank re-parses every matching row and the speed-up is lost.
+    assert "to_tsvector" not in s._KEYWORD_SQL
+    assert "text_search_tsv" in s._KEYWORD_SQL
+    assert s.KEYWORD_INDEX == "idx_chunks_text_search_tsv"
 
 
 def test_keyword_query_uses_the_new_gin_index(ro_conn):
     # EXPLAIN (no ANALYZE) of the very SQL keyword_search runs. A keyword query that quietly
     # seq-scans every chunk is the failure mode this guards, as 014a did for HNSW.
     plan = s.explain_keyword(ro_conn, "passport fee", 5)
-    assert "Bitmap Index Scan on idx_chunks_text_search_fts" in plan, plan
+    assert "Bitmap Index Scan on idx_chunks_text_search_tsv" in plan, plan
 
 
 def test_keyword_search_returns_fully_populated_hits(ro_conn):
@@ -188,9 +196,9 @@ def test_keyword_search_returns_fully_populated_hits(ro_conn):
     for h in hits:
         assert isinstance(h, s.Hit)
         assert h.text and h.source_url and h.crawl_date and h.office_name
-        assert h.similarity > 0 and isinstance(h.chunk_id, int)
+        assert h.score > 0 and isinstance(h.chunk_id, int)
         assert h.chunk_index is not None and isinstance(h.is_ocr, bool)
-    assert [h.similarity for h in hits] == sorted((h.similarity for h in hits), reverse=True)
+    assert [h.score for h in hits] == sorted((h.score for h in hits), reverse=True)
 
 
 def test_devanagari_digit_query_matches_ascii_folded_text(ro_conn):

@@ -29,7 +29,7 @@ EXPECTED_TABLES = ["documents", "chunks", "schema_migrations"]
 EXPECTED_INDEXES = [
     "idx_documents_content_hash",
     "chunks_document_id_chunk_index_key",
-    "idx_chunks_text_search_fts",
+    "idx_chunks_text_search_tsv",
     "idx_chunks_embedding_hnsw",
     "idx_chunks_location",
     "idx_chunks_local_level",

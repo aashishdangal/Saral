@@ -44,7 +44,10 @@ class Hit:
     citation_urls when set), a crawl date, an office, and the OCR-reliability flag."""
 
     chunk_id: int
-    similarity: float  # 1 - cosine distance; higher is closer
+    # Higher is better, but the meaning depends on the path: cosine similarity (1 - distance)
+    # from vector_search, ts_rank from keyword_search. The two scales are not comparable,
+    # which is why fusion uses rank position, never this value.
+    score: float
     text: str
     source_url: str
     citation_urls: list[str] | None  # NULL for ~99% of rows: cite source_url alone
@@ -110,14 +113,15 @@ DEFAULT_COMBINE = "or"
 _COMBINE_OPERATORS = {"and": " && ", "or": " || "}
 
 # The tsquery is assembled from one plainto_tsquery per term so each term is a BOUND
-# parameter, never SQL text. The `to_tsvector('simple', text_search)` expression must match
-# idx_chunks_text_search_fts exactly or the planner will not use the index.
+# parameter, never SQL text. text_search_tsv is a stored generated column (migration 004):
+# the GIN index serves `@@` on the plain column, and ts_rank reads the stored vector instead
+# of re-parsing every matching row's text (that re-parse was the whole cost).
 _KEYWORD_SQL = """
-SELECT id, text, ts_rank(to_tsvector('simple', text_search), {query}) AS rank, source_url,
+SELECT id, text, ts_rank(text_search_tsv, {query}) AS rank, source_url,
        citation_urls, crawl_date, office_name, office_name_en, title, document_type, is_ocr,
        language, chunk_index, token_count
 FROM chunks
-WHERE to_tsvector('simple', text_search) @@ {query}
+WHERE text_search_tsv @@ {query}
 ORDER BY rank DESC, id
 LIMIT %s
 """
@@ -141,7 +145,7 @@ def keyword_search(conn, query: str, k: int, *, combine: str = DEFAULT_COMBINE) 
 
     The query goes through the SAME normalise_for_search as the documents, then stop words
     are dropped. A query with no content terms returns [] (never 'match everything').
-    Hit.similarity holds the ts_rank score here: it orders this list but is NOT comparable
+    Hit.score holds the ts_rank score here: it orders this list but is NOT comparable
     to a cosine similarity, which is why 015b fuses by rank position, not by score."""
     k = check_k(k)
     terms = extract_terms(query)
@@ -157,7 +161,7 @@ def keyword_search(conn, query: str, k: int, *, combine: str = DEFAULT_COMBINE) 
     ]
 
 
-KEYWORD_INDEX = "idx_chunks_text_search_fts"
+KEYWORD_INDEX = "idx_chunks_text_search_tsv"
 
 
 def explain_keyword(conn, query: str, k: int, *, combine: str = DEFAULT_COMBINE) -> str | None:
@@ -251,7 +255,7 @@ def _excerpt(text: str, chars: int) -> str:
 def _print_hit(rank: int, h: Hit, chars: int) -> None:
     # Label by office_name, not URL host: 19,014 chunks share the CDN host giwmscdnone.gov.np
     # across several publishers, so the host would mislead.
-    print(f"{rank}. [{h.similarity:.4f}] {h.office_name}")
+    print(f"{rank}. [{h.score:.4f}] {h.office_name}")
     print(f"   title: {h.title}")
     print(f"   source: {h.source_url}")
     if h.citation_urls:

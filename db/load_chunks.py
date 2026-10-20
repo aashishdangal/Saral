@@ -247,7 +247,7 @@ def chunk_rows(kept: list[dict], doc_ids: dict[str, int], cache: VectorCache) ->
 
 # --- Phase B: write --------------------------------------------------------------------------
 def check_schema(conn) -> None:
-    """Migration 002 and 003 columns must exist BEFORE we truncate anything."""
+    """Migration 002, 003 and 004 columns must exist BEFORE we truncate anything."""
     have = {
         (t, c) for t, c in conn.execute(
             "SELECT table_name, column_name FROM information_schema.columns "
@@ -258,6 +258,9 @@ def check_schema(conn) -> None:
                for c in ("citation_urls", "office_name_en") if (t, c) not in have]
     if ("chunks", "text_search") not in have:  # migration 003
         missing.append("chunks.text_search")
+    # Migration 004: generated from text_search, so it is checked here but never written.
+    if ("chunks", "text_search_tsv") not in have:
+        missing.append("chunks.text_search_tsv")
     if missing:
         raise LoadError(f"missing column(s) {', '.join(missing)}: run python -m db.migrate first")
 

@@ -23,8 +23,9 @@ Each step links to its learning note. The planner updates this file at the end o
 > already stood. **No longer empty since 2026-10-20:** 013b loaded it to 8,701 documents and
 > 36,644 chunks (308.6 MB).
 
-**Phase 1: 25 of 35 steps done — step 014 is complete, and 015a (keyword search) landed
-2026-10-20. 015b (RRF fusion) and 015c (the trilingual alias table) remain. Phase 2: 0 of 8.** Phase 3 (753 local levels + 77 DAOs) is out of
+**Phase 1: 25 of 35 steps done — step 014 is complete, 015a (keyword search) landed 2026-10-20,
+and 015b-1 (the ranking cost) landed the same day. 015b-2 (RRF fusion), 015b-3 (the four numbers)
+and 015c (the trilingual alias table) remain. Phase 2: 0 of 8.** Phase 3 (753 local levels + 77 DAOs) is out of
 scope this month by decision, not by oversight.
 
 ## 013a and 013b are FINISHED, 2026-10-20
@@ -137,6 +138,62 @@ difficulty you have only assumed.
 `public` tables through a REST API that an anon key could write to. Neon exposes no such API, so the
 migration has no reason to exist. Choosing a host deleted a planned piece of work.
 
+## 015b-1 is FINISHED, 2026-10-20 — the ranking cost, paid once at write time
+
+Migration 004 stores the tsvector in a generated column, so `ts_rank` reads it instead of rebuilding
+it for every matching row. The same commit renames `Hit.similarity` to `score`. **No result changed** —
+that was the acceptance criterion, not a footnote. RRF fusion is 015b-2; the four numbers are 015b-3.
+
+| | |
+|---|---|
+| keyword time, the 21 smoke questions | **5.492 s -> 0.579 s** (9.5x) |
+| worst question | q05, **10,481 matching rows**: 0.593 s -> **0.098 s** |
+| after the fix | median **21 ms**, p90 70 ms, max 98 ms; 10 of 21 under 20 ms |
+| results | **all 21 top-5 identical** — same `(source_url, chunk_index)`, same order, same `ts_rank` to six decimals, same matching-row counts |
+| size | 341 -> **423.8 MB**; `chunks` 326 -> 409.18 MB; the new GIN is 35.62 MB and replaced a 38 MB expression index; net **+83 MB** against the 800 MB alert |
+| plan | `Bitmap Index Scan on idx_chunks_text_search_tsv` |
+| checks | suite 1533 passed / 1 skipped; `ruff check` clean on every changed file |
+
+**A speed fix is measured by its output not changing.** The before-capture had to be taken *before*
+the migration, because no artifact of the 015a keyword run had been kept — that report was never
+committed. Both captures ran the same 21 questions over the same connection and were diffed on
+`(source_url, chunk_index, round(score, 6))`. Skip that diff and a quietly reordered top-5 would
+travel into 015b-3's measurement looking like a fusion effect.
+
+**The most common terms cost the most, which is the opposite of the intuition.** A GIN index finds
+matches in milliseconds; `ts_rank` then needs a tsvector per matching row, and building it inline
+re-parses the full text of each one. q05 matched 10,481 rows, so it was the slowest — a popular word
+is the expensive case, not the easy one.
+
+**A missed target, accepted rather than solved.** The plan set worst-case under 20 ms; the broadest
+query is 98 ms. The remaining cost is no longer parsing but reading ~23 MB of stored tsvectors for
+10,481 candidate rows. The only real lever left is ranking a capped candidate set, which was rejected
+because an arbitrary cap makes the top-k irreproducible — and this list becomes 015b-3's regression
+gate. 015b-2's over-fetch of ~30 per leg does not change the candidate count.
+
+**`::regconfig` is not what makes the expression legal**, which is worth recording because the
+migration comment first claimed it was. Tested on PostgreSQL 17.11: `to_tsvector('simple', s)` is
+accepted (the unknown literal resolves to the two-arg form, which is IMMUTABLE), the cast form is
+accepted, and the **one-arg `to_tsvector(s)` is rejected** — it reads the run-time
+`default_text_search_config` and is only STABLE. The cast stays because it pins the config visibly in
+the DDL, not because it is required.
+
+**004's comments were edited after it had been applied**, which changed the file checksum and made
+`db.migrate --status` print `MODIFIED`; the recorded checksum was then updated by hand. Safe *only*
+because the DDL was byte-identical and nothing needed re-applying. Normally a checksum mismatch is
+exactly the alarm you want, and a DDL change belongs in a new migration instead.
+
+**Known gaps:** `db.check_db --target hosted` now **fails on the renamed index** — hosted is
+deliberately still on migration 003 and has no keyword search at all until 003 + 004 and a reload
+land there, so that failure is expected, not a regression; hosted projects to roughly 390 MB
+afterwards, which is arithmetic rather than a measurement. The DB-backed tests cannot actually skip
+on a missing `DATABASE_URL`, because `load_dotenv()` reads it straight back out of `.env` — 014a's
+design, not something this step broke. `text_search` was kept (~30 MB) although the stored tsvector
+makes it redundant for matching, because 015c's alias work and any later trigram matching want a
+normalised copy.
+
+See [015b-1](learning/015b1-ranking-cost.md).
+
 ## 015a is FINISHED, 2026-10-20 — the keyword half, and a cost that was not the search
 
 One shared `normalise_for_search()` applied to documents *and* queries, plus Postgres full-text
@@ -181,7 +238,7 @@ identical rankings carrying wildly different scores and demands an identical res
 test pins that word staying whole. The stop list is tuned by **measurement, not linguistics**; `s`
 is a genuine token Postgres emits from possessives like `department's`, so dropping it is correct.
 
-**Known gaps:** the 0.24 s ranking cost is explained but not fixed; relevance here was eyeballed from
+**Known gaps:** the 0.24 s ranking cost is explained but not fixed — **fixed in 015b-1**; relevance here was eyeballed from
 excerpts rather than measured, because `expected_url_substrings` is still empty, so the honest signal
 is coverage and not quality; **the hosted database still needs migration 003 and a reload** before
 hosted keyword search works (local only was done); `आ.व.` tokenises to single letters on both sides,
@@ -985,10 +1042,14 @@ learning note.
 - [ ] 015 Keyword search + hybrid with RRF — **015a done 2026-10-20**
   - [x] **015a keyword search + one shared normalisation. Done 2026-10-20** ([note](learning/015a-keyword-search.md)) — the `simple` config (Postgres has no Nepali stemmer); 009's joiner constraint finally honoured by one `normalise_for_search()` applied to documents *and* queries; OR default on coverage (20 of 21 questions vs AND's 9); `chunks.text` left byte-identical with a separate `text_search` column; 341.1 MB
     - [x] `pg_trgm` index still **not** created — nothing needs it yet, and the GIN index on the normalised column is what the measurements wanted
-    - [ ] **carried to 015b:** the 0.24 s is `ts_rank` re-parsing `to_tsvector` per matching row, not the index scan — fix with a stored `tsvector` column or a capped candidate set
-    - [ ] **carried to 015b:** rename `Hit.similarity` to `score`; it means cosine on one path and `ts_rank` on the other
+    - [x] ~~**carried to 015b:** the 0.24 s is `ts_rank` re-parsing `to_tsvector` per matching row~~ — **done in 015b-1** with a stored generated column; the capped candidate set was rejected (irreproducible top-k)
+    - [x] ~~**carried to 015b:** rename `Hit.similarity` to `score`~~ — **done in 015b-1**
     - [ ] **carried to the hosted DB:** migration 003 + a reload, or hosted keyword search does not work
-  - [ ] **015b** RRF fusion of vector + keyword, measured against 014b's baseline (9 of 20 questions with a relevant hit, precision@1 25%), including whether a crude `ts_rank` poisons the fused list
+  - [x] **015b-1 the ranking cost, and one name for the score. Done 2026-10-20** ([note](learning/015b1-ranking-cost.md)) — migration 004's stored generated `tsvector`; keyword time **5.492 s -> 0.579 s** over the 21 questions (worst 0.593 -> 0.098 s at 10,481 matching rows), **all 21 top-5 identical** including `ts_rank` to six decimals; 341 -> 423.8 MB; `Hit.similarity` -> `Hit.score`
+    - [ ] **carried:** the worst case is 98 ms, not the planned 20 ms — the rest is reading ~23 MB of tsvectors for 10,481 candidates, and the only lever left (capping) was rejected
+    - [ ] **carried to the hosted DB:** migrations 003 **and 004** plus a reload; until then `db.check_db --target hosted` fails on the renamed index by design, and Neon needs the DIRECT connection string for the table rewrite and the GIN build
+  - [ ] **015b-2** RRF fusion in a new `rag/fuse.py`: `1/(60 + rank)`, keyed on `(source_url, chunk_index)` and never `chunks.id`, over-fetching ~30 per leg, never reading `Hit.score`, degrading to vector-only when term selection yields nothing
+  - [ ] **015b-3** the four numbers: hit@5 for vector alone, keyword alone and fused over the same 21 questions against 014b's baseline (**9 of 20** with a relevant hit, precision@1 **5 of 20**), whether fusion regresses questions vector already answered, and how many fused top-5 chunks came **only** from the keyword leg — including whether a crude `ts_rank` poisons the fused list
   - [ ] **015c** the trilingual alias table (passport / राहदानी / rahadani) as extra fused query variants — the only thing that can rescue q08, which returns 0 hits from both vector and keyword search
 - [ ] 016 Answer generation with Gemini — citations with crawl dates, and "I don't know" when retrieval is weak or sources conflict
 - [ ] 017 Eval set (50+ real questions, including Romanized Nepali) + eval script, scoring retrieval separately from answer quality
@@ -1046,6 +1107,7 @@ learning note.
 - [014a – Vector search: match the operator to the index, and label your measurements](learning/014a-vector-search.md)
 - [014b – The retrieval baseline: prove your 100% is not a tautology](learning/014b-retrieval-baseline.md)
 - [015a – Keyword search: normalise both sides, and time the ranking separately](learning/015a-keyword-search.md)
+- [015b-1 – The ranking cost: a stored tsvector, and proving the results did not change](learning/015b1-ranking-cost.md)
 
 (Also still missing from this index, noted earlier and not fixed yet: 011e, 011f and 011g, whose
 note files do exist in `docs/learning/`.)

@@ -228,7 +228,7 @@ def render_report(results: list[Result], k: int, timing: dict) -> str:
     out.append("")
     for r in results:
         if r.q["expect"] == "not-in-corpus":
-            top = f"{r.hits[0].similarity:.4f}" if r.hits else "n/a"
+            top = f"{r.hits[0].score:.4f}" if r.hits else "n/a"
             note = (f"**{r.q['id']} (not-in-corpus, excluded from the means above):** "
                     f"top score {top}, {r.docs} distinct document(s). A weak result "
                     "here is correct behaviour, not a miss.")
@@ -246,7 +246,7 @@ def render_report(results: list[Result], k: int, timing: dict) -> str:
                 f"- embed {r.t_embed:.3f}s | query {r.t_query:.3f}s", ""]
         for rank, h in enumerate(r.hits, 1):
             ocr = " | OCR (text may be unreliable)" if h.is_ocr else ""
-            out += [f"{rank}. [{h.similarity:.4f}] {h.office_name} | {h.title}",
+            out += [f"{rank}. [{h.score:.4f}] {h.office_name} | {h.title}",
                     f"   - {h.source_url} | crawled {h.crawl_date}{ocr}",
                     f"   - {_excerpt(h.text, EXCERPT_CHARS)}",
                     "   - verdict:", ""]
