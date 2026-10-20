@@ -23,8 +23,8 @@ Each step links to its learning note. The planner updates this file at the end o
 > already stood. **No longer empty since 2026-10-20:** 013b loaded it to 8,701 documents and
 > 36,644 chunks (308.6 MB).
 
-**Phase 1: 24 of 35 steps done — step 013 is complete (013a, 013b and 013c all finished
-2026-10-20). Phase 2: 0 of 8.** Phase 3 (753 local levels + 77 DAOs) is out of
+**Phase 1: 24 of 35 steps done — step 013 is complete, and 014a (vector search) landed
+2026-10-20. 014b is next. Phase 2: 0 of 8.** Phase 3 (753 local levels + 77 DAOs) is out of
 scope this month by decision, not by oversight.
 
 ## 013a and 013b are FINISHED, 2026-10-20
@@ -136,6 +136,68 @@ difficulty you have only assumed.
 **Also dropped: migration 003 (row level security).** It existed only because Supabase exposes
 `public` tables through a REST API that an anon key could write to. Neon exposes no such API, so the
 migration has no reason to exist. Choosing a host deleted a planned piece of work.
+
+## 014a is FINISHED, 2026-10-20 — vector search, and a timing label that lied
+
+`python -m rag.search "passport kasari banaune" --k 5` embeds a question with the same model and
+pinned revision the documents used, then asks Postgres for the k nearest chunks by cosine distance.
+No LLM, no keyword search, no API — those are 015, 016 and 018.
+
+| | |
+|---|---|
+| corpus searched | 8,701 documents / 36,644 chunks, 0 NULL embeddings |
+| top hit, "passport kasari banaune" | **0.5401**, राहदानी विभाग, "राहदानी नियमावली, २०७७-१" — all top 5 from that office, 0.5401 down to 0.5338 |
+| cold run | model load 8.58s / embed 0.09s / connect 0.09s / **query 0.06s** |
+| cached run (twice, identical) | model load 0.00s / embed 0.00s / connect 0.15s / **query 0.02s** |
+| planner | `Index Scan using idx_chunks_embedding_hnsw`, `Order By: (embedding <=> '[...]'::halfvec)` |
+| `hnsw.ef_search` | server default **40**; set to `max(40, 2k)` per transaction, verified to revert to 40 after it ends |
+| tests | 15 new; full suite **1,481 passed, 1 skipped** |
+
+**The 1,447 test figure in the 013a/013b section above is stale, not a regression.** The
+pre-existing suite collects 1,467 tests; 013c added tests without updating that figure. 1,466
+passed + 1 skipped + 15 new = 1,481.
+
+**A measurement's label is part of the measurement.** The first version of the CLI reported one
+combined `database 0.17s`. Splitting it showed the query is **0.02 s** and the rest was connection
+setup — and 013b had measured this same search at 59 ms, so the combined number made the query look
+three times slower than it is. It matters more hosted, where connect is dominated by the ~78 ms
+round trip to Singapore while the indexed query is ~0.5 ms server-side: one number would report a
+network cost as a database cost. Caught by the planner *after* the reviewer had approved the step.
+
+**What the step decided:**
+- **The query gets no prefix.** Documents were embedded as `"<title line>` + blank line + `<text>"`;
+  that prefix was a title, not an instruction, so attaching a fake title to a question would pull
+  the query away from the text it should match. "Add the same prefix everywhere" is the intuitive
+  wrong answer.
+- **The operator must match the index's operator class.** `<=>` against `halfvec_cosine_ops`; the
+  wrong operator does not error, it silently seq-scans all 36,644 rows. So a test asserts the
+  `EXPLAIN` output rather than a human reading it once.
+- **The connection is read-only**, so Postgres itself rejects writes and safety does not depend on
+  every query written later being correct.
+- **A separate `data/embeddings/query_cache.sqlite`**, so the document cache keeps meaning "cache
+  rows == corpus". `VectorCache.get()` ignores model and revision, so membership in
+  `cached_keys(model, revision)` is checked first — a vector from different weights is not
+  comparable and must count as a miss.
+- **Hits are labelled by `office_name`, never URL host:** 19,014 of 36,644 chunks (52%) come from
+  the one shared CDN host `giwmscdnone.gov.np`, published by several different offices.
+
+**No metadata or location filters, deliberately — and a trap recorded for 028.** pgvector applies a
+`WHERE` clause *after* the HNSW scan has chosen its candidates, so a filtered query can return
+fewer than k rows, or fall back to a sequential scan. Nothing consumes filters until 028, and
+013c's lesson was not to build for an assumed difficulty. **028 must not rediscover this.**
+
+**Retrieval quality is still unjudged, and that is 014b's whole job.** The top-5 scores cluster
+within 0.006 of each other and sit near 0.54, not 0.8. Romanized Nepali did reach the right office
+through `bge-m3` alone — what the "no transliterator" decision bet on — but whether the right
+*chunk* ranks first is unmeasured, and HNSW is approximate: **this corpus's recall has never been
+measured.**
+
+**Known gaps:** no automated test for `--no-cache` (verified by hand — query-cache row count and
+mtime unchanged to the nanosecond); the exit-1 "chunks table is empty" branch has never been
+executed, since that would mean truncating the database; **`--target hosted` is wired through the
+existing host guard but has never been run, so hosted search is NOT verified.**
+
+See [014a](learning/014a-vector-search.md).
 
 ## How 013c will work, and what the developer must do first, 2026-10-20
 
@@ -734,7 +796,9 @@ learning note.
     - [x] ~~incremental upsert by `content_hash`, plus resume: ~300 MB over a home uplink is not one clean COPY~~ — **wrong prediction.** It was one clean COPY in 66.8 s. Still worth building for re-crawls, but it was not 013c's problem
     - [x] ~~migration 003: row level security~~ — **dropped.** It existed only because Supabase exposes `public` tables via REST. Neon does not, so there is nothing to lock down
     - [ ] **carried to 014:** hosted `maintenance_work_mem` is 512 MB by choice (the vector graph is ~75 MB); revisit only if the graph outgrows it
-- [ ] 014 Vector search (pgvector, cosine)
+- [ ] 014 Vector search (pgvector, cosine) — **014a done 2026-10-20**
+  - [x] **014a `rag/search.py`: query embedding + cosine top-k, index-backed and measured** ([note](learning/014a-vector-search.md)) — query **0.02 s**; `Index Scan using idx_chunks_embedding_hnsw` asserted by a test, not eyeballed; `hnsw.ef_search` held at `max(40, 2k)` so a large `--k` cannot quietly lose recall; read-only connection; query vectors cached separately from the document cache
+  - [ ] **014b** 10 hand-written smoke questions in `eval/` (including Romanized Nepali), a retrieval report, HNSW **recall@5 vs exact search**, and how often the top 5 collapses onto a single document
 - [ ] 015 Keyword search + hybrid with RRF
   - [ ] the `simple` text search config and/or `pg_trgm` — PostgreSQL has no Nepali stemmer
   - [ ] apply 009's joiner/normalisation constraint (recorded under "Next task" below)
@@ -791,6 +855,7 @@ learning note.
 - 013a – *note still owed* (the step is done; see the 013a/013b section at the top)
 - [013b – Loading Postgres from the cache: verify first, one transaction, and name the half-finished state](learning/013b-loading-postgres.md)
 - [013c – Uploading to Neon: guard the target before you can wipe it](learning/013c-uploading-to-neon.md)
+- [014a – Vector search: match the operator to the index, and label your measurements](learning/014a-vector-search.md)
 
 (Also still missing from this index, noted earlier and not fixed yet: 011e, 011f and 011g, whose
 note files do exist in `docs/learning/`.)
@@ -802,7 +867,24 @@ note files do exist in `docs/learning/`.)
 This section is append-only: each round's notes are kept, and superseded plans are marked rather than
 deleted, so a wrong call stays visible next to the correction. The scannable checklist is at the top.
 
-**Recommended next (2026-10-20, after 013c landed): 014, vector search.** Step 013 is complete end
+**Recommended next (2026-10-20, after 014a landed): 014b, the smoke questions and the honest
+baseline.** 014a can search; nothing yet says whether what comes back is *right*. `eval/` holds only
+`filter_labels.jsonl`, so there is no question set and no score to regress against. 014b writes 10
+questions (at least 4 Nepali, ~3 English, at least 2 Romanized Nepali, per CLAUDE.md's rule that
+Romanized Nepali is a first-class query type) covering services we actually crawled — passport,
+national ID, driving licence, PAN, company registration, foreign employment, social security,
+immigration — then reports three things: HNSW **recall@5 vs exact search** (013c measured speed,
+never recall), how often the top 5 collapses onto a single document, and the developer's own
+relevance judgement per question. That judgement is the baseline 015's hybrid search must beat.
+
+Questions only — **no expected answers and no fees.** Expected sources get filled in after looking
+at what actually came back, so no government fact is invented. Build and measure against **local**:
+hosted's 78 ms is round trip, not database.
+
+**Two things 014a left unverified**, both cheap to fold into 014b: `--target hosted` has never been
+run, and the exit-1 empty-table branch has never been executed.
+
+**Superseded — Recommended next (2026-10-20, after 013c landed): 014, vector search.** Step 013 is complete end
 to end — see "013c is FINISHED" near the top of this file. Both databases hold 8,701 documents and
 36,644 chunks, both verified index-backed by `EXPLAIN`. Local answers a top-5 cosine search in
 59 ms wall clock; hosted answers in 78 ms, of which **78 ms is the round trip to Singapore** and

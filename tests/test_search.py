@@ -1,0 +1,147 @@
+"""Tests for rag/search.py (step 014a). The real bge-m3 model is never loaded here.
+
+Pure-logic tests use a fake backend. The two DB tests run READ-ONLY against DATABASE_URL (the
+loaded local database): no writes, EXPLAIN without ANALYZE. They skip when DATABASE_URL is
+unset, when the server is unreachable, or when the chunks table is empty.
+"""
+
+import dataclasses
+import math
+import os
+
+import pytest
+from dotenv import load_dotenv
+
+from rag import search as s
+from rag.embed_run import VectorCache, cache_key
+from rag.embeddings import EMBEDDING_DIM, MODEL_NAME
+from tests.conftest import _fail_or_skip
+
+psycopg = pytest.importorskip("psycopg")
+
+load_dotenv()
+
+
+class FakeBackend:
+    model_name = MODEL_NAME
+    device = "fake"
+
+    def __init__(self, dim=EMBEDDING_DIM):
+        self.dim = dim
+        self.seen: list[list[str]] = []
+
+    def embed(self, texts, batch_size=None):
+        self.seen.append(list(texts))
+        out = []
+        for _ in texts:
+            v = [0.0] * self.dim
+            v[0] = 1.0  # a unit vector
+            out.append(v)
+        return out
+
+
+def test_embed_query_passes_raw_text_without_prefix():
+    backend = FakeBackend()
+    s.embed_query("  passport kasari banaune ", backend=backend)
+    assert backend.seen == [["  passport kasari banaune "]]  # unchanged, not even stripped
+
+
+def test_embed_query_wrong_dimension_raises():
+    with pytest.raises(ValueError, match="dims"):
+        s.embed_query("q", backend=FakeBackend(dim=8))
+
+
+def test_similarity_is_one_minus_distance_and_orders_descending():
+    assert s.distance_to_similarity(0.0) == 1.0
+    assert math.isclose(s.distance_to_similarity(0.25), 0.75)
+    sims = [s.distance_to_similarity(d) for d in (0.1, 0.2, 0.5)]  # ascending distance
+    assert sims == sorted(sims, reverse=True)
+
+
+def test_query_cache_round_trip_skips_backend(tmp_path):
+    cache = VectorCache(tmp_path / "q.sqlite")
+    backend = FakeBackend()
+    first = s.embed_query("hello", backend=backend, cache=cache)
+    second = s.embed_query("hello", backend=backend, cache=cache)
+    assert first == second
+    assert len(backend.seen) == 1  # the second call was a cache hit
+    assert s.embed_query("hello", backend=None, cache=cache) == first  # no model needed
+    cache.close()
+
+
+def test_cache_row_from_other_model_is_a_miss(tmp_path):
+    cache = VectorCache(tmp_path / "q.sqlite")
+    stale = [0.5] * EMBEDDING_DIM
+    cache.put_many([(cache_key("hello"), stale)], "other/model", "rev0")
+    backend = FakeBackend()
+    vec = s.embed_query("hello", backend=backend, cache=cache)
+    assert vec != stale and len(backend.seen) == 1
+    cache.close()
+
+
+@pytest.mark.parametrize("k", [0, -1, 1001, 5.5, "5", None, True])
+def test_bad_k_rejected_before_sql(k):
+    class NoSql:
+        def __getattr__(self, name):
+            raise AssertionError("SQL must not be reached")
+
+    with pytest.raises(ValueError):
+        s.vector_search(NoSql(), [0.0] * EMBEDDING_DIM, k)
+
+
+def test_hit_has_every_citation_field():
+    names = {f.name for f in dataclasses.fields(s.Hit)}
+    assert names == {
+        "chunk_id", "similarity", "text", "source_url", "citation_urls", "crawl_date",
+        "office_name", "office_name_en", "title", "document_type", "is_ocr", "language",
+        "chunk_index", "token_count",
+    }
+    assert dataclasses.is_dataclass(s.Hit) and s.Hit.__dataclass_params__.frozen
+
+
+# --- DB-backed, read-only ---------------------------------------------------------------
+@pytest.fixture
+def ro_conn():
+    url = os.getenv("DATABASE_URL", "").strip()
+    if not url:
+        pytest.skip("DATABASE_URL is not set; skipping database tests.")
+    try:
+        c = psycopg.connect(url, connect_timeout=5)
+    except psycopg.Error as exc:
+        _fail_or_skip(exc, "Cannot connect to PostgreSQL")
+    c.read_only = True
+    try:
+        if not c.execute("SELECT EXISTS (SELECT 1 FROM chunks)").fetchone()[0]:
+            pytest.skip("chunks table is empty; load it (step 013b) to run these tests.")
+        yield c
+    finally:
+        c.rollback()
+        c.close()
+
+
+def test_real_query_uses_the_hnsw_index(ro_conn):
+    from pgvector import HalfVector
+    from pgvector.psycopg import register_vector
+
+    register_vector(ro_conn)
+    vec = [0.0] * EMBEDDING_DIM
+    vec[0] = 1.0
+    # EXPLAIN (no ANALYZE) of the very SQL vector_search runs; nothing is executed.
+    plan = "\n".join(
+        r[0] for r in ro_conn.execute("EXPLAIN " + s.SEARCH_SQL, (HalfVector(vec), 5))
+    )
+    assert "Index Scan using idx_chunks_embedding_hnsw" in plan, plan
+
+
+def test_a_chunks_own_vector_returns_that_chunk_first(ro_conn):
+    from pgvector.psycopg import register_vector
+
+    register_vector(ro_conn)
+    cid, emb = ro_conn.execute(
+        "SELECT id, embedding FROM chunks WHERE embedding IS NOT NULL LIMIT 1"
+    ).fetchone()
+    hits = s.vector_search(ro_conn, [float(x) for x in emb.to_list()], 3)
+    # Duplicated texts share a vector, so another chunk may tie at rank 1; accept a tie.
+    assert math.isclose(hits[0].similarity, 1.0, abs_tol=1e-3)
+    assert cid in {h.chunk_id for h in hits if math.isclose(h.similarity, 1.0, abs_tol=1e-3)}
+    assert [h.similarity for h in hits] == sorted((h.similarity for h in hits), reverse=True)

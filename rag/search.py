@@ -1,0 +1,240 @@
+r"""Vector search over the chunks table (step 014a).
+
+    python -m rag.search "passport kasari banaune" --k 5
+
+Embeds the question with the same model the documents used, then asks Postgres for the k
+chunks whose vectors are closest by cosine distance. No LLM, no keyword search, no API.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import time
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+
+from rag.embed_run import VectorCache, cache_key
+from rag.embeddings import EMBEDDING_DIM, MODEL_NAME, MODEL_REVISION
+
+# A separate file from cache.sqlite: that one must keep meaning "cache rows == corpus".
+QUERY_CACHE_PATH = (
+    Path(__file__).resolve().parent.parent / "data" / "embeddings" / "query_cache.sqlite"
+)
+MIN_K, MAX_K = 1, 1000
+
+# `<=>` is cosine distance and matches the index's halfvec_cosine_ops; another operator would
+# make the planner silently seq-scan every row. The vector is bound as HalfVector (see
+# vector_search) because that is the form proven to use the index.
+SEARCH_SQL = """
+SELECT id, text, embedding <=> %s AS distance, source_url, citation_urls, crawl_date,
+       office_name, office_name_en, title, document_type, is_ocr, language, chunk_index,
+       token_count
+FROM chunks
+ORDER BY distance
+LIMIT %s
+"""
+
+
+@dataclass(frozen=True)
+class Hit:
+    """One result with everything step 016's citation rule needs: a link (source_url, plus
+    citation_urls when set), a crawl date, an office, and the OCR-reliability flag."""
+
+    chunk_id: int
+    similarity: float  # 1 - cosine distance; higher is closer
+    text: str
+    source_url: str
+    citation_urls: list[str] | None  # NULL for ~99% of rows: cite source_url alone
+    crawl_date: date
+    office_name: str  # Nepali name
+    office_name_en: str | None
+    title: str | None
+    document_type: str | None
+    is_ocr: bool
+    language: str | None
+    chunk_index: int
+    token_count: int | None
+
+
+def check_k(k: int) -> int:
+    """Reject k before it reaches SQL (it is interpolated into SET LOCAL, which cannot bind)."""
+    if isinstance(k, bool) or not isinstance(k, int) or not MIN_K <= k <= MAX_K:
+        raise ValueError(f"k must be an integer from {MIN_K} to {MAX_K}, got {k!r}")
+    return k
+
+
+def distance_to_similarity(distance: float) -> float:
+    return 1.0 - float(distance)
+
+
+def embed_query(text: str, *, backend=None, cache: VectorCache | None = None) -> list[float]:
+    """Cache lookup, else embed, else store. Needs a backend only on a cache miss."""
+    # NO prefix. Documents were embedded as "<title line>\n\n<text>"; that prefix was a title,
+    # not an instruction, so bolting a fake title onto a question would pull the query away
+    # from the text it should match. The query goes in exactly as typed.
+    key = cache_key(text)
+    model = backend.model_name if backend is not None else MODEL_NAME
+    vec = None
+    # get() ignores model/revision, so check membership first: vectors from other weights
+    # are not comparable and must count as a miss.
+    if cache is not None and key in cache.cached_keys(model, MODEL_REVISION):
+        vec = cache.get(key)
+    if vec is None:
+        if backend is None:
+            raise ValueError("embed_query needs a backend on a cache miss")
+        vec = backend.embed([text])[0]
+        if len(vec) != EMBEDDING_DIM:
+            raise ValueError(f"query vector has {len(vec)} dims, expected {EMBEDDING_DIM}")
+        if cache is not None:
+            cache.put_many([(key, vec)], model, MODEL_REVISION)
+    elif len(vec) != EMBEDDING_DIM:
+        raise ValueError(f"cached query vector has {len(vec)} dims, expected {EMBEDDING_DIM}")
+    return vec
+
+
+def _row_to_hit(row) -> Hit:
+    (cid, text, distance, url, cites, crawled, office, office_en, title, dtype, ocr, lang,
+     idx, tokens) = row
+    return Hit(cid, distance_to_similarity(distance), text, url, cites, crawled, office,
+               office_en, title, dtype, ocr, lang, idx, tokens)
+
+
+def vector_search(conn, vec: list[float], k: int) -> list[Hit]:
+    """Top-k chunks by cosine similarity, best first. `conn` should be read-only."""
+    from pgvector import HalfVector
+    from pgvector.psycopg import register_vector
+
+    k = check_k(k)
+    register_vector(conn)
+    with conn.transaction():  # SET LOCAL lasts only until this transaction ends
+        # The server default hnsw.ef_search is 40: the index never examines more candidates
+        # than that, so LIMIT 100 would silently lose recall. Keep it >= k. Safe to
+        # interpolate: SET takes no bound parameters and k was validated as an int above.
+        conn.execute(f"SET LOCAL hnsw.ef_search = {max(40, 2 * k)}")
+        rows = conn.execute(SEARCH_SQL, (HalfVector(vec), k)).fetchall()
+    return [_row_to_hit(r) for r in rows]
+
+
+def _connect(target: str):
+    import psycopg
+
+    from db.migrate import get_target_url  # also runs the host guard
+
+    conn = psycopg.connect(get_target_url(target), connect_timeout=15)
+    # Why read-only: a retrieval path must be unable to modify the corpus, even by accident
+    # (a coding bug) or through a crafted query. Postgres then rejects any write itself,
+    # so safety does not depend on every query we ever write being correct. Set before any
+    # transaction starts, because the flag cannot change mid-transaction.
+    conn.read_only = True
+    return conn
+
+
+def _needs_backend(query: str, cache: VectorCache | None) -> bool:
+    """True when the query vector is not cached, so the model must be loaded."""
+    return cache is None or cache_key(query) not in cache.cached_keys(
+        MODEL_NAME, MODEL_REVISION
+    )
+
+
+def search(query: str, k: int, *, target: str = "local") -> list[Hit]:
+    """Convenience path: embed (cached), connect, search."""
+    check_k(k)
+    cache = VectorCache(QUERY_CACHE_PATH)
+    try:
+        backend = None
+        if _needs_backend(query, cache):
+            from rag.embeddings import get_backend
+
+            backend = get_backend()
+        vec = embed_query(query, backend=backend, cache=cache)
+    finally:
+        cache.close()
+    with _connect(target) as conn:
+        return vector_search(conn, vec, k)
+
+
+def _excerpt(text: str, chars: int) -> str:
+    one_line = " ".join(text.split())
+    return one_line if len(one_line) <= chars else one_line[:chars].rstrip() + "..."
+
+
+def _print_hit(rank: int, h: Hit, chars: int) -> None:
+    # Label by office_name, not URL host: 19,014 chunks share the CDN host giwmscdnone.gov.np
+    # across several publishers, so the host would mislead.
+    print(f"{rank}. [{h.similarity:.4f}] {h.office_name}")
+    print(f"   title: {h.title}")
+    print(f"   source: {h.source_url}")
+    if h.citation_urls:
+        print(f"   also cite: {', '.join(h.citation_urls)}")
+    meta = f"crawled: {h.crawl_date}"
+    if h.document_type:
+        meta += f" | type: {h.document_type}"
+    if h.is_ocr:
+        meta += " | OCR (text may be unreliable)"
+    print(f"   {meta}")
+    print(f"   {_excerpt(h.text, chars)}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m rag.search", description="Vector search.")
+    parser.add_argument("query")
+    parser.add_argument("--k", type=int, default=5)
+    parser.add_argument("--target", choices=["local", "hosted"], default="local")
+    parser.add_argument("--no-cache", action="store_true", help="skip the query-vector cache")
+    parser.add_argument("--chars", type=int, default=300, help="excerpt length")
+    args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    try:
+        check_k(args.k)
+    except ValueError as exc:
+        parser.error(str(exc))
+    if args.chars < 1:  # a negative slice would silently chop the excerpt from the end
+        parser.error(f"--chars must be a positive integer, got {args.chars}")
+
+    cache = None if args.no_cache else VectorCache(QUERY_CACHE_PATH)
+    try:
+        backend = None
+        t_load = 0.0
+        if _needs_backend(args.query, cache):
+            # Loading is lazy inside the backend; a throwaway embed forces it so the load is
+            # timed apart from the real embed (they differ by orders of magnitude).
+            from rag.embeddings import get_backend
+
+            t0 = time.perf_counter()
+            backend = get_backend()
+            backend.embed(["warm-up"], batch_size=1)
+            t_load = time.perf_counter() - t0
+        t0 = time.perf_counter()
+        vec = embed_query(args.query, backend=backend, cache=cache)
+        t_embed = time.perf_counter() - t0
+    finally:
+        if cache is not None:
+            cache.close()
+
+    # connect and query are timed separately: on the hosted database connect is dominated by
+    # the ~78 ms round trip to Singapore while the indexed query is ~0.5 ms server-side, so
+    # one combined number would report a network cost as a database cost.
+    t0 = time.perf_counter()
+    with _connect(args.target) as conn:  # the URL is never printed
+        if conn.execute("SELECT EXISTS (SELECT 1 FROM chunks)").fetchone()[0] is False:
+            print("error: the chunks table is empty; nothing to search.", file=sys.stderr)
+            return 1
+        t_connect = time.perf_counter() - t0
+        t0 = time.perf_counter()
+        hits = vector_search(conn, vec, args.k)
+        t_query = time.perf_counter() - t0
+
+    for rank, h in enumerate(hits, 1):
+        _print_hit(rank, h, args.chars)
+    print(
+        f"\nmodel load {t_load:.2f}s | embed {t_embed:.2f}s | "
+        f"connect {t_connect:.2f}s | query {t_query:.2f}s"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
