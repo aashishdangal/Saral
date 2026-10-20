@@ -79,6 +79,34 @@ its chunks.** This matters most for `crawl_date`: a re-crawl updates
 `documents.crawl_date`, and chunks that are not rewritten keep citing the old date, which
 the product shows to users.
 
+## Loading the local database (step 013b)
+
+```powershell
+python -m db.load_chunks --dry-run   # verify everything, write nothing
+python -m db.load_chunks --yes       # truncate and reload
+```
+
+The loader reads the processed chunks, applies the `rag/selection.py` gate, takes each
+chunk's vector from `data/embeddings/cache.sqlite` (it never runs the model) and writes
+`documents` and `chunks`. It **truncates both tables**, so it refuses to write without
+`--yes`; a second run is a full reload by design (no incremental upsert yet).
+
+Sequence: verify (writes nothing) -> in one transaction drop `idx_chunks_embedding_hnsw`,
+truncate, COPY documents, COPY chunks -> rebuild the HNSW index (outside that transaction,
+because `db.migrate` will never recreate it) -> `ANALYZE` -> PASS/FAIL report (row counts,
+no NULL embeddings, float16 round trip, nearest-neighbour self-check, sizes).
+
+If the HNSW build fails or is interrupted, the rows are already committed but the index is
+missing; the tool says so and exits 1. `db.migrate` will not recreate it - rerun
+`python -m db.load_chunks --yes` (a full reload). Run `python -m db.migrate` first: the loader
+checks for migration 002's columns before truncating anything.
+
+`document_type` rule, restated: step 004 said "do not upload unclassified chunks", but
+`document_type` is NULL on almost every chunk, so that would block nearly everything.
+`rag/selection.py` is the gate that decides what is uploaded; `document_type` is a nullable
+annotation, not a gate. `documents.office_name` holds the Nepali name; `office_name_en` the
+English one; `citation_urls` is NULL when only `source_url` should be cited.
+
 ## Indexes that are deliberately not created yet
 
 - **Trigram index on `chunks.text`**: the `pg_trgm` extension is installed, but the index

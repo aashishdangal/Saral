@@ -2,7 +2,7 @@
 
 Each step links to its learning note. The planner updates this file at the end of every step. Work goes straight onto `main` — no step branches, issues, or PRs (step 001 is the one exception, from before that decision). Steps can be split further when they turn out to be bigger than expected.
 
-## Status — updated 2026-10-19
+## Status — updated 2026-10-20
 
 > ### ⚠️ THE CRAWLED CORPUS NO LONGER EXISTS
 >
@@ -20,10 +20,74 @@ Each step links to its learning note. The planner updates this file at the end o
 > Also rebuilt from scratch: `.venv`, `.env` (secrets re-entered), the Nepali `tessdata`, and the
 > `immigration` + `election` CA intermediates. The local Postgres `saral` database lived on `C:`
 > and survived — schema intact, `db.check_db` clean, 0 documents / 0 chunks, which is where it
-> already stood.
+> already stood. **No longer empty since 2026-10-20:** 013b loaded it to 8,701 documents and
+> 36,644 chunks (308.6 MB).
 
-**Phase 1: 23 of 35 steps done. Phase 2: 0 of 8.** Phase 3 (753 local levels + 77 DAOs) is out of
+**Phase 1: 23 of 35 steps done, plus 013a and 013b of the three-way split of step 013 (013c is
+blocked). Phase 2: 0 of 8.** Phase 3 (753 local levels + 77 DAOs) is out of
 scope this month by decision, not by oversight.
+
+## 013a and 013b are FINISHED, 2026-10-20
+
+**The local database holds the embedded corpus.** `python -m db.load_chunks --yes` fills it from the
+vector cache in about 40 s, and every number below is measured, not estimated.
+
+| | |
+|---|---|
+| documents / chunks | **8,701 / 36,644** |
+| NULL or wrong-dimension embeddings | **0 / 0** |
+| whole database | **308.6 MB** (predicted ~345 MB; CLAUDE.md alerts at 400, hosted cap 500) |
+| `chunks` + its indexes | 293.9 MB — HNSW alone 94.4 MB, GIN full-text 39.8 MB |
+| `documents` + its indexes | 6.4 MB |
+| load / HNSW rebuild / ANALYZE | 27 s / 5 s / 6 s (Phase A verification 17 s) |
+| top-5 cosine search | **59 ms**, and the planner really uses `idx_chunks_embedding_hnsw` (`Index Scan`, confirmed with `EXPLAIN ANALYZE`) against 99 ms exact and a 3–4 s Gemini call |
+| tests | 1,447 passed, 1 skipped (the pre-existing `SARAL_RUN_MODEL_TESTS` gate) |
+
+**013a, the overnight embedding run** (2026-10-19 22:49 → 2026-10-20 06:32, exit 0, verdict
+`COMPLETE`): 36,240 distinct embedded strings cached, 768 of them already present from the pilot, so
+35,472 were embedded that night with **0 failed batches**. It took **8 h 43 m**, well past the ~6.2 h
+estimate, because `bge-m3` on this CPU at 6 threads sustained only **1.28 chunks/s / 516 tok/s** —
+use that rate, not the estimate, to budget any future CPU re-embed. The cache is 36,240 rows /
+162.2 MB at `data/embeddings/cache.sqlite`, content-addressed on the sha256 of the exact embedded
+string, so re-chunking later only re-embeds what actually changed.
+
+**013a still owes its learning note.** Commit `61783c9` landed without steps 5 and 6 of the per-step
+loop, so there is no `docs/learning/013a-*.md` and this file said nothing about 013a until now. The
+material is all here and in `rag/embed_run.py`; the note is an outstanding chore.
+
+**What 013b decided, beyond loading rows:**
+- **Verify before you truncate.** Phase A writes nothing and refuses the whole run on: a
+  `content_hash` mapping to more than one `source_url` (or the reverse), chunks of one document
+  disagreeing on a document-level field, a `chunk_index` that is not exactly 0..n-1, a vector
+  missing from the cache or the wrong size, an unparseable `crawl_date`, an empty `office_name_ne`,
+  or **any NUL in any string field** (008b's rule: a NUL is proof a character was lost, so it is
+  never stripped). On today's corpus all of these pass, which is the point of checking.
+- **One transaction for `DROP INDEX` + `TRUNCATE` + both `COPY`s**, because Postgres DDL is
+  transactional, so a failure or Ctrl-C rolls back to the previous rows *with* their index. The slow
+  `CREATE INDEX` is deliberately outside it, which makes "data committed, vector index missing" a
+  real recoverable state — so the loader now **names** it and tells you to rerun. `db.migrate` will
+  never repair it: migration 001 is already recorded and never runs again.
+- **Migration 002** adds `citation_urls TEXT[]` and `office_name_en TEXT` to both tables, nullable.
+  NULL `citation_urls` means "cite `source_url` alone" (~99% of rows, so NULL beats storing a
+  one-element array 36,000 times). `office_name` keeps the **Nepali** name (decision 2026-10-19);
+  the English column is added now because adding it after the hosted upload would mean rewriting
+  36,644 hosted rows.
+- **`document_type` is an annotation, not a gate.** 004's comment said "do not upload unclassified
+  chunks", but `document_type` is NULL on all but **318** of 36,644 chunks, so that rule as written
+  would block almost the whole corpus. Restated: `rag/selection.py` is the gate.
+- **Full truncate-and-reload, not upsert.** At 8,701 documents it costs ~40 s and sidesteps 004's
+  consistency rule entirely (change a document's metadata and its chunks must be rewritten, or they
+  keep citing a stale `crawl_date`). Incremental upsert is left to 013c, where a full reload gets
+  expensive.
+- **`citation_urls` has two sources, and the number to trust is 381.** Exactly **381 chunks across
+  22 documents** carry an extra citation URL, and every extra URL sits on the *same host* as the
+  row's own `source_url`. `rag/selection.py`'s docstring reports 12 content hashes / 244 chunks for
+  its cross-site rule, which is less, for two reasons worth remembering: that rule compares the
+  `site` folder, **not** the URL host (`donidcr` and `mowcsc` both serve PDFs from
+  `giwmscdnone.gov.np`), and step 010a's per-site dedup writes the same field earlier in the
+  pipeline. Nothing was changed over this; just do not read 244 as the count of rows with extra URLs.
+
+See [013b](learning/013b-loading-postgres.md).
 
 ## A NUL is proof of lost text, 2026-10-19 (008b)
 
@@ -390,7 +454,7 @@ target service for that site, on a host we never request.
 |---|---|---|
 | Setup (001–004) | 4 / 4 | — |
 | Crawling + processing (005–011) | 18 / 18 | — |
-| RAG (012–017) | 1 / 6 | 013–017 |
+| RAG (012–017) | 1 / 6 (+ 013a, 013b) | 013c (blocked), 014–017 |
 | Website (018–024) | 0 / 7 | all |
 | Phase 2 (025–032) | 0 / 8 | all |
 
@@ -538,9 +602,16 @@ learning note.
   - [x] copy the owner's `url`, `duplicate_urls` **and** `shared_body_carrier_urls` into chunk metadata — verified: all 46 owner chunks carry all 79 URLs
   - [x] every chunk inherits its document's metadata from `tags.json` — verified field by field on all 49,392 chunks
   - [x] honours 007b's rule to embed the text **or** the rows, never both: 012 never reads `tables/`, and the text layer already contains the cells
-- [ ] 013 Document embeddings (local `bge-m3`) + upload to the hosted DB
-  - [ ] `halfvec(1024)`; drop the HNSW index, bulk load, then recreate it (migration 001 will not do this for you)
-  - [ ] only service-relevant chunks are uploaded — the hosted DB has a 500 MB hard limit
+- [ ] 013 Document embeddings (local `bge-m3`) + upload to the hosted DB — **split a/b/c; a and b done**
+  - [x] **013a Select and embed, resumably. Done 2026-10-20** (ran overnight 2026-10-19 22:49 → 06:32, verdict `COMPLETE`): 36,240 vectors / 162.2 MB in the content-addressed cache, 0 failed batches, 8 h 43 m at 1.28 chunks/s. **Learning note still owed** — see the 013a/013b section above
+  - [x] **013b Load the local Postgres. Done 2026-10-20:** 8,701 documents / 36,644 chunks / 308.6 MB ([note](learning/013b-loading-postgres.md))
+    - [x] `halfvec(1024)`; drop the HNSW index, bulk load, then recreate it (migration 001 will not do this for you) — and the loader names the "data committed, index missing" state instead of hiding it
+    - [x] the float32 → float16 narrowing is verified, not assumed (20-vector cosine round trip, worst case 1.000000)
+    - [x] `rag/selection.py` is the upload gate; `document_type` (NULL on all but 318 of 36,644) is an annotation
+  - [ ] **013c Upload to the hosted DB — BLOCKED:** no Supabase project exists and no hosted key is in `.env`/`.env.example`; the developer has to create the free-tier project first
+    - [ ] only service-relevant chunks are uploaded — the hosted DB has a 500 MB hard limit (308.6 MB measured locally, and 015's trigram index of 50–100 MB still has to fit)
+    - [ ] incremental upsert by `content_hash`, deliberately left out of 013b
+    - [ ] the Supabase gotchas already written down in `db/README.md`: the transaction pooler breaks psycopg's prepared statements, row level security on `public` tables, extensions in the `extensions` schema
 - [ ] 014 Vector search (pgvector, cosine)
 - [ ] 015 Keyword search + hybrid with RRF
   - [ ] the `simple` text search config and/or `pg_trgm` — PostgreSQL has no Nepali stemmer
@@ -595,6 +666,11 @@ learning note.
 - [011 – One config-driven crawler, and an honest account of what it did not crawl](learning/011-config-driven-crawler.md)
 - [011d – Running every crawl at once (without being rude)](learning/011d-parallel-crawl-runner.md)
 - [012 – Chunking: every chunk is a slice of the page](learning/012-chunking.md)
+- 013a – *note still owed* (the step is done; see the 013a/013b section at the top)
+- [013b – Loading Postgres from the cache: verify first, one transaction, and name the half-finished state](learning/013b-loading-postgres.md)
+
+(Also still missing from this index, noted earlier and not fixed yet: 011e, 011f and 011g, whose
+note files do exist in `docs/learning/`.)
 
 ## Decisions
 - **No transliterator or translator subsystem** (decided 2026-10-10). Romanized Nepali queries ("passport kasari banaune") are handled with what we already build: `bge-m3` directly if it proves good enough, otherwise a hand-curated alias table for the few hundred service terms, plus optional LLM query normalisation, fused through the RRF machinery from step 015 as extra query variants rather than replacing the query. Rejected because Romanized Nepali has no standard spelling, so rule-based conversion fails on exactly the messy queries that need help, and the existing Python libraries target names/addresses.
@@ -603,8 +679,34 @@ learning note.
 This section is append-only: each round's notes are kept, and superseded plans are marked rather than
 deleted, so a wrong call stays visible next to the correction. The scannable checklist is at the top.
 
-**Recommended next (2026-10-19): 013, document embeddings + upload — but fix the office names
-first.** This supersedes the 011b entry below it: the re-crawl and all of processing are finished,
+**Recommended next (2026-10-20): 014, vector search — because 013c is blocked and 014 does not need
+it.** 013a and 013b are done (see the section at the top of this file): the local database holds
+8,701 documents and 36,644 chunks, a top-5 cosine search takes 59 ms through the HNSW index, and
+`python -m db.load_chunks --yes` rebuilds the whole thing in about 40 s. That is everything 014
+needs, and 014 against the *local* database is how we find out whether retrieval is any good before
+spending a byte of the hosted 500 MB.
+
+**013c stays blocked on one thing only: there is no Supabase project.** No hosted key exists in
+`.env`/`.env.example`, so the developer has to create the free-tier project first. Nothing else about
+013c is unknown — the size fits (308.6 MB measured against a 500 MB cap, with 015's 50–100 MB
+trigram index still to come), the gotchas are already written down in `db/README.md`, and the one
+piece of real work left is incremental upsert by `content_hash`, which 013b deliberately skipped.
+
+**Two chores worth doing while they are cheap:**
+1. **013a's learning note was never written** (commit `61783c9` skipped steps 5 and 6 of the
+   per-step loop). The numbers are in the section at the top of this file and the code is
+   `rag/embed_run.py` + `rag/selection.py`.
+2. **Move the throwaway-database test fixture into a `tests/conftest.py`.** `tests/test_load_chunks.py`
+   imports the private `_fail_or_skip` from `tests/test_db_schema.py` and repeats its fixture. It
+   works, and the reviewer explicitly did not block on it, but it couples two test modules.
+
+**Also worth knowing before 014:** `db/load_chunks.py` is 494 lines and step 013b totals ~826 lines
+across 4 files, against CLAUDE.md's ~200-line guideline. Judged acceptable (about 40% of the loader
+is comments and report output, and it reuses `rag/embed_run.py` rather than duplicating it), but 013c
+and 014 should be scoped tighter.
+
+**Superseded — Recommended next (2026-10-19): 013, document embeddings + upload — but fix the office
+names first.** (Done: the office names were fixed on 2026-10-19 and 013a/013b are finished.) This supersedes the 011b entry below it: the re-crawl and all of processing are finished,
 and **012 is done**, so there is a full chunked corpus on disk (49,392 chunks, see the "012 is
 FINISHED" section above). Nothing is blocking 013 technically. Three things should be settled
 before the 11-hour embedding run, because two of them are cheap now and expensive later.
