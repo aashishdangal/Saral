@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from rag.search import (
+    KEYWORD_INDEX,
     QUERY_CACHE_PATH,
     SEARCH_SQL,
     Hit,
@@ -26,6 +27,8 @@ from rag.search import (
     check_k,
     chunks_table_is_empty,
     embed_query,
+    explain_keyword,
+    keyword_search,
     set_exact_mode,
     vector_search,
 )
@@ -194,17 +197,27 @@ def _row(label: str, s: dict) -> str:
 
 def load_label(timing: dict) -> str:
     """The label is part of the measurement: a bare "0.00s" reads as "loading is free"."""
+    if timing.get("mode") == "keyword":
+        return "not applicable (keyword mode uses no embedding model)"
     if timing.get("cached"):
         return "0.00s (cached, model not loaded: every query served from the query-vector cache)"
     return f"{timing['load']:.2f}s (real, once for all questions)"
 
 
 def render_report(results: list[Result], k: int, timing: dict) -> str:
-    out = [f"# 014b retrieval baseline (k={k})", ""]
-    out += ["Scored questions exclude `not-in-corpus` rows (reported separately below).",
-            ("Limit of \"exact\": both paths compare 16-bit `halfvec` distances, so the exact "
-             "path is an exhaustive scan over halfvec distances, not infinite-precision truth."),
-            ""]
+    keyword = timing.get("mode") == "keyword"
+    out = [f"# {'015a keyword' if keyword else '014b'} retrieval baseline (k={k})", ""]
+    out += ["Scored questions exclude `not-in-corpus` rows (reported separately below)."]
+    if keyword:
+        out += [("Mode: keyword (OR over content terms, ranked by ts_rank). The exact-scan "
+                 "recall comparison does not apply here (no approximate index), so recall and "
+                 "rank-1 agreement are n/a. Scores in brackets are ts_rank, NOT cosine "
+                 "similarity: they are not comparable with the vector report.")]
+    else:
+        out += [("Limit of \"exact\": both paths compare 16-bit `halfvec` distances, so the "
+                 "exact path is an exhaustive scan over halfvec distances, not "
+                 "infinite-precision truth.")]
+    out += [""]
     out += ["| group | questions | mean recall@k | rank-1 agree | all-k from 1 doc | hit@k |",
             "|---|---|---|---|---|---|"]
     out.append(_row("all scored", summarize(results)))
@@ -217,7 +230,7 @@ def render_report(results: list[Result], k: int, timing: dict) -> str:
         if r.q["expect"] == "not-in-corpus":
             top = f"{r.hits[0].similarity:.4f}" if r.hits else "n/a"
             note = (f"**{r.q['id']} (not-in-corpus, excluded from the means above):** "
-                    f"top similarity {top}, {r.docs} distinct document(s). A weak result "
+                    f"top score {top}, {r.docs} distinct document(s). A weak result "
                     "here is correct behaviour, not a miss.")
             out += [note, ""]
     out += [f"Timing: model load {load_label(timing)}; total {timing['total']:.2f}s.", ""]
@@ -241,6 +254,36 @@ def render_report(results: list[Result], k: int, timing: dict) -> str:
 
 
 # --- main -------------------------------------------------------------------------------
+def check_keyword_plan(plan: str) -> None:
+    """The keyword mirror of the HNSW guard: a keyword query that silently seq-scans 36,644
+    rows would still return plausible hits, so check the plan, not our intentions."""
+    if KEYWORD_INDEX not in plan:
+        raise RuntimeError(f"keyword path did not use {KEYWORD_INDEX}:\n{plan}")
+
+
+def run_keyword(questions: list[dict], k: int, target: str):
+    """Keyword-only retrieval: no embedding model, no exact scan (there is no approximate
+    index to lose recall against)."""
+    t_start = time.perf_counter()
+    results = []
+    with _connect(target) as conn:  # the URL is never printed
+        if chunks_table_is_empty(conn):
+            raise RuntimeError("the chunks table is empty; nothing to measure")
+        for q in questions:
+            plan = explain_keyword(conn, q["question"], k)
+            if plan is not None:  # None: only stop words, nothing will be searched
+                check_keyword_plan(plan)
+                print("keyword-path plan check passed: " + _plan_line(plan, KEYWORD_INDEX))
+                break
+        for q in questions:
+            t0 = time.perf_counter()
+            hits = keyword_search(conn, q["question"], k)
+            results.append(Result(q, hits, None, 0.0, time.perf_counter() - t0))
+    timing = {"load": 0.0, "cached": True, "mode": "keyword",
+              "total": time.perf_counter() - t_start}
+    return results, timing
+
+
 def run(questions: list[dict], k: int, target: str, exact: bool):
     from rag.embed_run import VectorCache
 
@@ -290,6 +333,8 @@ def run(questions: list[dict], k: int, target: str, exact: bool):
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="python -m eval.run_retrieval", description=__doc__)
+    p.add_argument("--mode", choices=["vector", "keyword"], default="vector",
+                   help="vector (default, unchanged) or keyword-only retrieval")
     p.add_argument("--k", type=int, default=5)
     p.add_argument("--target", choices=["local", "hosted"], default="local")
     p.add_argument("--questions", type=Path, default=DEFAULT_QUESTIONS)
@@ -309,7 +354,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         check_k(args.k)
         questions = load_questions(args.questions)
-        results, timing = run(questions, args.k, args.target, not args.no_exact)
+        if args.mode == "keyword":
+            results, timing = run_keyword(questions, args.k, args.target)
+        else:
+            results, timing = run(questions, args.k, args.target, not args.no_exact)
     except (ValueError, RuntimeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

@@ -17,6 +17,7 @@ from pathlib import Path
 
 from rag.embed_run import VectorCache, cache_key
 from rag.embeddings import EMBEDDING_DIM, MODEL_NAME, MODEL_REVISION
+from rag.normalise import extract_terms
 
 # A separate file from cache.sqlite: that one must keep meaning "cache rows == corpus".
 QUERY_CACHE_PATH = (
@@ -99,6 +100,74 @@ def _row_to_hit(row) -> Hit:
      idx, tokens) = row
     return Hit(cid, distance_to_similarity(distance), text, url, cites, crawled, office,
                office_en, title, dtype, ocr, lang, idx, tokens)
+
+
+# --- keyword search (step 015a) ---------------------------------------------------------------
+# How selected terms combine. Measured over the 21 smoke questions (see docs/learning/015a):
+# AND is too strict on this corpus (most real questions match nothing), so OR + ts_rank is
+# the default: a chunk matching more of the terms scores higher, and LIMIT keeps the best.
+DEFAULT_COMBINE = "or"
+_COMBINE_OPERATORS = {"and": " && ", "or": " || "}
+
+# The tsquery is assembled from one plainto_tsquery per term so each term is a BOUND
+# parameter, never SQL text. The `to_tsvector('simple', text_search)` expression must match
+# idx_chunks_text_search_fts exactly or the planner will not use the index.
+_KEYWORD_SQL = """
+SELECT id, text, ts_rank(to_tsvector('simple', text_search), {query}) AS rank, source_url,
+       citation_urls, crawl_date, office_name, office_name_en, title, document_type, is_ocr,
+       language, chunk_index, token_count
+FROM chunks
+WHERE to_tsvector('simple', text_search) @@ {query}
+ORDER BY rank DESC, id
+LIMIT %s
+"""
+
+
+def build_keyword_query(terms: list[str], k: int, combine: str = DEFAULT_COMBINE) -> tuple[str, tuple]:
+    """Return (sql, params) together, so they cannot drift apart.
+
+    The tsquery expression appears TWICE in the SQL (WHERE and ts_rank), so every term needs
+    two placeholders; building both values in this one function keeps that count in step."""
+    if combine not in _COMBINE_OPERATORS:
+        raise ValueError(f"combine must be one of {sorted(_COMBINE_OPERATORS)}, got {combine!r}")
+    if not terms:
+        raise ValueError("build_keyword_query needs at least one term")
+    query = "(" + _COMBINE_OPERATORS[combine].join(["plainto_tsquery('simple', %s)"] * len(terms)) + ")"
+    return _KEYWORD_SQL.format(query=query), (*terms, *terms, k)
+
+
+def keyword_search(conn, query: str, k: int, *, combine: str = DEFAULT_COMBINE) -> list[Hit]:
+    """Top-k chunks by ts_rank over the normalised text, best first. `conn` should be read-only.
+
+    The query goes through the SAME normalise_for_search as the documents, then stop words
+    are dropped. A query with no content terms returns [] (never 'match everything').
+    Hit.similarity holds the ts_rank score here: it orders this list but is NOT comparable
+    to a cosine similarity, which is why 015b fuses by rank position, not by score."""
+    k = check_k(k)
+    terms = extract_terms(query)
+    if not terms:
+        return []
+    sql, params = build_keyword_query(terms, k, combine)
+    rows = conn.execute(sql, params).fetchall()
+    return [
+        Hit(cid, float(rank), text, url, cites, crawled, office, office_en, title, dtype, ocr,
+            lang, idx, tokens)
+        for (cid, text, rank, url, cites, crawled, office, office_en, title, dtype, ocr, lang,
+             idx, tokens) in rows
+    ]
+
+
+KEYWORD_INDEX = "idx_chunks_text_search_fts"
+
+
+def explain_keyword(conn, query: str, k: int, *, combine: str = DEFAULT_COMBINE) -> str | None:
+    """EXPLAIN (no ANALYZE) of the very SQL keyword_search runs, or None if the query has no
+    content terms. Shared by the eval guard and the test so both check the real statement."""
+    terms = extract_terms(query)
+    if not terms:
+        return None
+    sql, params = build_keyword_query(terms, check_k(k), combine)
+    return "\n".join(r[0] for r in conn.execute("EXPLAIN " + sql, params))
 
 
 def chunks_table_is_empty(conn) -> bool:

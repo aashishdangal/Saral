@@ -145,3 +145,56 @@ def test_a_chunks_own_vector_returns_that_chunk_first(ro_conn):
     assert math.isclose(hits[0].similarity, 1.0, abs_tol=1e-3)
     assert cid in {h.chunk_id for h in hits if math.isclose(h.similarity, 1.0, abs_tol=1e-3)}
     assert [h.similarity for h in hits] == sorted((h.similarity for h in hits), reverse=True)
+
+
+# --- keyword search (step 015a) ---------------------------------------------------------
+class NoSql:
+    def __getattr__(self, name):
+        raise AssertionError("SQL must not be reached")
+
+
+def test_keyword_search_with_only_stop_words_returns_empty_without_sql():
+    assert s.keyword_search(NoSql(), "what is the of", 5) == []
+    assert s.keyword_search(NoSql(), "", 5) == []
+
+
+@pytest.mark.parametrize("k", [0, -1, 1001, True, "5"])
+def test_keyword_search_rejects_bad_k_before_sql(k):
+    with pytest.raises(ValueError):
+        s.keyword_search(NoSql(), "passport", k)
+
+
+def test_keyword_query_binds_every_term_and_never_embeds_text():
+    sql, params = s.build_keyword_query(["a", "b"], 5)
+    assert sql.count("plainto_tsquery('simple', %s)") == 4  # two terms, WHERE and rank
+    assert sql.count("%s") == len(params)  # placeholders and params stay in step
+    assert params == ("a", "b", "a", "b", 5)
+    assert "to_tsvector('simple', text_search)" in sql
+    assert " || " in sql and " && " in s.build_keyword_query(["a", "b"], 5, "and")[0]
+    with pytest.raises(ValueError):
+        s.build_keyword_query(["a"], 5, "xor")
+
+
+def test_keyword_query_uses_the_new_gin_index(ro_conn):
+    # EXPLAIN (no ANALYZE) of the very SQL keyword_search runs. A keyword query that quietly
+    # seq-scans every chunk is the failure mode this guards, as 014a did for HNSW.
+    plan = s.explain_keyword(ro_conn, "passport fee", 5)
+    assert "Bitmap Index Scan on idx_chunks_text_search_fts" in plan, plan
+
+
+def test_keyword_search_returns_fully_populated_hits(ro_conn):
+    hits = s.keyword_search(ro_conn, "राहदानी शुल्क", 5)
+    assert len(hits) == 5
+    for h in hits:
+        assert isinstance(h, s.Hit)
+        assert h.text and h.source_url and h.crawl_date and h.office_name
+        assert h.similarity > 0 and isinstance(h.chunk_id, int)
+        assert h.chunk_index is not None and isinstance(h.is_ocr, bool)
+    assert [h.similarity for h in hits] == sorted((h.similarity for h in hits), reverse=True)
+
+
+def test_devanagari_digit_query_matches_ascii_folded_text(ro_conn):
+    # "२०८१" and "2081" must retrieve the same thing: the query is folded like the documents.
+    a = s.keyword_search(ro_conn, "२०८१", 5)
+    b = s.keyword_search(ro_conn, "2081", 5)
+    assert a and [h.chunk_id for h in a] == [h.chunk_id for h in b]

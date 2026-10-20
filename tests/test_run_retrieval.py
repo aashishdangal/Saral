@@ -161,3 +161,16 @@ def test_chunks_table_is_not_empty_on_loaded_db():
     finally:
         c.rollback()
         c.close()
+
+
+def test_keyword_report_says_recall_does_not_apply():
+    res = [rr.Result(question(), [hit(1)], None, 0.0, 0.1)]
+    text = rr.render_report(res, 1, {"load": 0.0, "cached": True, "mode": "keyword", "total": 1.0})
+    assert "keyword" in text and "does not apply" in text and "ts_rank" in text
+    assert "halfvec" not in text and "model load not applicable" in text
+
+
+def test_keyword_plan_guard_requires_the_gin_index():
+    rr.check_keyword_plan("Bitmap Index Scan on idx_chunks_text_search_fts")
+    with pytest.raises(RuntimeError):
+        rr.check_keyword_plan("Seq Scan on chunks")

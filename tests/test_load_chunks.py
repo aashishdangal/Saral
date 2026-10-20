@@ -336,3 +336,24 @@ def test_missing_migration_columns_stop_before_truncate(throwaway_db_url, tmp_pa
 def test_rerun_hint_carries_the_target(target):
     # A failed hosted load must never tell the operator to rerun against the local database.
     assert lc.rerun_command(target) == f"python -m db.load_chunks --target {target} --yes"
+
+
+def test_text_search_is_normalised_and_text_is_byte_identical(throwaway_db_url, tmp_path):
+    # Original text carries Devanagari digits and a ZWNJ; display/citation must keep them.
+    original = "आ.व. २०८१ क‌ष fee"
+    kept = [make_chunk(text=original)]
+    cache = make_cache(tmp_path, kept)
+    rows = list(lc.chunk_rows(kept, {kept[0]["source_url"]: 1}, cache))
+    assert rows[0][2] == original  # the tuple's text slot is untouched
+    assert rows[0][-1] == "आ.व. 2081 कष fee"  # text_search is the last CHUNK_COLUMNS entry
+    assert lc.CHUNK_COLUMNS.endswith("text_search")
+    with psycopg.connect(throwaway_db_url) as conn:
+        lc.write_database(conn, kept, cache)
+        text, search = conn.execute("SELECT text, text_search FROM chunks").fetchone()
+        assert text == original and search == "आ.व. 2081 कष fee"
+        # the GIN index built over text_search finds the ASCII form of a Devanagari-digit text
+        assert conn.execute(
+            "SELECT count(*) FROM chunks WHERE to_tsvector('simple', text_search) "
+            "@@ plainto_tsquery('simple', '2081')"
+        ).fetchone()[0] == 1
+    cache.close()

@@ -51,6 +51,7 @@ from pathlib import Path
 from db.migrate import TARGET_ENV_VARS, get_target_url
 from rag.embed_run import CACHE_PATH, VectorCache, cache_key, embed_text, load_chunks
 from rag.embeddings import EMBEDDING_DIM, MODEL_NAME, MODEL_REVISION, cosine
+from rag.normalise import normalise_for_search
 from rag.selection import kept_chunks, select
 
 # Stored on every chunk row. model@revision, so a vector from other weights is detectable in
@@ -74,7 +75,7 @@ DOCUMENT_COLUMNS = (
 CHUNK_COLUMNS = (
     "document_id, chunk_index, text, token_count, embedding, embedding_model, government_level, "
     "province, district, local_level, language, source_url, crawl_date, office_name, "
-    "office_name_en, title, is_ocr, document_type, citation_urls"
+    "office_name_en, title, is_ocr, document_type, citation_urls, text_search"
 )
 
 
@@ -239,12 +240,14 @@ def chunk_rows(kept: list[dict], doc_ids: dict[str, int], cache: VectorCache) ->
             c["district"], c["local_level"], c["language"], c["source_url"], c["crawl_date"],
             c["office_name_ne"], c["office_name_en"], c["title"], c["is_ocr"],
             c["document_type"], normalize_citation_urls(c.get("citation_urls"), c["source_url"]),
+            # Matching copy only: `text` above stays the original for display and citation.
+            normalise_for_search(c["text"]),
         )
 
 
 # --- Phase B: write --------------------------------------------------------------------------
 def check_schema(conn) -> None:
-    """Migration 002's columns must exist BEFORE we truncate anything."""
+    """Migration 002 and 003 columns must exist BEFORE we truncate anything."""
     have = {
         (t, c) for t, c in conn.execute(
             "SELECT table_name, column_name FROM information_schema.columns "
@@ -253,6 +256,8 @@ def check_schema(conn) -> None:
     }
     missing = [f"{t}.{c}" for t in ("documents", "chunks")
                for c in ("citation_urls", "office_name_en") if (t, c) not in have]
+    if ("chunks", "text_search") not in have:  # migration 003
+        missing.append("chunks.text_search")
     if missing:
         raise LoadError(f"missing column(s) {', '.join(missing)}: run python -m db.migrate first")
 
@@ -271,17 +276,21 @@ def load_rows(conn, kept: list[dict], cache: VectorCache) -> float:
         conn.execute("DROP INDEX IF EXISTS idx_chunks_embedding_hnsw")
         # CASCADE: chunks has a foreign key to documents, so they go together.
         conn.execute("TRUNCATE documents CASCADE")
-        with conn.cursor() as cur:
-            with cur.copy(f"COPY documents ({DOCUMENT_COLUMNS}) FROM STDIN") as copy:
-                for row in document_rows(kept):
-                    copy.write_row(row)
+        with (
+            conn.cursor() as cur,
+            cur.copy(f"COPY documents ({DOCUMENT_COLUMNS}) FROM STDIN") as copy,
+        ):
+            for row in document_rows(kept):
+                copy.write_row(row)
         doc_ids = dict(conn.execute("SELECT source_url, id FROM documents").fetchall())
-        with conn.cursor() as cur:
-            # The embedding goes in as pgvector's text form and Postgres parses it into a
-            # halfvec; that avoids any clash between COPY and the Python adapter.
-            with cur.copy(f"COPY chunks ({CHUNK_COLUMNS}) FROM STDIN") as copy:
-                for row in chunk_rows(kept, doc_ids, cache):
-                    copy.write_row(row)
+        # The embedding goes in as pgvector's text form and Postgres parses it into a
+        # halfvec; that avoids any clash between COPY and the Python adapter.
+        with (
+            conn.cursor() as cur,
+            cur.copy(f"COPY chunks ({CHUNK_COLUMNS}) FROM STDIN") as copy,
+        ):
+            for row in chunk_rows(kept, doc_ids, cache):
+                copy.write_row(row)
     return time.monotonic() - start
 
 

@@ -23,8 +23,8 @@ Each step links to its learning note. The planner updates this file at the end o
 > already stood. **No longer empty since 2026-10-20:** 013b loaded it to 8,701 documents and
 > 36,644 chunks (308.6 MB).
 
-**Phase 1: 25 of 35 steps done — step 014 is complete (014a and 014b both finished
-2026-10-20). Phase 2: 0 of 8.** Phase 3 (753 local levels + 77 DAOs) is out of
+**Phase 1: 25 of 35 steps done — step 014 is complete, and 015a (keyword search) landed
+2026-10-20. 015b (RRF fusion) and 015c (the trilingual alias table) remain. Phase 2: 0 of 8.** Phase 3 (753 local levels + 77 DAOs) is out of
 scope this month by decision, not by oversight.
 
 ## 013a and 013b are FINISHED, 2026-10-20
@@ -136,6 +136,59 @@ difficulty you have only assumed.
 **Also dropped: migration 003 (row level security).** It existed only because Supabase exposes
 `public` tables through a REST API that an anon key could write to. Neon exposes no such API, so the
 migration has no reason to exist. Choosing a host deleted a planned piece of work.
+
+## 015a is FINISHED, 2026-10-20 — the keyword half, and a cost that was not the search
+
+One shared `normalise_for_search()` applied to documents *and* queries, plus Postgres full-text
+search over a new normalised column. RRF fusion is 015b; the alias table is 015c.
+
+| | |
+|---|---|
+| why normalisation first | **15,958 chunks (43.5%)** mix Devanagari and ASCII digits, so `2081` cannot match `२०८१`; 297 carry ZWNJ and 1,148 ZWJ, and **all are `is_ocr=False`** — 009 strips joiners in the OCR path, the HTML path keeps them |
+| AND over selected terms | hits for **9 of 21** questions (4 with five), **2 ms** mean |
+| OR with `ts_rank` | hits for **20 of 21** (20 with five), **0.24 s** mean — **the default** |
+| plan | `Bitmap Index Scan on idx_chunks_text_search_fts` |
+| `chunks.text` untouched | 25,571 rows still hold Devanagari digits and 1,148 hold ZWJ in `text`; **0 of each** in `text_search`, no NULLs |
+| size | 308.6 → **341.1 MB** (new column ~39 MB; new GIN 37.6 MB replaced the old 40 MB one) |
+| q08 (`nagarikta pramanpatra kasari banaune`) | **0 keyword hits in both modes** |
+| tests | 30 new; full suite **1,531 passed, 1 skipped** (planner's own run) |
+
+**A cost that looks like the search is often the ranking.** OR being 120x slower than AND is not
+because OR is expensive: the GIN index finds matches in milliseconds, and then `ts_rank` recomputes
+`to_tsvector` over the **full text of every matching row** before sorting. Measured: 0.10 s for a
+query matching 547 rows, 0.30 s for one matching 2,014. AND was fast because it matched few rows.
+**When timing a search, separate "find the candidates" from "score the candidates."** 015b fixes it
+with either a stored `tsvector` generated column or a capped candidate set before ranking.
+
+**OR is the default on coverage, not precision.** AND returns *nothing at all* for 12 of 21
+questions, which is worse than slow. `ts_rank` applies no IDF or length weighting, so ranking is
+crude and long OCR chunks full of common words can rank high — which is a real risk of **poisoning**
+the fused list rather than improving it, and is why 015b must measure keyword-alone, vector-alone and
+fused separately.
+
+**`chunks.text` stays byte-identical and a second column holds the normalised copy.** Every answer
+cites its source, so a citizen must see the government's bytes and not ours; display and citation use
+`text`, only matching uses `text_search`. Cost: about 39 MB.
+
+**`ts_rank` is not comparable with cosine.** One `Hit.similarity` field now means cosine on the
+vector path and `ts_rank` on the keyword path — different scales with no shared meaning. Accepted for
+015a because nothing mixes them yet; **015b renames it to `score` in the same commit as the fusion**,
+and the fusion function must take `list[Hit]` and never read the score, with a test that feeds
+identical rankings carrying wildly different scores and demands an identical result.
+
+**Python's `\w` cannot tokenise Devanagari** — it splits words at vowel signs (category M), so
+`नागरिकताको` becomes fragments. The tokenizer classifies by Unicode category L/M/N instead, and a
+test pins that word staying whole. The stop list is tuned by **measurement, not linguistics**; `s`
+is a genuine token Postgres emits from possessives like `department's`, so dropping it is correct.
+
+**Known gaps:** the 0.24 s ranking cost is explained but not fixed; relevance here was eyeballed from
+excerpts rather than measured, because `expected_url_substrings` is still empty, so the honest signal
+is coverage and not quality; **the hosted database still needs migration 003 and a reload** before
+hosted keyword search works (local only was done); `आ.व.` tokenises to single letters on both sides,
+harmless but weak signal; and the plan guard checks one query in the test and the first question with
+terms in the eval run, so a very common-term query could still pick a sequential scan.
+
+See [015a](learning/015a-keyword-search.md).
 
 ## 014b is FINISHED, 2026-10-20 — the index loses nothing, and a score cannot say "I don't know"
 
@@ -929,9 +982,14 @@ learning note.
     - [x] **a similarity score cannot detect "no source":** the true negative scored **0.5476** against an answerable question's **0.5401**, so 016's "I am not sure" rule must not be a threshold
     - [ ] **carried to 015:** the developer fills the 105 blank `- verdict:` lines and `expected_url_substrings`; that turns `eval/reports/014b-baseline.md` into the regression gate 015 must beat
     - [ ] **carried to its own step:** 1,935 chunks (5.3%) of annual/progress reports leaked past `rag/selection.py`'s `annual_report` rule
-- [ ] 015 Keyword search + hybrid with RRF
-  - [ ] the `simple` text search config and/or `pg_trgm` — PostgreSQL has no Nepali stemmer
-  - [ ] apply 009's joiner/normalisation constraint (recorded under "Next task" below)
+- [ ] 015 Keyword search + hybrid with RRF — **015a done 2026-10-20**
+  - [x] **015a keyword search + one shared normalisation. Done 2026-10-20** ([note](learning/015a-keyword-search.md)) — the `simple` config (Postgres has no Nepali stemmer); 009's joiner constraint finally honoured by one `normalise_for_search()` applied to documents *and* queries; OR default on coverage (20 of 21 questions vs AND's 9); `chunks.text` left byte-identical with a separate `text_search` column; 341.1 MB
+    - [x] `pg_trgm` index still **not** created — nothing needs it yet, and the GIN index on the normalised column is what the measurements wanted
+    - [ ] **carried to 015b:** the 0.24 s is `ts_rank` re-parsing `to_tsvector` per matching row, not the index scan — fix with a stored `tsvector` column or a capped candidate set
+    - [ ] **carried to 015b:** rename `Hit.similarity` to `score`; it means cosine on one path and `ts_rank` on the other
+    - [ ] **carried to the hosted DB:** migration 003 + a reload, or hosted keyword search does not work
+  - [ ] **015b** RRF fusion of vector + keyword, measured against 014b's baseline (9 of 20 questions with a relevant hit, precision@1 25%), including whether a crude `ts_rank` poisons the fused list
+  - [ ] **015c** the trilingual alias table (passport / राहदानी / rahadani) as extra fused query variants — the only thing that can rescue q08, which returns 0 hits from both vector and keyword search
 - [ ] 016 Answer generation with Gemini — citations with crawl dates, and "I don't know" when retrieval is weak or sources conflict
 - [ ] 017 Eval set (50+ real questions, including Romanized Nepali) + eval script, scoring retrieval separately from answer quality
 
@@ -987,6 +1045,7 @@ learning note.
 - [013c – Uploading to Neon: guard the target before you can wipe it](learning/013c-uploading-to-neon.md)
 - [014a – Vector search: match the operator to the index, and label your measurements](learning/014a-vector-search.md)
 - [014b – The retrieval baseline: prove your 100% is not a tautology](learning/014b-retrieval-baseline.md)
+- [015a – Keyword search: normalise both sides, and time the ranking separately](learning/015a-keyword-search.md)
 
 (Also still missing from this index, noted earlier and not fixed yet: 011e, 011f and 011g, whose
 note files do exist in `docs/learning/`.)
@@ -998,7 +1057,37 @@ note files do exist in `docs/learning/`.)
 This section is append-only: each round's notes are kept, and superseded plans are marked rather than
 deleted, so a wrong call stays visible next to the correction. The scannable checklist is at the top.
 
-**Recommended next (2026-10-20, after 014b landed): fill in the verdicts, then 015.** Step 014 is
+**Recommended next (2026-10-20, after 015a landed): 015b, RRF fusion.** The developer's direction is
+015 in full, then the corpus cleanup, and all three input languages must work (Romanized Nepali,
+Nepali, English). 015b does the fusion; 015c adds the alias table that makes the third language work.
+
+**015b must do four things, in this order:**
+1. **Fix the ranking cost before wiring fusion.** `ts_rank` re-parses `to_tsvector` per matching row
+   (0.10 s at 547 rows, 0.30 s at 2,014). Either a stored `tsvector` generated column (migration
+   004) or rank only a capped candidate set. Fusing on top of a 0.24 s keyword leg makes the hosted
+   path slower than the 78 ms round trip it already pays.
+2. **Rename `Hit.similarity` to `score`**, in the same commit as the fusion, because this is the
+   first code path that sees cosine and `ts_rank` together. The fusion function takes `list[Hit]` and
+   **never reads the score** — test it with identical rankings carrying wildly different scores.
+3. **RRF proper:** `1/(60 + rank)` summed over the lists that returned a chunk; fuse on
+   `(source_url, chunk_index)`, never `chunks.id`, which is an identity column and renumbers on every
+   reload; over-fetch about 30 per list before cutting to k, since fusion can only reorder what it is
+   given; unweighted to start, because RRF exists precisely so two incomparable scales need no
+   calibration; and degrade to vector-only when term selection yields nothing.
+4. **Measure four numbers, not one:** hit@5 for vector alone, keyword alone and fused over the same
+   21 questions; whether fusion *regresses* questions vector already answered; and how many fused
+   top-5 chunks came only from the keyword list — that last one says whether keyword search
+   contributes signal or noise.
+
+**Judging is now cheap, which is the point of `eval/verdicts/014b-model.json`.** It holds all 105
+model-judged verdicts keyed by `(source_url, chunk_index)`, so a ranking change needs verdicts only
+on hits that are genuinely new — roughly 20-40 per iteration instead of 105. Those verdicts are
+**model-judged and not human-verified**, and `expected_url_substrings` is still deliberately empty.
+
+**Then 015c, then the cleanup step** (4,426 Preeti-damaged chunks + 1,935 annual/progress-report
+chunks, about 17% of the index, both actively taking top-5 slots). The developer chose 015 first.
+
+**Superseded — Recommended next (2026-10-20, after 014b landed): fill in the verdicts, then 015.** Step 014 is
 complete end to end — see "014b is FINISHED" near the top. Two things are worth doing in this order.
 
 **First, a task only the developer can do:** `eval/reports/014b-baseline.md` has 105 blank
