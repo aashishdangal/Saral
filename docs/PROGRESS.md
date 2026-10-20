@@ -89,6 +89,66 @@ material is all here and in `rag/embed_run.py`; the note is an outstanding chore
 
 See [013b](learning/013b-loading-postgres.md).
 
+## How 013c will work, and what the developer must do first, 2026-10-20
+
+**013c is blocked on one browser task, not on any unknown.** Everything else below is decided.
+
+### Step 1 — the developer, in a browser (about 5 minutes)
+1. Create the Supabase project on the **free plan**. The free plan allows **2 projects per
+   organization**, so do not burn both on experiments.
+2. Choose the region closest to Nepal (Singapore / `ap-southeast-1`) — every retrieval query pays
+   that round trip.
+3. **Save the database password shown at creation.** It is displayed once.
+4. Copy the connection URI from Project Settings → Database. Three forms exist and they are not
+   interchangeable: **direct (5432)**, **session pooler**, and **transaction pooler (6543)**. Take
+   the direct or session one. The transaction pooler breaks psycopg's automatic prepared statements
+   (already recorded in `db/README.md`); it can be used later for the read-only API with
+   `prepare_threshold=None`.
+5. Put it in `.env` as **`HOSTED_DATABASE_URL`**, and add the name with an empty value to
+   `.env.example`. Do not reuse `DATABASE_URL`.
+
+### Step 2 — the safety rail, before anything uploads
+`python -m db.load_chunks` **TRUNCATEs documents and chunks.** Today it reads `DATABASE_URL`. If the
+hosted URL were ever pasted there, a routine local reload would wipe the hosted database, and if the
+local URL were pasted into the hosted variable the upload would silently rewrite the local one. So:
+two separate variables, and each tool refuses a target belonging to the other side (`load_chunks`
+refuses a non-local host; the uploader refuses `localhost` / `127.0.0.1`). This is the first thing
+013c builds, before any upload code.
+
+### Step 3 — schema, then data
+1. Apply the migrations against the hosted URL (the runner needs a way to point at it — a
+   `--database-url` flag or an explicit env override, not a hand-edited `.env`).
+2. **Verify before uploading** with `python -m db.check_db --max-mb 400` against the hosted URL. It
+   already prints the pgvector version and performs a real `halfvec(1024)` round trip through the
+   adapter. `halfvec` needs **pgvector ≥ 0.7.0**; Supabase announced support for it, but confirm it
+   on the actual project rather than assuming, and check whether the extension landed in the
+   `extensions` schema (if so, `halfvec_cosine_ops` only resolves while that schema is on
+   `search_path`).
+3. Upload **both tables**: `chunks.document_id` has a foreign key to `documents`, so a chunks-only
+   upload cannot work. Measured cost: 293.9 MB of chunks with indexes plus 6.4 MB of documents,
+   about **300 MB** against a 400 MB alert and a 500 MB cap — and step 015's trigram index
+   (50–100 MB) still has to fit inside the remainder.
+4. Drop the HNSW index, upload, rebuild — the same sequence as 013b, for the same reason.
+
+### What is genuinely harder than 013b
+- **The HNSW rebuild on free-tier compute.** The index is 94.4 MB locally, and locally we set
+  `maintenance_work_mem = '1GB'` to build it. A free-tier instance will not honour that, so the
+  build will be slower and may need a smaller setting or different HNSW parameters. This is the most
+  likely place 013c goes wrong.
+- **~300 MB over a home uplink is not one clean COPY.** It needs batching, and a resume that does
+  not restart from zero — which is where the incremental upsert keyed on `content_hash`, deliberately
+  deferred from 013b, actually gets built.
+- **Row level security (migration 003).** Tables in `public` are exposed through Supabase's REST
+  API, so RLS with a read-only policy is required, or the public anon key could write to them.
+
+### Two external facts that change the product, not just this step
+- **Free projects pause after 7 days of inactivity.** The data is kept, but the project must be
+  manually restored from the dashboard, so a quiet week takes the site down in a way the frontend's
+  cold-start loading state does not cover. Worth a decision before launch, not after.
+- **Egress limits are unclear.** Third-party sources give 500 MB, 2 GB and 5 GB for the free plan
+  and disagree with each other, so check Supabase's own pricing page before relying on any figure.
+  Retrieval reads are small, but the 2.2 GB model and 300 MB upload are not.
+
 ## A NUL is proof of lost text, 2026-10-19 (008b)
 
 Found while measuring the hosted cost of the chunks: **PostgreSQL cannot store `U+0000` in a `text`
@@ -608,10 +668,15 @@ learning note.
     - [x] `halfvec(1024)`; drop the HNSW index, bulk load, then recreate it (migration 001 will not do this for you) — and the loader names the "data committed, index missing" state instead of hiding it
     - [x] the float32 → float16 narrowing is verified, not assumed (20-vector cosine round trip, worst case 1.000000)
     - [x] `rag/selection.py` is the upload gate; `document_type` (NULL on all but 318 of 36,644) is an annotation
-  - [ ] **013c Upload to the hosted DB — BLOCKED:** no Supabase project exists and no hosted key is in `.env`/`.env.example`; the developer has to create the free-tier project first
-    - [ ] only service-relevant chunks are uploaded — the hosted DB has a 500 MB hard limit (308.6 MB measured locally, and 015's trigram index of 50–100 MB still has to fit)
-    - [ ] incremental upsert by `content_hash`, deliberately left out of 013b
-    - [ ] the Supabase gotchas already written down in `db/README.md`: the transaction pooler breaks psycopg's prepared statements, row level security on `public` tables, extensions in the `extensions` schema
+  - [ ] **013c Upload to the hosted DB — BLOCKED on the developer:** no Supabase project exists and no hosted URL is in `.env`/`.env.example`. Full procedure in "How 013c will work" above
+    - [ ] **developer first:** create the free-tier project, save the password shown once, copy the **session or direct** connection URI (not the transaction pooler), put it in `.env` as `HOSTED_DATABASE_URL`
+    - [ ] a **second** env var, never `DATABASE_URL` — `db.load_chunks` TRUNCATEs, so one typo could wipe the wrong database. Both tools must refuse a target that does not match their side
+    - [ ] `documents` is uploaded too, not only chunks: `chunks.document_id` has a foreign key to it. 293.9 MB + 6.4 MB ≈ 300 MB measured, against a 400 MB alert and a 500 MB cap, with 015's trigram index (50–100 MB) still to fit
+    - [ ] run the migrations against the hosted URL first, then verify with `db.check_db --max-mb 400`, which also prints the hosted pgvector version (needs ≥ 0.7.0 for `halfvec`) and does a real `halfvec(1024)` round trip
+    - [ ] incremental upsert by `content_hash`, deliberately left out of 013b, plus resume: ~300 MB over a home uplink is not one clean COPY
+    - [ ] migration 003: enable row level security with a read-only policy on `documents` and `chunks`, because tables in `public` are exposed through Supabase's REST API and the anon key could otherwise write
+    - [ ] the HNSW rebuild is the risk: 94.4 MB of index on free-tier compute, where `SET maintenance_work_mem = '1GB'` will not be honoured
+    - [ ] the other gotchas already in `db/README.md`: the transaction pooler breaks psycopg's prepared statements, extensions may live in the `extensions` schema
 - [ ] 014 Vector search (pgvector, cosine)
 - [ ] 015 Keyword search + hybrid with RRF
   - [ ] the `simple` text search config and/or `pg_trgm` — PostgreSQL has no Nepali stemmer
@@ -686,7 +751,9 @@ it.** 013a and 013b are done (see the section at the top of this file): the loca
 needs, and 014 against the *local* database is how we find out whether retrieval is any good before
 spending a byte of the hosted 500 MB.
 
-**013c stays blocked on one thing only: there is no Supabase project.** No hosted key exists in
+**013c stays blocked on one thing only: there is no Supabase project.** The full procedure, the
+safety rail it needs first, and the two external facts that change the product are written up in
+"How 013c will work" near the top of this file. No hosted key exists in
 `.env`/`.env.example`, so the developer has to create the free-tier project first. Nothing else about
 013c is unknown — the size fits (308.6 MB measured against a 500 MB cap, with 015's 50–100 MB
 trigram index still to come), the gotchas are already written down in `db/README.md`, and the one
