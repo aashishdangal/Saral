@@ -36,6 +36,13 @@ one-point claim on it means anything. Next is **017c**, the raw-Preeti audit (16
 chunks of unconverted Preeti that CLAUDE.md forbids embedding), then 016a-2, then 017's 50+
 question eval set, then the website. Phase 2: 0 of 8.**
 
+**The repair work is scheduled, not optional (developer's call, 2026-10-21).** 017a and 017a-2
+took 5,337 chunks out of the index because their text cannot answer anything; some of that is
+real service content whose only defect is a broken text layer. **017c** (raw Preeti: 17 documents
+/ 306 chunks), **017d** (re-OCR the 6 queued documents and the Preeti documents conversion cannot
+save) and **017e** (triage the 102 damaged documents 017a dropped, then OCR the high-value
+subset) all land **before 023 Deploy**. A dropped document is not a repaired one.
+
 **What 015 settled, in one place.** Vector search is the default retrieval path: hit@5 **9/20** on the
 smoke set. The vector+keyword hybrid was built, measured and **not shipped** (7/20 — worse). Alias
 expansion over query variants is **directionally positive but unconfirmed** (10/20, precision@1 5→6,
@@ -1289,7 +1296,7 @@ target service for that site, on a host we never request.
 |---|---|---|
 | Setup (001–004) | 4 / 4 | — |
 | Crawling + processing (005–011) | 18 / 19 | 011c |
-| RAG (012–017b) | 4 / 7 | 016, 017, 017b |
+| RAG (012–017e) | 6 / 12 | 016, 017, 017b, **017c, 017d, 017e (repairs, all before deploy)** |
 | Website (018–024) | 0 / 7 | all |
 | Phase 2 (025–032) | 0 / 8 | all |
 
@@ -1513,7 +1520,15 @@ learning note.
   - [ ] **carried: `db/load_chunks.py`'s self-match check is probabilistic** — an approximate search with no `hnsw.ef_search`, on a different probe each run; it failed once here and never again
   - [ ] **carried to 017: can 014b's approximate-vs-exact recall check actually catch a miss?** It read 100% for a q07 top-5 that omitted a higher-scoring chunk
   - [ ] **carried: run step 009 over the 6 re-OCR documents**, and make the chunker prefer the OCR record
-- [ ] **017c Raw-Preeti audit — NEXT, before 016a-2 (developer's call 2026-10-21).** `processing/legacy_text.detect_preeti` confirms **16 documents / 354 kept chunks** of unconverted Preeti still in the index, including a **135-chunk `ऐन र नियमावली`** and a **40-chunk `रोजगारदाता र श्रमिकको सूचीकरण सम्बन्धि कार्यविधि २०७५`**. CLAUDE.md: "Never send unconverted Preeti text to embeddings." 017a's damage rule cannot catch these — raw Preeti is Latin characters, not Devanagari carrying word-initial marks, a completely different signature
+- [ ] **017c Raw-Preeti audit and fix — NEXT, before 016a-2 (developer's call 2026-10-21).** Audited 2026-10-21: `processing/legacy_text.detect_preeti` confirms **17 documents / 306 kept chunks** of unconverted Preeti, inside documents contributing **855** kept chunks. Worst: **`ऐन र नियमावली`** (mowcsc) at **134 of its 149 chunks** — acts and regulations reading `cfjZos ;dGjo ug]{,` where it should read आवश्यक समन्वय गर्ने. CLAUDE.md: "Never send unconverted Preeti text to embeddings." 017a's damage rule cannot catch these: raw Preeti is Latin characters, not Devanagari carrying word-initial marks — a different signature entirely
+  - [ ] **017c-1 diagnose, no pipeline change.** Why did each of the 17 escape conversion? Hypothesis to confirm, not assume: `legacy_text`'s gates are document- and line-level (`_MIN_LATIN_SHARE = 0.9`, and per-line conversion only once the DOCUMENT is confidently Preeti), so a Preeti **run inside a mostly-Unicode document** passes every gate. Also split the 17: **7 already have OCR chunks**, so a repaired record exists beside the broken one and both were chunked — exactly what `unicode_damage.py` warns against ("the chunker MUST prefer that repaired record"); the other **10** have no OCR variant
+  - [ ] **017c-2 the fix.** Prefer the OCR record where one exists, and for the rest convert the Preeti runs or refuse to embed them. **Converting is legitimate here**, unlike the ि-loss damage `unicode_damage.py` refuses to guess at: Preeti is a font encoding with a real deterministic mapping, and `legacy_text.py` already holds the conversion machinery. The one-change safety floor, if the conversion proves unreliable: a selection rule that refuses to embed detector-confirmed raw Preeti, which enforces CLAUDE.md today without repairing anything
+- [ ] **017d Repair pass: re-OCR the documents worth recovering. BEFORE 023 (developer's call 2026-10-21).** Dropping a document kept a wrong answer out of a citizen's hands; it did not give them the right one. Step 009 repairs a text layer by rendering the PDF to an image and OCR'ing it, so this is where dropped content comes back:
+  - [ ] the **6 documents / 45 chunks** 017a-2 marked `reocr` (`निर्देशिका / कार्यविधि`, `NDRRMA` excepted as a `drop`, `सापटी माग फारम`, `अवकाश भुक्तानी फारम`, 2x `अनुदान सहयोग`, `मोबाइल एप ... तरिका`)
+  - [ ] the **10** raw-Preeti documents from 017c-1 that have no OCR variant, if 017c-2's conversion cannot recover them
+  - [ ] re-chunk, re-embed (the content-addressed cache makes only the changed documents cost anything), reload, and **verify the repaired text is readable before it is indexed** — an OCR pass that returns number soup must fail the step, not ship
+  - [ ] the chunker must prefer the repaired record over the original, or a fixed document stays quarantined forever
+- [ ] **017e Triage the 102 damaged documents 017a dropped, then OCR the high-value subset. BEFORE 023.** 2,900 chunks left the index at the 10% damage cut, and 4,116 of 014b's 4,426 damaged chunks came from PDF **text layers**, so OCR can recover them in principle. **Not all 102**: CLAUDE.md says to OCR only high-value documents (forms, fee schedules, citizen charters), and 011g already built triage-before-OCR. So triage first against the keep-list, OCR that subset, and record what was deliberately left behind rather than letting it look like an oversight
 - [ ] 017 Eval set (50+ real questions, including Romanized Nepali) + eval script, scoring retrieval separately from answer quality
 - [ ] **017b Retrieval tuning pass — SCHEDULED AFTER the site is visible (019–022) and BEFORE 023 deploy.** Deliberately not now: at 20 questions judged by one model, a 2-point change cannot be resolved, so tuning today would fit noise. Needs 017's 50+ questions first, and the corpus cleanup before that. Then, in one pass and on evidence: the `RRF_K` / `FUSE_FETCH` sweep (**chosen on one question split and confirmed on a held-out split**), the per-document cap 014b argued for, Devanagari→English alias expansion, dropping `keyword:0` for non-Devanagari queries, and whether alias expansion becomes the default (measure the hosted embedding cost first — **batching the variant embeddings into one call is the first thing to try**, since three serial calls on a free tier is the real objection)
 
@@ -1523,7 +1538,13 @@ learning note.
 - [ ] 020 Service page template + the first curated services in `content/` (hand-written, human-verified before publishing)
 - [ ] 021 Ask box UI with sources, a cold-start loading state, and timeout handling
 - [ ] 022 Disclaimer on every page + report-wrong-info button on every page and answer
-> **017b (the retrieval tuning pass) must land before this step.**
+> **Before this step: 017b (retrieval tuning), and the repair work — 017c, 017d and 017e.**
+> Deploying first would publish a citizen-facing site that can still serve garbled text as an
+> answer, which CLAUDE.md's first rule forbids: a wrong answer costs a real person time and
+> money. **A dropped document is not a repaired one.** 017a removed 5,247 chunks from the index
+> and 017a-2 removed 90 more; some of that is real service content whose only defect is a broken
+> text layer, and it comes back through 009's render-and-OCR path, not by lowering a threshold.
+> Developer's call, 2026-10-21: the repairs ship before deployment.
 
 - [ ] 023 Deploy — Vercel (frontend), Render (API), **Neon** (DB — chosen over Supabase 2026-10-20), plus the separate query-embedding service. **The hosted DB is still on migration 003 and has never served a retrieval query:** it needs 003 + 004 and a reload, and `--target hosted` has never been run for 014a, 014b, 015a, 015b or 015c
 - [ ] 024 First real users + feedback fixes
