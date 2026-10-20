@@ -1,0 +1,130 @@
+# Cross-script alias table for keyword search (step 015c-1).
+#
+# Why this exists: bge-m3 already matches across scripts on the vector side, but the keyword side
+# is an exact-token match over the Devanagari corpus. "nagarikta" matches 0 chunks while
+# "नागरिकता" matches 712. CLAUDE.md rejected a transliterator/translator subsystem (Romanized
+# Nepali has no standard spelling), so this is a small hand-curated vocabulary table instead.
+#
+# Why TOML (not YAML): requirements.txt does not pin PyYAML; tomllib is standard library.
+# Every plain key must come BEFORE any sub-table in its section; this file has no sub-tables
+# below a concept's keys, which keeps that trap out of reach.
+#
+# One [concepts.<name>] table per concept, three lists of spellings:
+#   ne  Devanagari. The FIRST entry is the canonical one. EVERY entry must occur in the corpus:
+#       tests/test_aliases.py checks each against the loaded chunks table, so the table cannot
+#       drift into invention. (This is vocabulary, not government facts: no fees, no offices.)
+#   en  English, canonical first. User-input vocabulary; no corpus backing needed.
+#   rn  Romanized Nepali. Several spellings per concept on purpose: there is no standard
+#       romanisation, and users really do type rahadani / rahdani / rahadaani.
+# A concept needs a non-empty ne and at least one of en/rn. A spelling may belong to only one
+# concept (rag/aliases.py raises otherwise). Matching is case-insensitive and goes through
+# normalise_for_search(), so write spellings plainly. Multi-word spellings match as phrases.
+
+[concepts.national_id]
+ne = ["राष्ट्रिय परिचयपत्र", "राष्ट्रिय परिचय पत्र"]
+en = ["national id card", "national identity card", "national id", "nid"]
+rn = ["rastriya parichaypatra", "rastriya parichay patra", "rastriya parichaya patra", "rashtriya parichaypatra", "rastriya parichaya"]
+
+[concepts.citizenship]
+ne = ["नागरिकता"]
+en = ["citizenship"]
+rn = ["nagarikta", "nagarikata", "nagrikta", "nagrikata"]
+
+[concepts.certificate]
+ne = ["प्रमाणपत्र"]
+en = ["certificate"]
+rn = ["pramanpatra", "pramanapatra", "praman patra", "pramaanpatra"]
+
+[concepts.passport]
+ne = ["राहदानी", "पासपोर्ट"]
+en = ["passport"]
+rn = ["pasport", "rahadani", "rahdani", "rahadaani", "rahdaani", "rahadanee"]
+
+[concepts.foreign_employment]
+ne = ["वैदेशिक रोजगार"]
+en = ["foreign employment", "overseas employment"]
+rn = ["baideshik rojgar", "baideshik rojgaar", "baideshik rojgari", "bideshik rojgar", "bideshik rojgari", "baidesik rojgar"]
+
+[concepts.labour_permit]
+ne = ["श्रम स्वीकृति", "श्रम अनुमति"]
+en = ["labour permit", "labor permit", "labour approval", "labor approval"]
+rn = ["shram swikriti", "shram sweekriti", "shram swikrit", "shram anumati"]
+
+[concepts.social_security]
+ne = ["सामाजिक सुरक्षा"]
+en = ["social security"]
+rn = ["samajik suraksha", "samajik surakshya"]
+
+[concepts.pan_tax]
+ne = ["स्थायी लेखा नम्बर", "प्यान"]
+en = ["permanent account number", "pan number", "pan card", "pan"]
+rn = ["pyan", "payan", "sthayi lekha number", "sthayi lekha nambar"]
+
+[concepts.visa]
+ne = ["भिसा"]
+en = ["visa"]
+rn = ["bhisa", "bisa"]
+
+[concepts.driving_licence]
+ne = ["सवारी चालक अनुमतिपत्र", "चालक अनुमतिपत्र"]
+en = ["driving licence", "driving license", "driver licence", "driver license"]
+rn = ["sawari chalak anumatipatra", "sawari chalak anumati patra", "chalak anumatipatra", "driving lisence", "driving lisense", "driving laisens"]
+
+[concepts.citizen_charter]
+ne = ["नागरिक बडापत्र", "बडापत्र"]
+# No "citizen's charter": the apostrophe splits it, the possessive "s" becomes its own word
+# between the two, and the phrase can never match (tests pin this).
+en = ["citizen charter", "citizens charter"]
+rn = ["nagarik badapatra", "nagarik bada patra", "nagarik badhapatra", "badapatra"]
+
+[concepts.customs]
+ne = ["भन्सार"]
+en = ["customs"]
+rn = ["bhansar", "bhansaar"]
+
+[concepts.company_registration]
+ne = ["कम्पनी दर्ता"]
+en = ["company registration"]
+rn = ["company darta", "kampani darta", "kampanee darta"]
+
+[concepts.birth_registration]
+ne = ["जन्म दर्ता", "जन्मदर्ता"]
+en = ["birth registration"]
+rn = ["janma darta", "janmadarta", "janam darta"]
+
+# --- Everyday words a citizen types next to a service name -------------------------------------
+
+[concepts.office]
+ne = ["कार्यालय"]
+en = ["office"]
+rn = ["karyalaya", "karyalay", "karyaalaya"]
+
+[concepts.fee]
+ne = ["शुल्क"]
+en = ["fee", "fees"]
+rn = ["shulka", "shulk", "sulka", "sulk"]
+
+[concepts.documents]
+ne = ["कागजात"]
+en = ["documents", "document"]
+rn = ["kagajat", "kagjat", "kagazat"]
+
+[concepts.application]
+ne = ["आवेदन", "निवेदन"]
+en = ["application", "apply"]
+rn = ["abedan", "aavedan", "avedan", "nibedan", "nivedan"]
+
+[concepts.renewal]
+ne = ["नवीकरण"]
+en = ["renewal", "renew"]
+rn = ["navikaran", "nabikaran", "newikaran"]
+
+[concepts.registration]
+ne = ["दर्ता"]
+en = ["registration", "register"]
+rn = ["darta", "dartaa"]
+
+[concepts.online]
+ne = ["अनलाइन"]
+en = ["online"]
+rn = ["onlain", "anlain"]

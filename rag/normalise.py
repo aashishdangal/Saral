@@ -52,7 +52,7 @@ def normalise_for_search(text: str) -> str:
     return unicodedata.normalize("NFC", text.translate(_TABLE))
 
 
-def _is_word_char(ch: str) -> bool:
+def is_word_char(ch: str) -> bool:
     # Letters, combining marks and numbers. Python's \w would split Devanagari words at
     # vowel signs (they are category M, not alphanumeric), so classify by category instead.
     return unicodedata.category(ch)[0] in "LMN"
@@ -66,7 +66,7 @@ def extract_terms(query: str) -> list[str]:
     words: list[str] = []
     current: list[str] = []
     for ch in text:
-        if _is_word_char(ch):
+        if is_word_char(ch):
             current.append(ch)
         elif current:
             words.append("".join(current))

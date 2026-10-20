@@ -23,11 +23,11 @@ Each step links to its learning note. The planner updates this file at the end o
 > already stood. **No longer empty since 2026-10-20:** 013b loaded it to 8,701 documents and
 > 36,644 chunks (308.6 MB).
 
-**Phase 1: 25 of 35 steps done — step 014 is complete, and four of step 015's five sub-steps landed
-2026-10-20: 015a (keyword search), then all of 015b (015b-1 ranking cost, 015b-2 RRF fusion, 015b-3
-the measurement). 015b-3's answer was no — the hybrid is not better than vector-only, so vector stays
-the default. Only 015c (the trilingual alias table) is left, and step 015 is not done until it lands.
-Phase 2: 0 of 8.** Phase 3 (753 local levels + 77 DAOs) is out of
+**Phase 1: 25 of 35 steps done — step 014 is complete, and five of step 015's six sub-steps landed
+2026-10-20: 015a (keyword search), all of 015b (015b-1 ranking cost, 015b-2 RRF fusion, 015b-3 the
+measurement) and 015c-1 (the alias table). 015b-3's answer was no — the hybrid is not better than
+vector-only, so vector stays the default. Only 015c-2 (fuse the alias variants and measure) is left,
+and step 015 is not done until it lands. Phase 2: 0 of 8.** Phase 3 (753 local levels + 77 DAOs) is out of
 scope this month by decision, not by oversight.
 
 ## 013a and 013b are FINISHED, 2026-10-20
@@ -139,6 +139,63 @@ difficulty you have only assumed.
 **Also dropped: migration 003 (row level security).** It existed only because Supabase exposes
 `public` tables through a REST API that an anon key could write to. Neon exposes no such API, so the
 migration has no reason to exist. Choosing a host deleted a planned piece of work.
+
+## 015c-1 is FINISHED, 2026-10-20 — a vocabulary table that cannot drift into invention
+
+A hand-curated cross-script alias table plus `expand_query()`. **Nothing calls it yet** — fusing the
+variants and measuring whether they help is 015c-2. This step built and *verified* a table; it did
+not show that retrieval improved.
+
+| | |
+|---|---|
+| why | the keyword leg is dead for Romanized input: `nagarikta` matches **0** chunks, `नागरिकता` **712**, `प्रमाणपत्र` **970**. q08 selects four terms perfectly well and still returns nothing, because **no chunk contains the Latin spellings** — no ranking change can fix that |
+| the proof it works | `keyword_search` on q08's original query: **0 hits**. On its Devanagari variant: **30** (the k cap) |
+| table | **21 concepts, 147 spellings**; TOML via stdlib `tomllib`, no new dependency |
+| corpus-verified | all **29** `ne` spellings occur in the corpus, `कार्यालय` 4,268 down to `प्यान` 21; a DB-gated test keeps it true |
+| no regression risk to `ne` | all 10 Devanagari smoke questions expand to **exactly one element**, so aliases cannot fire on them |
+| checks | suite **1592 passed / 1 skipped**; `ruff check .` clean but for the long-standing `BLE001` elsewhere |
+
+**The corpus check earned its place immediately.** `नवीकरन` returned 0 and `ऑनलाइन` returned 0, so the
+file uses `अनलाइन` (555) instead — two plausible-looking spellings that would have sat in the table
+contributing nothing. A vocabulary table is exactly the artifact that rots in silence: a wrong entry
+crashes nothing, it just never fires. The `en` and `rn` spellings have **no** corpus backing and the
+file says so; that asymmetry in what we actually know is recorded rather than papered over.
+
+**A bug caught in review: variants must keep the sentence.** The first implementation rebuilt variants
+from `extract_terms()`, so q09 came out as the term bag `राष्ट्रिय परिचयपत्र कार्यालय parchha` — "ko
+lagi kun … jane" gone, and with it the question's intent. Harmless for the keyword leg, wrong for the
+vector leg, which embeds the variant text as given. **The alias substitution has to be the only
+difference between a query and its variant**, or 015c-2 measures how `bge-m3` handles term bags
+instead of whether aliases help. It now reads `राष्ट्रिय परिचयपत्र ko lagi kun कार्यालय jane parchha`,
+with the user's own casing and punctuation preserved.
+
+**A silent-failure mode, also from review: a check that cannot fail is not a check.** The loader read
+`data.get("concepts", {})`, so a typo'd `[concept.passport]` section loaded as an **empty table and
+raised nothing** — and the shipped-table test still passed, because it only asserted that loading did
+not raise. It now raises on zero concepts and on any unexpected top-level key, verified on files
+written to trip it (`unexpected top-level keys in alias file: ['concept']`). This is 015b-2's
+score-blindness bug wearing different clothes.
+
+**Documented limitations, each now pinned by a test** so the docstring cannot quietly go stale: alias
+phrases match **adjacent words only** (`labour ko permit` does not match), which is exactly where the
+two views of a "word" still differ — the alias index drops stop words, the query split keeps them;
+**"citizen's charter" can never match**, because the apostrophe leaves the possessive `s` as its own
+token, so that spelling was **removed** from the `en` list with a comment saying why (a spelling that
+can never fire is worse than an absent one, since it reads as coverage); the query is normalised
+before splitting, so unmatched text in a variant carries the NFC/joiner/digit folding, which is fine
+because a variant is a *search* string never shown to a citizen; and mixed-script variants occur
+("birth certificate" → "birth प्रमाणपत्र").
+
+**Open question, deliberately left to measurement.** The reviewer argued for cutting `office` and
+`online`: `कार्यालय` matches 4,268 chunks (~12% of the index) and the keyword leg applies no IDF, so a
+ubiquitous term can swamp a precise one. They were **kept** — q09's whole question is *which office to
+go to* and the vector leg needs `कार्यालय` to express it — and **015c-2 will report per-concept firing
+counts so this is settled on evidence rather than taste.** Also deliberately absent:
+Devanagari→English expansion, since 015b-3 found the English report and handbook chunks to be a large
+share of the keyword leg's noise, and importing that into the 9 already-working questions is not worth
+a guess.
+
+See [015c-1](learning/015c1-alias-table.md).
 
 ## 015b-3 is FINISHED, 2026-10-20 — the measurement worked; the hybrid did not
 
@@ -1182,7 +1239,11 @@ learning note.
     - [ ] **carried to the cleanup step:** 22 of the keyword leg's 95 top-5 slots are CLAUDE.md **Skip** categories (tenders, press releases, annual reports, firm lists) and 21 of the 22 are `n` — but over half the other noise is legitimate documents ranked wrongly, which cleanup will not fix
     - [ ] **carried to 017:** re-measure fusion after the cleanup, and only then consider a `RRF_K`/`FUSE_FETCH` sweep — chosen on one question split and confirmed on a held-out split
     - [ ] **carried to 017:** trim `eval/reports/015b-hybrid.json` (1.28 MB now, ~3 MB at 50+ questions) by dropping `title`/`office_name`/`excerpt` from the full-depth legs
-  - [ ] **015c** the trilingual alias table (passport / राहदानी / rahadani) as extra fused query variants — the only thing that can rescue q08, which returns 0 hits from both vector and keyword search
+  - [x] **015c-1 the alias table and query expansion. Done 2026-10-20** ([note](learning/015c1-alias-table.md)) — 21 concepts / 147 spellings in `rag/aliases.toml`; **all 29 Devanagari spellings corpus-verified** (`कार्यालय` 4,268 … `प्यान` 21) and a DB-gated test keeps it so; `expand_query()` substitutes in place so a variant differs from the query **only** by the swapped aliases; q08's keyword leg goes **0 hits → 30** via its Devanagari variant; all 10 `ne` questions expand to one element, so they cannot regress
+    - [x] ~~q08 "returns 0 hits from both vector and keyword search"~~ — **that was wrong.** Its *vector* leg returns 5 hits (014b judged them); the *keyword* leg is empty, because no chunk contains the Latin spellings. Term selection works fine: four terms
+    - [ ] **carried to 015c-2:** per-concept firing counts, to settle whether `office` (`कार्यालय`, 4,268 chunks) and `online` earn their place or just add IDF-less noise
+    - [ ] **carried past the cleanup:** no Devanagari→English expansion yet — it would import exactly the English report/handbook noise 015b-3 measured into the 9 questions whose keyword leg already works
+  - [ ] **015c-2** feed the variants through 015b-2's `fuse()` as extra legs and measure against vector-only's **9/20** hit@5 — reporting variant-vector fusion **separately** from the keyword-inclusive version, since 015b-3 showed the keyword leg can poison a fused list; the planner judges the newly surfaced hits in between
 - [ ] 016 Answer generation with Gemini — citations with crawl dates, and "I don't know" when retrieval is weak or sources conflict
 - [ ] 017 Eval set (50+ real questions, including Romanized Nepali) + eval script, scoring retrieval separately from answer quality
 
@@ -1242,6 +1303,7 @@ learning note.
 - [015b-1 – The ranking cost: a stored tsvector, and proving the results did not change](learning/015b1-ranking-cost.md)
 - [015b-2 – RRF: fuse by position, and write a test that can fail](learning/015b2-rrf-fusion.md)
 - [015b-3 – Measuring fusion: the step that proved the feature should not ship](learning/015b3-measuring-fusion.md)
+- [015c-1 – An alias table checked against the corpus, so it cannot drift into invention](learning/015c1-alias-table.md)
 
 (Also still missing from this index, noted earlier and not fixed yet: 011e, 011f and 011g, whose
 note files do exist in `docs/learning/`.)
