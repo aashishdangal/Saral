@@ -2,7 +2,7 @@ r"""Scores the three retrieval modes (step 015b-3b).
 
     python -m eval.score
 
-Reads eval/reports/015b-hybrid.json (the raw vector / keyword / fused lists) and the model-judged
+Reads a results JSON (default 015b-hybrid.json; any mode names, found from the file) and the model-judged
 verdict files, and turns them into hit@5, precision@1 and MRR@5 per mode. It reads JSON only: no
 database, no retrieval, and it changes no constant. A bad number is a finding, not a bug.
 
@@ -77,6 +77,28 @@ def top_marks(q: dict, mode: str, marks: dict, k: int = K) -> list[str | None]:
     return [marks.get((q["id"], *key)) for key in top_keys(q, mode, k)]
 
 
+def infer_modes(questions: list[dict]) -> tuple[str, ...]:
+    """The retrieval modes a results file holds, in file order (step 015c-2).
+
+    A key is a mode when its value is a list of hit dicts (each with a source_url) in every
+    question that has it, and at least one question has a non-empty one. That skips `variants`
+    (a list of strings), `unjudged`-style bookkeeping and dicts such as timing_seconds, so the
+    same tool scores 015b-hybrid.json (vector/keyword/fused) and 015c-alias.json without edits.
+    Nothing detectable (e.g. every list empty) falls back to the original triple."""
+    found: dict[str, bool] = {}  # key -> has a non-empty list somewhere
+    ruled_out: set[str] = set()
+    for q in questions:
+        for key, value in q.items():
+            if not isinstance(value, list) or key in ruled_out:
+                continue
+            if not all(isinstance(h, dict) and "source_url" in h for h in value):
+                ruled_out.add(key)
+                continue
+            found[key] = found.get(key, False) or bool(value)
+    modes = tuple(key for key, nonempty in found.items() if nonempty and key not in ruled_out)
+    return modes or MODES
+
+
 def scored(questions: list[dict]) -> list[dict]:
     return [q for q in questions if q["expect"] != "not-in-corpus"]
 
@@ -128,16 +150,16 @@ def rank1_pairs(questions: list[dict], marks: dict) -> list[tuple[str, str, str]
     return [(q["id"], first(q, "vector"), first(q, "fused")) for q in questions]
 
 
-def r_chunk_ranks(questions: list[dict], marks: dict) -> list[dict]:
+def r_chunk_ranks(questions: list[dict], marks: dict, modes: tuple[str, ...] = MODES) -> list[dict]:
     """Every chunk marked `r` for a question that appears in ANY list, with its rank per list.
     Vector/keyword lists are 30 deep; the fused list is only 5 deep (None = not in fused top 5)."""
     out = []
     for q in questions:
-        keys = {k for mode in MODES for k in top_keys(q, mode, k=1000)
+        keys = {k for mode in modes for k in top_keys(q, mode, k=1000)
                 if marks.get((q["id"], *k)) == "r"}
         for key in sorted(keys):
             ranks = {}
-            for mode in MODES:
+            for mode in modes:
                 lst = [(h["source_url"], h["chunk_index"]) for h in q[mode]]
                 ranks[mode] = lst.index(key) + 1 if key in lst else None
             out.append({"id": q["id"], "url": key[0], "chunk": key[1], **ranks})
@@ -188,15 +210,21 @@ def _f(m: dict, star: bool) -> list[str]:
     return [f"{m['hit']}/{m['n']}{s}", f"{m['p1']}/{m['n']}{s}", f"{m['mrr']:.3f}{s}"]
 
 
-def headline(questions: list[dict], marks: dict) -> list[str]:
+def headline(questions: list[dict], marks: dict, modes: tuple[str, ...] | None = None) -> list[str]:
+    modes = modes or infer_modes(questions)
     sc = scored(questions)
-    incomplete = {mode: mode_metrics(sc, mode, marks)["unmarked"] > 0 for mode in MODES}
+    incomplete = {mode: mode_metrics(sc, mode, marks)["unmarked"] > 0 for mode in modes}
     lines = ["| group | mode | hit@5 | precision@1 | MRR@5 |", "|---|---|---|---|---|",
              (f"| baseline 014b | vector | {BASELINE_HIT[0]}/{BASELINE_HIT[1]} | "
               f"{BASELINE_P1[0]}/{BASELINE_P1[1]} | n/a |")]
     groups = [("all", sc)] + [(f"lang {lg}", [q for q in sc if q["lang"] == lg]) for lg in LANGS]
+    # Alias files only: the questions whose query was actually expanded. The rest are
+    # byte-identical to baseline by construction, so "all" dilutes the effect; this row set
+    # shows the denominator that can move. Absent from files without n_variants (015b).
+    if any("n_variants" in q for q in sc):
+        groups.append(("expanded (n_variants>1)", [q for q in sc if q.get("n_variants", 1) > 1]))
     for name, sub in groups:
-        for mode in MODES:
+        for mode in modes:
             if sub:
                 lines.append(f"| {name} | {mode} | "
                              + " | ".join(_f(mode_metrics(sub, mode, marks), incomplete[mode]))
@@ -207,9 +235,10 @@ def headline(questions: list[dict], marks: dict) -> list[str]:
     return lines
 
 
-def coverage_lines(questions: list[dict], marks: dict) -> list[str]:
+def coverage_lines(questions: list[dict], marks: dict,
+                   modes: tuple[str, ...] | None = None) -> list[str]:
     out = []
-    for mode in MODES:
+    for mode in (modes or infer_modes(questions)):
         m = mode_metrics(scored(questions), mode, marks)
         have = m["hits_total"] - m["unmarked"]
         pct = 100 * have / m["hits_total"] if m["hits_total"] else 100.0
@@ -259,7 +288,46 @@ def verdict_prose(questions: list[dict], marks: dict, prov: dict) -> list[str]:
     ]
 
 
-def render(results: dict, questions: list[dict], marks: dict, baseline_path: Path) -> str:
+def render_generic(results: dict, questions: list[dict], marks: dict, baseline_path: Path,
+                   modes: tuple[str, ...]) -> str:
+    """Report for any mode set other than the 015b triple (e.g. 015c's vector/alias_vector/
+    alias_hybrid). Same metric functions and same INCOMPLETE rules; only the 015b-specific
+    sections (keyword contribution, overlap, fusion prose) are left out, since they assume
+    the vector/keyword/fused legs."""
+    sc = scored(questions)
+    prov = results["provenance"]
+    out = ["# Retrieval scores", "",
+           ("**Caveat: the verdict sets are model-judged and NOT human-verified.** Treat every "
+            "number as an estimate until a person has checked the marks."), "",
+           (f"Modes scored (file order): {', '.join(modes)}. Constants: RRF_K="
+            f"{prov.get('RRF_K')}, FUSE_FETCH={prov.get('FUSE_FETCH')}, k={prov.get('k')}. "
+            f"Scored questions: {len(sc)} of {len(questions)} (`not-in-corpus` excluded). "
+            "Only `r` counts as relevant; `p` does not."), ""]
+    out += ["## Coverage (top-5 hits with a mark)", ""] + coverage_lines(questions, marks, modes)
+    out += ["", "## Headline", ""] + headline(questions, marks, modes)
+    if "vector" in questions[0]:
+        c = consistency(questions, baseline_path, marks)
+        out += ["", "## Consistency with 014b (vector)", "",
+                (f"This run's vector hit@5 = {c['hit']}/{c['n']} (014b: {BASELINE_HIT[0]}/"
+                 f"{BASELINE_HIT[1]}), precision@1 = {c['p1']}/{c['n']} (014b: {BASELINE_P1[0]}/"
+                 f"{BASELINE_P1[1]}). Reproduces: **{'yes' if c['reproduces'] else 'NO'}**.")]
+        # Per other mode: which questions gained / lost an r against the vector baseline.
+        out += ["", "## Against the vector baseline (question ids with an r in the top 5)", ""]
+        for mode in modes:
+            if mode == "vector":
+                continue
+            lost = [q["id"] for q in sc if has_r(q, "vector", marks) and not has_r(q, mode, marks)]
+            gained = [q["id"] for q in sc if has_r(q, mode, marks) and not has_r(q, "vector", marks)]
+            out.append(f"- {mode}: gained {len(gained)} ({', '.join(gained) or 'none'}); "
+                       f"lost {len(lost)} ({', '.join(lost) or 'none'})")
+    return "\n".join(out) + "\n"
+
+
+def render(results: dict, questions: list[dict], marks: dict, baseline_path: Path,
+           modes: tuple[str, ...] | None = None) -> str:
+    modes = modes or infer_modes(questions)
+    if tuple(modes) != MODES:  # anything but the 015b triple gets the generic report
+        return render_generic(results, questions, marks, baseline_path, modes)
     sc = scored(questions)
     prov = results["provenance"]
     out = ["# 015b hybrid retrieval scores", "",
@@ -327,6 +395,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--verdicts", type=Path, nargs="+", default=DEFAULT_VERDICTS)
     p.add_argument("--baseline", type=Path, default=BASELINE_VERDICTS,
                    help="verdict file holding the set 014b's vector top-5 was judged on")
+    p.add_argument("--modes", nargs="+", default=None,
+                   help="score only these modes (default: every mode found in the results file)")
     p.add_argument("--out", type=Path, default=DEFAULT_OUT)
     p.add_argument("--force", action="store_true", help="overwrite an existing report")
     args = p.parse_args(argv)
@@ -339,15 +409,22 @@ def main(argv: list[str] | None = None) -> int:
         results = json.loads(args.results.read_text(encoding="utf-8"))
         marks = load_verdicts(args.verdicts)
         questions = results["questions"]
-        text = render(results, questions, marks, args.baseline)
+        modes = infer_modes(questions)
+        if args.modes:
+            unknown = [m for m in args.modes if m not in modes]
+            if unknown:
+                raise ValueError(f"mode(s) {unknown} not in the results file (has {list(modes)})")
+            modes = tuple(m for m in modes if m in args.modes)
+        text = render(results, questions, marks, args.baseline, modes)
     except (ValueError, OSError, KeyError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(text, encoding="utf-8")
-    print("\n".join(coverage_lines(questions, marks)))
-    print("\n".join(headline(questions, marks)))
-    print("\n".join(verdict_prose(questions, marks, results["provenance"])))
+    print("\n".join(coverage_lines(questions, marks, modes)))
+    print("\n".join(headline(questions, marks, modes)))
+    if modes == MODES:  # the fusion prose assumes the vector/keyword/fused legs
+        print("\n".join(verdict_prose(questions, marks, results["provenance"])))
     print(f"wrote {args.out}")
     return 0
 

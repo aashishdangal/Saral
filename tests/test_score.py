@@ -109,3 +109,44 @@ def test_keyword_only_contribution_counts_marks():
     dist = score.keyword_contribution([q], marks)
     assert dist["keyword-only"] == {"r": 1, "n": 1}
     assert dist["both"] == {"p": 1}
+
+
+# --- arbitrary mode names (015c-2) -------------------------------------------------------
+def alias_question(qid="q1", n_variants=2, **modes):
+    row = {"id": qid, "expect": "answerable", "lang": "en", "n_variants": n_variants,
+           "variants": ["a", "b"][:n_variants], "keyword_leg_sizes": {"keyword:0": 3},
+           "timing_seconds": {"embed": 0.1}}
+    row.update({name: [hit(n) for n in docs] for name, docs in modes.items()})
+    return row
+
+
+def test_infer_modes_follows_file_order_and_skips_non_hit_lists():
+    q = alias_question(vector=[1], alias_vector=[1], alias_hybrid=[2])
+    assert score.infer_modes([q]) == ("vector", "alias_vector", "alias_hybrid")
+    # the old triple still comes out in its own file order
+    assert score.infer_modes([question(vector=[1], keyword=[2], fused=[3])]) == score.MODES
+
+
+def test_scores_arbitrary_mode_names_and_a_mode_subset():
+    q1 = alias_question("q1", vector=[1], alias_vector=[2], alias_hybrid=[3])
+    q2 = alias_question("q2", n_variants=1, vector=[4], alias_vector=[4], alias_hybrid=[4])
+    marks = {**marks_for("q1", d1="n", d2="r", d3="n"), **marks_for("q2", d4="n")}
+    qs = [q1, q2]
+    assert score.mode_metrics(qs, "alias_vector", marks)["hit"] == 1
+    text = "\n".join(score.headline(qs, marks))
+    assert "alias_vector" in text and "alias_hybrid" in text and "fused" not in text
+    assert "expanded (n_variants>1)" in text  # the subset row that can actually move
+    only = "\n".join(score.headline(qs, marks, ("vector", "alias_vector")))
+    assert "alias_hybrid" not in only
+    report = score.render({"provenance": {}}, qs, marks, score.BASELINE_VERDICTS,
+                          ("vector", "alias_vector"))
+    assert "alias_vector: gained 1 (q1); lost 0 (none)" in report
+
+
+def test_arbitrary_modes_still_refuse_a_clean_number_with_an_unmarked_top_hit():
+    q = alias_question("q1", vector=[1], alias_vector=[2, 3])
+    marks = marks_for("q1", d1="n", d2="n")  # alias_vector's d3 was never judged
+    assert score.mode_metrics([q], "alias_vector", marks)["undetermined"] == 1
+    assert "UNMARKED" in "\n".join(score.coverage_lines([q], marks))
+    head = "\n".join(score.headline([q], marks))
+    assert "INCOMPLETE" in head and "0/1*" in head

@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
+from rag.aliases import expand_query, matched_concepts
 from rag.embeddings import MODEL_NAME, MODEL_REVISION
 from rag.fuse import FUSE_FETCH, RRF_K, FusedHit, fuse, fusion_key
 from rag.search import (
@@ -33,6 +34,7 @@ from rag.search import (
     explain_keyword,
     keyword_search,
     set_exact_mode,
+    variant_search,
     vector_search,
 )
 
@@ -291,7 +293,12 @@ def run_keyword(questions: list[dict], k: int, target: str):
 
 
 def embed_questions(questions: list[dict]):
-    """Embed every question once, through the query-vector cache (shared by vector and hybrid).
+    """Embed every question once, through the query-vector cache (shared by vector and hybrid)."""
+    return embed_texts([q["question"] for q in questions])
+
+
+def embed_texts(texts: list[str]):
+    """Embed each text once, through the query-vector cache.
 
     Returns (vecs, t_embeds, backend, t_load). backend is None when every vector was cached,
     in which case the 2.2 GB model is never loaded."""
@@ -300,7 +307,7 @@ def embed_questions(questions: list[dict]):
     cache = VectorCache(QUERY_CACHE_PATH)
     try:
         backend, t_load = None, 0.0
-        if any(_needs_backend(q["question"], cache) for q in questions):
+        if any(_needs_backend(text, cache) for text in texts):
             from rag.embeddings import get_backend
 
             # Load ONCE for all questions (~2.2 GB, ~8.6 s). The throwaway embed forces the
@@ -310,9 +317,9 @@ def embed_questions(questions: list[dict]):
             backend.embed(["warm-up"], batch_size=1)
             t_load = time.perf_counter() - t0
         vecs, t_embeds = [], []
-        for q in questions:
+        for text in texts:
             t0 = time.perf_counter()
-            vecs.append(embed_query(q["question"], backend=backend, cache=cache))
+            vecs.append(embed_query(text, backend=backend, cache=cache))
             t_embeds.append(time.perf_counter() - t0)
     finally:
         cache.close()
@@ -523,15 +530,256 @@ def render_hybrid_report(results: list[HybridResult], k: int, timing: dict) -> s
     return "\n".join(out)
 
 
+# --- alias mode (step 015c-2) -----------------------------------------------------------
+# Like the hybrid section, this RECORDS what three retrieval modes returned. It computes no
+# quality metric: eval/score.py does that once the new hits have been judged.
+VERDICT_PATHS = [VERDICTS_PATH, ROOT / "verdicts" / "015b-model.json"]  # read-only inputs
+ALIAS_OUT = ROOT / "reports" / "015c-alias.md"
+MAX_VARIANTS = 3  # expand_query's default, named here so the provenance block can state it
+
+
+@dataclass
+class AliasResult:
+    q: dict
+    variants: list[str]  # expand_query's output verbatim; element 0 is the original query
+    vector: list[Hit]  # BASELINE: original query only, full fetch depth
+    alias_vector: list[FusedHit]  # one vector leg per variant, cut to k
+    alias_hybrid: list[FusedHit]  # vector + keyword leg per variant, cut to k
+    keyword_leg_sizes: dict[int, int]  # variant index -> hits its keyword leg returned
+    t_embed: float
+    t_vector: float
+    t_alias_vector: float
+    t_alias_hybrid: float
+
+
+def load_all_marks(paths: list[Path] | None = None) -> set[tuple[str, str, int]]:
+    """Union of the marks in every verdict file. An 'unjudged' hit is one NO file has judged:
+    checking only 014b would re-list every chunk 015b already judged."""
+    marks: set[tuple[str, str, int]] = set()
+    for path in (VERDICT_PATHS if paths is None else paths):
+        marks |= load_marks(path)
+    return marks
+
+
+def concept_firing(results: list[AliasResult]) -> dict:
+    """Which alias concepts matched, in how many questions. Data for the later decision on
+    whether broad concepts (office, online) earn their place; the table is NOT tuned here.
+
+    'expanded' = the question produced extra variants (so the concept changed what was searched);
+    'unexpanded' = the concept matched but the query was already Devanagari, so nothing changed."""
+    table: dict[str, dict] = {}
+    for r in results:
+        expanded = len(r.variants) > 1
+        # matched_concepts() is the expander's own matcher, so these counts cannot drift from it.
+        for name in matched_concepts(r.q["question"]):
+            row = table.setdefault(name, {"expanded": [], "unexpanded": []})
+            ids = row["expanded" if expanded else "unexpanded"]
+            if r.q["id"] not in ids:
+                ids.append(r.q["id"])
+    return dict(sorted(table.items(), key=lambda kv: (-len(kv[1]["expanded"]), kv[0])))
+
+
+def alias_table_info() -> dict:
+    """Path plus counts of the table that produced the variants: the numbers mean nothing
+    without it. Counted from the raw TOML, so 'spellings' is every string in every list."""
+    import tomllib
+
+    from rag.aliases import DEFAULT_ALIASES_PATH
+
+    with DEFAULT_ALIASES_PATH.open("rb") as handle:
+        concepts = tomllib.load(handle)["concepts"]
+    try:
+        shown = DEFAULT_ALIASES_PATH.resolve().relative_to(ROOT.parent).as_posix()
+    except ValueError:
+        shown = DEFAULT_ALIASES_PATH.as_posix()
+    return {"path": shown, "concepts": len(concepts),
+            "spellings": sum(len(v) for body in concepts.values() for v in body.values()),
+            "concept_names": sorted(concepts)}
+
+
+def find_unjudged_modes(qid: str, tops: dict[str, list[Hit]],
+                        marks: set[tuple[str, str, int]]) -> list[dict]:
+    """Chunks in any listed mode's top-k with no mark for this question (see find_unjudged)."""
+    seen: dict[tuple[str, int], dict] = {}
+    for mode, hits in tops.items():
+        for h in hits:
+            key = fusion_key(h)
+            if (qid, *key) in marks:
+                continue
+            entry = seen.setdefault(key, {
+                "question_id": qid, "source_url": key[0], "chunk_index": key[1],
+                "found_in": [], "excerpt": _excerpt(h.text, EXCERPT_CHARS)})
+            entry["found_in"].append(mode)
+    return list(seen.values())
+
+
+def build_alias_json(results: list[AliasResult], k: int, target: str, questions_path: Path,
+                     marks: set[tuple[str, str, int]]) -> dict:
+    questions, unjudged = [], []
+    for r in results:
+        n_variants = len(r.variants)
+        same = ([fusion_key(f.hit) for f in r.alias_vector[:k]]
+                == [fusion_key(h) for h in r.vector[:k]])
+        # The guarantee that the Devanagari half cannot regress: one variant means one vector
+        # leg, and fusing one leg must reproduce it exactly. If this ever fails, stop loudly.
+        if n_variants == 1 and not same:
+            raise RuntimeError(f"{r.q['id']}: single-variant alias_vector differs from vector")
+        tops = {"vector": r.vector[:k], "alias_vector": [f.hit for f in r.alias_vector[:k]],
+                "alias_hybrid": [f.hit for f in r.alias_hybrid[:k]]}
+        un = find_unjudged_modes(r.q["id"], tops, marks)
+        unjudged += un
+        matches = matched_concepts(r.q["question"])
+        questions.append({
+            "id": r.q["id"], "question": r.q["question"], "lang": r.q["lang"],
+            "service": r.q["service"], "expect": r.q["expect"],
+            "variants": r.variants, "n_variants": n_variants,
+            "variants_identical_to_baseline": n_variants == 1,
+            "alias_vector_equals_vector_top_k": same,
+            "keyword_leg_sizes": {f"keyword:{i}": n for i, n in sorted(r.keyword_leg_sizes.items())},
+            "concepts_matched": matches,
+            "timing_seconds": {"embed": round(r.t_embed, 4), "vector": round(r.t_vector, 4),
+                               "alias_vector": round(r.t_alias_vector, 4),
+                               "alias_hybrid": round(r.t_alias_hybrid, 4)},
+            "unjudged_count": len(un),
+            "vector": [{**_hit_record(i, h), "score": h.score}
+                       for i, h in enumerate(r.vector, 1)],
+            "alias_vector": [{**_hit_record(i, f.hit), "rrf_score": f.rrf_score, "ranks": f.ranks}
+                             for i, f in enumerate(r.alias_vector, 1)],
+            "alias_hybrid": [{**_hit_record(i, f.hit), "rrf_score": f.rrf_score, "ranks": f.ranks}
+                             for i, f in enumerate(r.alias_hybrid, 1)],
+        })
+    try:  # a repo-relative path keeps the file free of this machine's directory layout
+        shown = questions_path.resolve().relative_to(ROOT.parent).as_posix()
+    except ValueError:
+        shown = questions_path.as_posix()
+    info = alias_table_info()
+    matched_any = {c for q in questions for c in q["concepts_matched"]}
+    return {
+        "provenance": {
+            "date": date.today().isoformat(), "target": target, "k": k,
+            "FUSE_FETCH": FUSE_FETCH, "RRF_K": RRF_K, "max_variants": MAX_VARIANTS,
+            "questions_file": shown, "embedding_model": MODEL_NAME,
+            "embedding_revision": MODEL_REVISION, "n_questions": len(results),
+            "alias_table": {key: info[key] for key in ("path", "concepts", "spellings")},
+            "score_note": ("vector baseline = cosine similarity at depth FUSE_FETCH, original "
+                           "query only. alias_* modes are fused by rank position (rrf_score); "
+                           "legs are vector:N / keyword:N, N indexing `variants`."),
+        },
+        # Selection, not a metric: only these scored questions can differ from the baseline.
+        "affected_scored_ids": [q["id"] for q in questions
+                                if q["n_variants"] > 1 and q["expect"] != "not-in-corpus"],
+        "concept_firing": concept_firing(results),
+        "concepts_never_matched": sorted(set(info["concept_names"]) - matched_any),
+        "unjudged_total": len(unjudged),
+        "unjudged": unjudged,
+        "questions": questions,
+    }
+
+
+def run_alias(questions: list[dict], k: int, target: str):
+    """One pass, one connection: baseline vector, alias_vector and alias_hybrid per question."""
+    t_start = time.perf_counter()
+    variant_lists = [expand_query(q["question"], max_variants=MAX_VARIANTS) for q in questions]
+    flat = [(qi, vi, text) for qi, vs in enumerate(variant_lists) for vi, text in enumerate(vs)]
+    vecs, t_embeds, backend, t_load = embed_texts([text for _, _, text in flat])
+    by_variant = {(qi, vi): (vec, t) for (qi, vi, _), vec, t in zip(flat, vecs, t_embeds)}
+    fetch = max(FUSE_FETCH, k)
+    results = []
+    with _connect(target) as conn:  # the URL is never printed
+        if chunks_table_is_empty(conn):
+            raise RuntimeError("the chunks table is empty; nothing to measure")
+        # The keyword legs are live in alias_hybrid, so a silent seq scan must fail the run.
+        for text in (t for variants in variant_lists for t in variants):
+            plan = explain_keyword(conn, text, fetch)
+            if plan is not None:  # None: only stop words, nothing will be searched
+                check_keyword_plan(plan)
+                print("keyword-path plan check passed: " + _plan_line(plan, KEYWORD_INDEX))
+                break
+        for qi, (q, variants) in enumerate(zip(questions, variant_lists)):
+            qvecs = {vi: by_variant[(qi, vi)][0] for vi in range(len(variants))}
+            t_embed = sum(by_variant[(qi, vi)][1] for vi in qvecs)
+            t0 = time.perf_counter()
+            vector = vector_search(conn, qvecs[0], fetch)
+            t_vector = time.perf_counter() - t0
+            t0 = time.perf_counter()
+            alias_vector = variant_search(conn, q["question"], k, vecs=qvecs, fetch=fetch,
+                                          include_keyword=False, variants=variants)
+            t_av = time.perf_counter() - t0
+            t0 = time.perf_counter()
+            alias_hybrid = variant_search(conn, q["question"], k, vecs=qvecs, fetch=fetch,
+                                          include_keyword=True, variants=variants)
+            t_ah = time.perf_counter() - t0
+            # Leg sizes come from a separate, identical keyword query: variant_search returns
+            # only the fused top-k, from which a leg's full size cannot be recovered.
+            sizes = {vi: len(keyword_search(conn, variants[vi], fetch)) for vi in qvecs}
+            results.append(AliasResult(q, variants, vector, alias_vector, alias_hybrid, sizes,
+                                       t_embed, t_vector, t_av, t_ah))
+    timing = {"load": t_load, "cached": backend is None, "mode": "alias",
+              "total": time.perf_counter() - t_start}
+    return results, timing
+
+
+def render_alias_report(data: dict, timing: dict) -> str:
+    """A readable record of the JSON. No verdict lines: judging happens in verdict files."""
+    prov, k = data["provenance"], data["provenance"]["k"]
+    out = [f"# 015c alias retrieval record (k={k})", "",
+           (f"Constants: FUSE_FETCH={prov['FUSE_FETCH']}, RRF_K={prov['RRF_K']}, max_variants="
+            f"{prov['max_variants']}. Alias table `{prov['alias_table']['path']}`: "
+            f"{prov['alias_table']['concepts']} concepts, {prov['alias_table']['spellings']} "
+            "spellings. Machine-readable twin: `015c-alias.json`."), "",
+           ("This record computes no quality metric. `vector` is the baseline (original query "
+            "only); `alias_vector` fuses one vector leg per variant; `alias_hybrid` adds a "
+            "keyword leg per variant."), "",
+           (f"Scored questions that can differ from baseline (more than one variant): "
+            f"{len(data['affected_scored_ids'])}: {', '.join(data['affected_scored_ids'])}."), "",
+           f"Timing: model load {load_label(timing)}; total {timing['total']:.2f}s.", ""]
+    for q in data["questions"]:
+        out += [f"## {q['id']}: {q['question']}", "",
+                f"- lang: {q['lang']} | service: {q['service']} | expect: {q['expect']}",
+                f"- variants ({q['n_variants']}): " + " || ".join(q["variants"]),
+                f"- keyword leg sizes: {q['keyword_leg_sizes']}", ""]
+        for mode in ("vector", "alias_vector", "alias_hybrid"):
+            out.append(f"### {mode}")
+            for h in q[mode][:k]:
+                legs = (" [" + ", ".join(f"{a} {b}" for a, b in h["ranks"].items()) + "]"
+                        if "ranks" in h else "")
+                out += [f"{h['rank']}.{legs} {h['office_name']} | {h['title']}",
+                        f"   - {h['source_url']} (chunk {h['chunk_index']})",
+                        f"   - {h['excerpt']}"]
+            out.append("")
+    return "\n".join(out)
+
+
+def print_alias_summary(data: dict) -> None:
+    for qd in data["questions"]:
+        print(f"  {qd['id']}: variants {qd['n_variants']} | keyword legs "
+              f"{qd['keyword_leg_sizes']} | alias_vector==vector {qd['alias_vector_equals_vector_top_k']}"
+              f" | unjudged {qd['unjudged_count']}")
+    print("per-concept firing (questions where the concept expanded the query / matched only "
+          "an already-Devanagari query):")
+    for name, row in data["concept_firing"].items():
+        print(f"  {name}: expanded {len(row['expanded'])} {row['expanded']} | "
+              f"unexpanded {len(row['unexpanded'])}")
+    print(f"concepts never matched: {len(data['concepts_never_matched'])}")
+    single = [q for q in data["questions"] if q["variants_identical_to_baseline"]]
+    print(f"single-variant questions: {len(single)}; alias_vector == vector top-k in all of them: "
+          f"{all(q['alias_vector_equals_vector_top_k'] for q in single)}")
+    print(f"scored questions that can differ from baseline: {len(data['affected_scored_ids'])}"
+          f" ({', '.join(data['affected_scored_ids'])})")
+    print(f"unjudged total: {data['unjudged_total']}")
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="python -m eval.run_retrieval", description=__doc__)
-    p.add_argument("--mode", choices=["vector", "keyword", "hybrid"], default="vector",
-                   help="vector (default, unchanged), keyword-only, or hybrid (all three lists)")
+    p.add_argument("--mode", choices=["vector", "keyword", "hybrid", "alias"], default="vector",
+                   help="vector (default, unchanged), keyword-only, hybrid (all three lists), "
+                        "or alias (baseline + alias-expanded vector and hybrid)")
     p.add_argument("--k", type=int, default=5)
     p.add_argument("--target", choices=["local", "hosted"], default="local")
     p.add_argument("--questions", type=Path, default=DEFAULT_QUESTIONS)
     p.add_argument("--out", type=Path, default=None,
-                   help="report path (default: 014b baseline; 015b-hybrid.md in hybrid mode)")
+                   help="report path (default: 014b baseline; 015b-hybrid.md in hybrid mode; "
+                        "015c-alias.md in alias mode)")
     p.add_argument("--no-exact", action="store_true", help="skip the exact pass and recall")
     p.add_argument("--force", action="store_true", help="overwrite an existing report")
     args = p.parse_args(argv)
@@ -541,14 +789,15 @@ def main(argv: list[str] | None = None) -> int:
     # output is meant to be annotated must not silently clobber those annotations, so refuse
     # up front (before the slow run) unless told to.
     hybrid = args.mode == "hybrid"
+    alias = args.mode == "alias"
     if args.out is None:
-        args.out = HYBRID_OUT if hybrid else DEFAULT_OUT
-    if hybrid and args.out.resolve() == DEFAULT_OUT.resolve():
-        # Even an explicit --out must not aim hybrid output at the hand-annotated worksheet.
-        print(f"error: hybrid mode must never write to {DEFAULT_OUT.name}.", file=sys.stderr)
+        args.out = ALIAS_OUT if alias else HYBRID_OUT if hybrid else DEFAULT_OUT
+    if (hybrid or alias) and args.out.resolve() == DEFAULT_OUT.resolve():
+        # Even an explicit --out must not aim hybrid/alias output at the hand-annotated worksheet.
+        print(f"error: {args.mode} mode must never write to {DEFAULT_OUT.name}.", file=sys.stderr)
         return 1
     json_out = args.out.with_suffix(".json")
-    for target_file in ([args.out, json_out] if hybrid else [args.out]):
+    for target_file in ([args.out, json_out] if hybrid or alias else [args.out]):
         if target_file.exists() and not args.force:
             print(f"error: {target_file} already exists and may hold hand-written verdicts. "
                   "Pass --force to overwrite it, or --out to write elsewhere.", file=sys.stderr)
@@ -556,8 +805,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         check_k(args.k)
         questions = load_questions(args.questions)
-        marks = load_marks() if hybrid else set()
-        if hybrid:
+        marks = load_marks() if hybrid else load_all_marks() if alias else set()
+        if alias:
+            results, timing = run_alias(questions, args.k, args.target)
+        elif hybrid:
             results, timing = run_hybrid(questions, args.k, args.target)
         elif args.mode == "keyword":
             results, timing = run_keyword(questions, args.k, args.target)
@@ -567,6 +818,19 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     args.out.parent.mkdir(parents=True, exist_ok=True)
+    if alias:
+        try:
+            data = build_alias_json(results, args.k, args.target, args.questions, marks)
+        except RuntimeError as exc:  # the single-variant guarantee failed: write nothing
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        json_out.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n",
+                            encoding="utf-8")
+        args.out.write_text(render_alias_report(data, timing), encoding="utf-8")
+        print(f"wrote {args.out} and {json_out} | {len(results)} questions | "
+              f"model load {load_label(timing)} | total {timing['total']:.2f}s")
+        print_alias_summary(data)
+        return 0
     if hybrid:
         data = build_hybrid_json(results, args.k, args.target, args.questions, marks)
         json_out.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n",

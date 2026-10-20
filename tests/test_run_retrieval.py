@@ -254,3 +254,108 @@ def test_hybrid_refuses_to_overwrite_existing_report_or_json(tmp_path, capsys):
     (tmp_path / "h.json").write_text("{}", encoding="utf-8")
     assert rr.main(["--mode", "hybrid", "--out", str(out)]) == 1
     assert "h.json" in capsys.readouterr().err
+
+
+# --- alias mode (015c-2) --------------------------------------------------------------
+def alias_result(variants, vector, alias_vector_legs, alias_hybrid_legs, qid="q01",
+                 question_text=None, k=3):
+    from rag.fuse import fuse
+
+    q = question(id=qid, question=question_text or variants[0])
+    return rr.AliasResult(
+        q, variants, vector, fuse(alias_vector_legs, limit=k), fuse(alias_hybrid_legs, limit=k),
+        {i: 0 for i in range(len(variants))}, 0.0, 0.1, 0.2, 0.3)
+
+
+def test_alias_json_has_required_keys_and_single_variant_matches_baseline():
+    vec = [uhit(1), uhit(2), uhit(3), uhit(4)]
+    res = alias_result(["राहदानी शुल्क"], vec, {"vector:0": vec},
+                       {"vector:0": vec, "keyword:0": [uhit(9)]})
+    data = rr.build_alias_json([res], 3, "local", rr.DEFAULT_QUESTIONS, set())
+    for key in ("date", "target", "k", "FUSE_FETCH", "RRF_K", "max_variants", "questions_file",
+                "embedding_model", "embedding_revision", "n_questions", "alias_table"):
+        assert key in data["provenance"]
+    table = data["provenance"]["alias_table"]
+    assert table["concepts"] > 0 and table["spellings"] >= table["concepts"] and table["path"]
+    for key in ("concept_firing", "concepts_never_matched", "unjudged", "unjudged_total",
+                "affected_scored_ids"):
+        assert key in data
+    q = data["questions"][0]
+    for key in ("id", "question", "lang", "service", "expect", "variants", "n_variants",
+                "variants_identical_to_baseline", "keyword_leg_sizes", "vector", "alias_vector",
+                "alias_hybrid", "concepts_matched", "alias_vector_equals_vector_top_k"):
+        assert key in q
+    assert q["variants"] == ["राहदानी शुल्क"] and q["variants_identical_to_baseline"] is True
+    assert q["alias_vector_equals_vector_top_k"] is True
+    assert len(q["vector"]) == 4 and "score" in q["vector"][0]  # baseline kept at full depth
+    assert len(q["alias_vector"]) == 3  # fused modes cut to k
+    assert {"rrf_score", "ranks"} <= set(q["alias_hybrid"][0])
+    assert "vector:0" in q["alias_hybrid"][0]["ranks"]
+    assert q["keyword_leg_sizes"] == {"keyword:0": 0}
+
+
+def test_alias_json_refuses_a_single_variant_that_differs_from_baseline():
+    res = alias_result(["x"], [uhit(1), uhit(2)], {"vector:0": [uhit(2), uhit(1)]},
+                       {"vector:0": [uhit(1)]}, k=2)
+    with pytest.raises(RuntimeError, match="single-variant"):
+        rr.build_alias_json([res], 2, "local", rr.DEFAULT_QUESTIONS, set())
+
+
+def test_alias_json_records_variants_and_concept_firing():
+    # a Romanized query that the real alias table expands (no database involved)
+    text = "passport fee"
+    variants = rr.expand_query(text)
+    assert len(variants) > 1 and variants[0] == text
+    vec = [uhit(1), uhit(2)]
+    res = alias_result(variants, vec, {"vector:0": vec, "vector:1": [uhit(2), uhit(5)]},
+                       {"vector:0": vec, "keyword:1": [uhit(5)]}, question_text=text, k=2)
+    data = rr.build_alias_json([res], 2, "local", rr.DEFAULT_QUESTIONS, set())
+    q = data["questions"][0]
+    assert q["variants"] == variants and q["n_variants"] == len(variants)
+    assert q["variants_identical_to_baseline"] is False
+    assert data["affected_scored_ids"] == ["q01"]
+    assert data["concept_firing"]["passport"]["expanded"] == ["q01"]
+    assert "passport" not in data["concepts_never_matched"]
+
+
+def test_unjudged_detection_consults_both_verdict_files(tmp_path):
+    import json
+
+    def verdicts(name, url):
+        path = tmp_path / name
+        path.write_text(json.dumps({"questions": {"q01": {"hits": [
+            {"source_url": url, "chunk_index": 0, "mark": "r"}]}}}), encoding="utf-8")
+        return path
+
+    a, b = verdicts("a.json", "https://a/1"), verdicts("b.json", "https://a/2")
+    marks = rr.load_all_marks([a, b])
+    assert marks == {("q01", "https://a/1", 0), ("q01", "https://a/2", 0)}
+    vec = [uhit(1), uhit(2), uhit(3)]
+    res = alias_result(["x"], vec, {"vector:0": vec}, {"vector:0": vec})
+    data = rr.build_alias_json([res], 3, "local", rr.DEFAULT_QUESTIONS, marks)
+    # chunks 1 (file a) and 2 (file b) are judged; only chunk 3 is left, seen in all three modes
+    assert [u["source_url"] for u in data["unjudged"]] == ["https://a/3"]
+    assert data["unjudged"][0]["found_in"] == ["vector", "alias_vector", "alias_hybrid"]
+    assert data["unjudged_total"] == 1
+
+
+def test_alias_defaults_read_both_verdict_files():
+    assert [p.name for p in rr.VERDICT_PATHS] == ["014b-model.json", "015b-model.json"]
+    assert rr.ALIAS_OUT.name == "015c-alias.md"
+
+
+@pytest.mark.parametrize("existing", ["md", "json"])
+def test_alias_refuses_to_overwrite_either_output_file_independently(tmp_path, capsys, existing):
+    out = tmp_path / "a.md"
+    victim = tmp_path / f"a.{existing}"
+    victim.write_text("keep me", encoding="utf-8")
+    assert rr.main(["--mode", "alias", "--out", str(out)]) == 1
+    err = capsys.readouterr().err
+    assert "--force" in err and victim.name in err
+    assert victim.read_text(encoding="utf-8") == "keep me"
+    assert [p.name for p in tmp_path.iterdir()] == [victim.name]  # the other file was not created
+
+
+def test_alias_never_writes_to_the_014b_worksheet(capsys):
+    assert rr.main(["--mode", "alias", "--out", str(rr.DEFAULT_OUT)]) == 1
+    assert "never write" in capsys.readouterr().err

@@ -11,10 +11,12 @@ from __future__ import annotations
 import argparse
 import sys
 import time
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
+from rag.aliases import expand_query
 from rag.embed_run import VectorCache, cache_key
 from rag.embeddings import EMBEDDING_DIM, MODEL_NAME, MODEL_REVISION
 from rag.fuse import FUSE_FETCH, FusedHit, fuse
@@ -226,6 +228,38 @@ def hybrid_search(
         "vector": vector_search(conn, vec, n),
         "keyword": keyword_search(conn, query, n, combine=combine),
     }
+    return fuse(legs, limit=k)
+
+
+def variant_search(
+    conn, query: str, k: int, *, vecs: Mapping[int, list[float]], fetch: int = FUSE_FETCH,
+    include_keyword: bool, combine: str = DEFAULT_COMBINE, variants: Sequence[str] | None = None,
+) -> list[FusedHit]:
+    """Alias-expanded search (step 015c-2): one leg per query variant, fused by rank position.
+
+    `variants` defaults to expand_query(query); element 0 is always the original query. `vecs`
+    maps variant index -> that variant's query vector (passed in, as in hybrid_search, so the
+    caller can time embedding apart). Legs are named "vector:N" and, when include_keyword is
+    true, "keyword:N", N being the index into the variants list.
+
+    Vector legs are listed first so the original query's "vector:0" wins a best-rank tie.
+    A keyword leg that returns nothing is left out rather than passed in as an empty list:
+    it would add nothing to the score, and an absent leg is clearer in FusedHit.ranks."""
+    check_k(k)
+    if variants is None:
+        variants = expand_query(query)
+    bad = [i for i in vecs if not 0 <= i < len(variants)]
+    if bad:
+        raise ValueError(f"vecs has indexes {bad} outside the {len(variants)} variant(s)")
+    n = max(fetch, k)
+    legs: dict[str, list[Hit]] = {}
+    for i in sorted(vecs):
+        legs[f"vector:{i}"] = vector_search(conn, vecs[i], n)
+    if include_keyword:
+        for i in sorted(vecs):
+            hits = keyword_search(conn, variants[i], n, combine=combine)
+            if hits:
+                legs[f"keyword:{i}"] = hits
     return fuse(legs, limit=k)
 
 

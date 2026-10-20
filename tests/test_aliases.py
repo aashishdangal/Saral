@@ -221,3 +221,25 @@ def test_every_shipped_ne_spelling_occurs_in_the_corpus():
     finally:
         conn.rollback()
         conn.close()
+
+
+def test_matched_concepts_agrees_with_expansion():
+    from rag.aliases import matched_concepts
+
+    table = _table(
+        alpha={"ne": ["राहदानी"], "en": ["passport"], "rn": ["rahadani"]},
+        beta={"ne": ["शुल्क"], "en": ["fee"], "rn": ["shulka"]},
+        gamma={"ne": ["भन्सार"], "en": ["customs"]},
+    )
+    query = "shulka and rahadani kasari"  # beta appears first in the sentence
+    assert table.matched_concepts(query) == ["beta", "alpha"]  # first-match order, no duplicates
+    # exactly those concepts' Devanagari canonicals appear in the Devanagari variant
+    deva = table.expand(query)[1]
+    assert "शुल्क" in deva and "राहदानी" in deva and "भन्सार" not in deva
+    # a repeated alias is listed once; a no-match query yields an empty list
+    assert table.matched_concepts("rahadani rahadani") == ["alpha"]
+    assert table.matched_concepts("xyz nothing here") == []
+    assert table.matched_concepts("") == []
+    # the module-level convenience uses the default table, like expand_query
+    assert matched_concepts("xyz nothing here") == []
+    assert matched_concepts(Q08) == ["citizenship", "certificate"]

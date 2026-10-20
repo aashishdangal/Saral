@@ -1,0 +1,376 @@
+{
+ "provenance": {
+  "judged_by": "planner (model), 2026-10-20",
+  "human_verified": false,
+  "judged_for": "015c-2: the hits alias-variant retrieval surfaced that neither 014b-model.json (vector-only) nor 015b-model.json (vector+keyword) had covered",
+  "judged_from": "title + office_name + up to 300 characters of the chunk's text, read from the local database at judging time. Note: eval/reports/015c-alias.json stores a 200-character excerpt, so the committed results file does NOT show everything that was read, and a chunk could be more relevant further in than the part judged.",
+  "scale": {
+   "r": "helps answer the question",
+   "p": "related but does not answer it",
+   "n": "not relevant"
+  },
+  "key": "(question_id, source_url, chunk_index) - relevance is per question, and the pair is stable across a load_chunks reload unlike chunks.id",
+  "source_results": "eval/reports/015c-alias.json",
+  "note": "Phase 1's gate needs the developer's own verification; these are a first pass, exactly as 014b-model.json and 015b-model.json were.",
+  "corrections": [
+   "2026-10-20: q08's नेपाल-नागरिकता-नियमावली-२०६३ chunk 4 was first marked r and is now p. The planner judged it from 300 characters; the reviewer read the full 1,914 and found the expired Constituent Assembly deadline. The mark was also inconsistent with chunks 0, 13 and 23 of the same question, marked p for equally related content. Effect: alias_vector hit@5 falls from 11/20 to 10/20, rn from 4/5 to 3/5, and the expanded-11 set from 6/11 to 5/11 - so the gain is one question (q09), not two."
+  ]
+ },
+ "questions": {
+  "q07": {
+   "question": "passport kasari banaune",
+   "lang": "rn",
+   "expect": "answerable",
+   "hits": [
+    {
+     "source_url": "https://verification1.nepalpassport.gov.np/uploads/Ll_LV_75m_Y_Mpj_Box1_Guw_Tql_FV_8h3vgw5_metac_G_Fzc3_Bvcn_Qt_Yn_Jv_Y2h1cm_Uuc_G_Rm_bf018aaf5a.pdf",
+     "chunk_index": 1,
+     "found_in": [
+      "alias_vector",
+      "alias_hybrid"
+     ],
+     "mark": "r"
+    },
+    {
+     "source_url": "https://verification1.nepalpassport.gov.np/uploads/Ll_LV_75m_Y_Mpj_Box1_Guw_Tql_FV_8h3vgw5_metac_G_Fzc3_Bvcn_Qt_Yn_Jv_Y2h1cm_Uuc_G_Rm_bf018aaf5a.pdf",
+     "chunk_index": 3,
+     "found_in": [
+      "alias_vector",
+      "alias_hybrid"
+     ],
+     "mark": "r"
+    }
+   ]
+  },
+  "q08": {
+   "question": "nagarikta pramanpatra kasari banaune",
+   "lang": "rn",
+   "expect": "answerable",
+   "hits": [
+    {
+     "source_url": "https://giwmscdnone.gov.np/media/files/Citizen-Charter_pu61yxq.pdf",
+     "chunk_index": 0,
+     "found_in": [
+      "alias_vector"
+     ],
+     "mark": "n"
+    },
+    {
+     "source_url": "https://moha.gov.np/assets/2/%E0%A4%85%E0%A4%A8%E0%A5%81%E0%A4%B8%E0%A5%81%E0%A4%9A%E0%A5%80_%E0%A5%AE%E0%A4%97_%E0%A4%A8%E0%A4%BF%E0%A4%B5%E0%A5%87%E0%A4%A6%E0%A4%A8.pdf/file",
+     "chunk_index": 0,
+     "found_in": [
+      "alias_vector",
+      "alias_hybrid"
+     ],
+     "mark": "p"
+    },
+    {
+     "source_url": "https://moha.gov.np/assets/2/%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%B2_%E0%A4%A8%E0%A4%BE%E0%A4%97%E0%A4%B0%E0%A4%BF%E0%A4%95%E0%A4%A4%E0%A4%BE_%28%E0%A4%A4%E0%A5%87%E0%A4%B8%E0%A5%8D%E0%A4%B0%E0%A5%8B_%E0%A4%B8%E0%A4%82%E0%A4%B6%E0%A5%8B%E0%A4%A7%E0%A4%A8%29_%E0%A4%A8%E0%A4%BF%E0%A4%AF%E0%A4%AE%E0%A4%BE%E0%A4%B5%E0%A4%B2%E0%A5%80_%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A6_%28%E0%A5%A8%E0%A5%AE_%E0%A5%AC_%E0%A5%AA%29.pdf/file",
+     "chunk_index": 13,
+     "found_in": [
+      "alias_vector"
+     ],
+     "mark": "p"
+    },
+    {
+     "source_url": "https://moha.gov.np/assets/2/%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%B2_%E0%A4%A8%E0%A4%BE%E0%A4%97%E0%A4%B0%E0%A4%BF%E0%A4%95%E0%A4%A4%E0%A4%BE_%E0%A4%A8%E0%A4%BF%E0%A4%AF%E0%A4%AE%E0%A4%BE%E0%A4%B5%E0%A4%B2%E0%A5%80_%E0%A5%A8%E0%A5%A6%E0%A5%AC%E0%A5%A9%281%29.pdf/file",
+     "chunk_index": 23,
+     "found_in": [
+      "alias_vector",
+      "alias_hybrid"
+     ],
+     "mark": "p"
+    },
+    {
+     "source_url": "https://moha.gov.np/assets/2/%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%B2_%E0%A4%A8%E0%A4%BE%E0%A4%97%E0%A4%B0%E0%A4%BF%E0%A4%95%E0%A4%A4%E0%A4%BE_%E0%A4%A8%E0%A4%BF%E0%A4%AF%E0%A4%AE%E0%A4%BE%E0%A4%B5%E0%A4%B2%E0%A5%80_%E0%A5%A8%E0%A5%A6%E0%A5%AC%E0%A5%A9%281%29.pdf/file",
+     "chunk_index": 4,
+     "found_in": [
+      "alias_vector"
+     ],
+     "mark": "p",
+     "note": "downgraded from r after review read the full chunk: it is a TRANSITIONAL provision requiring application to the CDO 'before the Constituent Assembly election', a window that expired around 2008. It lists residence evidence and the sarjamin/sanakhat fallback, but presenting it as today's procedure would mislead a citizen. Related, does not answer."
+    },
+    {
+     "source_url": "https://moha.gov.np/assets/2/%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%B2_%E0%A4%A8%E0%A4%BE%E0%A4%97%E0%A4%B0%E0%A4%BF%E0%A4%95%E0%A4%A4%E0%A4%BE_%E0%A4%A8%E0%A4%BF%E0%A4%AF%E0%A4%AE%E0%A4%BE%E0%A4%B5%E0%A4%B2%E0%A5%80_%E0%A5%A8%E0%A5%A6%E0%A5%AC%E0%A5%A9%281%29.pdf/file",
+     "chunk_index": 24,
+     "found_in": [
+      "alias_hybrid"
+     ],
+     "mark": "p"
+    },
+    {
+     "source_url": "https://moha.gov.np/assets/2/%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%B2_%E0%A4%A8%E0%A4%BE%E0%A4%97%E0%A4%B0%E0%A4%BF%E0%A4%95%E0%A4%A4%E0%A4%BE_%E0%A4%A8%E0%A4%BF%E0%A4%AF%E0%A4%AE%E0%A4%BE%E0%A4%B5%E0%A4%B2%E0%A5%80_%E0%A5%A8%E0%A5%A6%E0%A5%AC%E0%A5%A9%281%29.pdf/file",
+     "chunk_index": 15,
+     "found_in": [
+      "alias_hybrid"
+     ],
+     "mark": "p"
+    },
+    {
+     "source_url": "https://nepalconsular.gov.np/pages/consular-authentication-9/",
+     "chunk_index": 0,
+     "found_in": [
+      "alias_hybrid"
+     ],
+     "mark": "n"
+    }
+   ]
+  },
+  "q09": {
+   "question": "rastriya parichaypatra ko lagi kun office jane parchha",
+   "lang": "rn",
+   "expect": "answerable",
+   "hits": [
+    {
+     "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/CamScanner11-10_mmi0s9z.pdf",
+     "chunk_index": 0,
+     "found_in": [
+      "alias_vector",
+      "alias_hybrid"
+     ],
+     "mark": "r"
+    },
+    {
+     "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/shortlistfinal_compressed_vzyckkw.pdf",
+     "chunk_index": 21,
+     "found_in": [
+      "alias_vector",
+      "alias_hybrid"
+     ],
+     "mark": "n"
+    },
+    {
+     "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/shortlistfinal_compressed_vzyckkw.pdf",
+     "chunk_index": 25,
+     "found_in": [
+      "alias_vector",
+      "alias_hybrid"
+     ],
+     "mark": "n"
+    },
+    {
+     "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B0%E0%A4%BE%E0%A4%B7%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AF%20%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%9A%E0%A4%AF%E0%A4%AA%E0%A4%A4%E0%A5%8D%E0%A4%B0%20%E0%A4%B0%E0%A4%A6%E0%A5%8D%E0%A4%A7%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A7%E0%A4%AE%E0%A4%BE_thf0vkl.pdf",
+     "chunk_index": 1,
+     "found_in": [
+      "alias_vector",
+      "alias_hybrid"
+     ],
+     "mark": "p"
+    },
+    {
+     "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B0%E0%A4%BE%E0%A4%B7%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AF%20%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%9A%E0%A4%AF%E0%A4%AA%E0%A4%A4%E0%A5%8D%E0%A4%B0%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A7%E0%A5%80%20%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%A4%E0%A5%8D%E0%A4%B0_6fpjsvg.pdf",
+     "chunk_index": 0,
+     "found_in": [
+      "alias_vector",
+      "alias_hybrid"
+     ],
+     "mark": "p"
+    }
+   ]
+  },
+  "q10": {
+   "question": "PAN number online kasari banaune",
+   "lang": "rn",
+   "expect": "answerable",
+   "hits": [
+    {
+     "source_url": "https://ird.gov.np/faq/",
+     "chunk_index": 130,
+     "found_in": [
+      "alias_vector"
+     ],
+     "mark": "p"
+    },
+    {
+     "source_url": "https://ird.gov.np/faq/",
+     "chunk_index": 110,
+     "found_in": [
+      "alias_vector",
+      "alias_hybrid"
+     ],
+     "mark": "r"
+    },
+    {
+     "source_url": "https://ird.gov.np/faq/",
+     "chunk_index": 105,
+     "found_in": [
+      "alias_vector",
+      "alias_hybrid"
+     ],
+     "mark": "p"
+    },
+    {
+     "source_url": "https://ird.gov.np/faq/",
+     "chunk_index": 88,
+     "found_in": [
+      "alias_vector"
+     ],
+     "mark": "r"
+    },
+    {
+     "source_url": "https://ird.gov.np/faq/",
+     "chunk_index": 113,
+     "found_in": [
+      "alias_hybrid"
+     ],
+     "mark": "n"
+    },
+    {
+     "source_url": "https://ird.gov.np/faq/",
+     "chunk_index": 93,
+     "found_in": [
+      "alias_hybrid"
+     ],
+     "mark": "r"
+    }
+   ]
+  },
+  "q11": {
+   "question": "foreign employment ko labour permit kati din ma aauchha",
+   "lang": "rn",
+   "expect": "answerable",
+   "hits": [
+    {
+     "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/Document_2020031305220_nvfu59q.pdf",
+     "chunk_index": 26,
+     "found_in": [
+      "alias_vector",
+      "alias_hybrid"
+     ],
+     "mark": "p"
+    },
+    {
+     "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/open-5country-2083-01-02_31ta6qr.pdf",
+     "chunk_index": 0,
+     "found_in": [
+      "alias_vector"
+     ],
+     "mark": "p"
+    },
+    {
+     "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/Document_2020031305220_nvfu59q.pdf",
+     "chunk_index": 8,
+     "found_in": [
+      "alias_hybrid"
+     ],
+     "mark": "p"
+    }
+   ]
+  },
+  "q12": {
+   "question": "What documents are required for a Nepali passport?",
+   "lang": "en",
+   "expect": "answerable",
+   "hits": [
+    {
+     "source_url": "https://verification1.nepalpassport.gov.np/uploads/Documents_required_for_Official_service_and_Diplomatic_Passport_32afededf8.docx",
+     "chunk_index": 0,
+     "found_in": [
+      "alias_vector"
+     ],
+     "mark": "p"
+    },
+    {
+     "source_url": "https://mofa.gov.np/pages/nrn-24",
+     "chunk_index": 0,
+     "found_in": [
+      "alias_hybrid"
+     ],
+     "mark": "n"
+    }
+   ]
+  },
+  "q13": {
+   "question": "How do I register as a contributor to the Social Security Fund?",
+   "lang": "en",
+   "expect": "answerable",
+   "hits": [
+    {
+     "source_url": "https://ssf.gov.np/images/news/16186699847047_newsletter-vol-5.pdf",
+     "chunk_index": 10,
+     "found_in": [
+      "alias_hybrid"
+     ],
+     "mark": "p"
+    }
+   ]
+  },
+  "q14": {
+   "question": "What is the visa fee for tourists entering Nepal?",
+   "lang": "en",
+   "expect": "answerable",
+   "hits": [
+    {
+     "source_url": "https://immigration.gov.np/visa-fees-and-documents",
+     "chunk_index": 2,
+     "found_in": [
+      "alias_vector"
+     ],
+     "mark": "p"
+    },
+    {
+     "source_url": "https://mofa.gov.np/content/1450/nepal-china-relations/",
+     "chunk_index": 8,
+     "found_in": [
+      "alias_hybrid"
+     ],
+     "mark": "n"
+    }
+   ]
+  },
+  "q15": {
+   "question": "Where do I apply for a driving licence in Nepal?",
+   "lang": "en",
+   "expect": "thin",
+   "hits": [
+    {
+     "source_url": "https://nepalpassport.gov.np/concurrent-locations",
+     "chunk_index": 0,
+     "found_in": [
+      "alias_vector"
+     ],
+     "mark": "n"
+    },
+    {
+     "source_url": "https://immigration.gov.np/online-visa-application-process",
+     "chunk_index": 0,
+     "found_in": [
+      "alias_hybrid"
+     ],
+     "mark": "n"
+    },
+    {
+     "source_url": "https://immigration.gov.np/eta-visa-nepal",
+     "chunk_index": 2,
+     "found_in": [
+      "alias_hybrid"
+     ],
+     "mark": "n"
+    }
+   ]
+  },
+  "q16": {
+   "question": "What does the Inland Revenue Department's citizen charter contain?",
+   "lang": "en",
+   "expect": "thin",
+   "hits": [
+    {
+     "source_url": "https://ird.gov.np/office/inlandrevenueofficebhairahawa/content/13526/citizen-charter/",
+     "chunk_index": 0,
+     "found_in": [
+      "alias_vector"
+     ],
+     "mark": "p"
+    },
+    {
+     "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/2_gsy5n4f.pdf",
+     "chunk_index": 4,
+     "found_in": [
+      "alias_hybrid"
+     ],
+     "mark": "n"
+    }
+   ]
+  }
+ }
+}

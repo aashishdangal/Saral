@@ -152,6 +152,27 @@ class AliasTable:
         chosen.sort(key=lambda m: m[0])
         return chosen
 
+    @staticmethod
+    def _tokenise(query: str):
+        """(normalised text, runs, run index per word, casefolded words): the one place a query
+        is split, shared by expand() and matched_concepts() so they cannot disagree."""
+        text = normalise_for_search(query)
+        runs = _split_runs(text)  # list of (is_word, text)
+        word_pos = [i for i, (is_word, _) in enumerate(runs) if is_word]  # run index per word
+        words = [runs[i][1].casefold() for i in word_pos]
+        return text, runs, word_pos, words
+
+    def matched_concepts(self, query: str) -> list[str]:
+        """Names of the concepts whose aliases match the query, de-duplicated, ordered by first
+        match position (then name). Same matcher as expand(); nothing is rewritten. Matches in
+        an already-Devanagari query are included even though expand() would not act on them."""
+        words = self._tokenise(query)[3]
+        names: list[str] = []
+        for _, _, concept in sorted(self._matches(words), key=lambda m: (m[0], m[2].name)):
+            if concept.name not in names:
+                names.append(concept.name)
+        return names
+
     def expand(self, query: str, *, max_variants: int = 3) -> list[str]:
         if isinstance(max_variants, bool) or not isinstance(max_variants, int) or max_variants < 1:
             raise ValueError("max_variants must be an integer >= 1")
@@ -162,10 +183,7 @@ class AliasTable:
         # word (stop words too). A variant must differ from the original only by the substituted
         # aliases: the vector leg embeds the variant text, so a term-bag would measure the wrong
         # thing. Matching uses casefolded words; unmatched text keeps its typed casing.
-        text = normalise_for_search(query)
-        runs = _split_runs(text)  # list of (is_word, text)
-        word_pos = [i for i, (is_word, _) in enumerate(runs) if is_word]  # run index per word
-        words = [runs[i][1].casefold() for i in word_pos]
+        text, runs, word_pos, words = self._tokenise(query)
         matches = self._matches(words)
         # Only expand when something was typed outside Devanagari. A query that is already
         # Devanagari needs no help: the corpus is Devanagari, so a variant would just cost an
@@ -213,6 +231,11 @@ def load_aliases(path: Path = DEFAULT_ALIASES_PATH) -> AliasTable:
 @lru_cache(maxsize=1)
 def default_table() -> AliasTable:
     return load_aliases()
+
+
+def matched_concepts(query: str) -> list[str]:
+    """Concept names matched in `query` by the default table (see AliasTable.matched_concepts)."""
+    return default_table().matched_concepts(query)
 
 
 def expand_query(query: str, *, max_variants: int = 3) -> list[str]:

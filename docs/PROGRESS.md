@@ -23,11 +23,22 @@ Each step links to its learning note. The planner updates this file at the end o
 > already stood. **No longer empty since 2026-10-20:** 013b loaded it to 8,701 documents and
 > 36,644 chunks (308.6 MB).
 
-**Phase 1: 25 of 35 steps done — step 014 is complete, and five of step 015's six sub-steps landed
-2026-10-20: 015a (keyword search), all of 015b (015b-1 ranking cost, 015b-2 RRF fusion, 015b-3 the
-measurement) and 015c-1 (the alias table). 015b-3's answer was no — the hybrid is not better than
-vector-only, so vector stays the default. Only 015c-2 (fuse the alias variants and measure) is left,
-and step 015 is not done until it lands. Phase 2: 0 of 8.** Phase 3 (753 local levels + 77 DAOs) is out of
+**Phase 1: 26 of 37 steps done. Step 015 is COMPLETE as of 2026-10-20 — all six sub-steps
+(015a keyword search, 015b-1 ranking cost, 015b-2 RRF fusion, 015b-3 the measurement, 015c-1 the
+alias table, 015c-2 the alias measurement). Retrieval now works and has been measured honestly.
+Next is 016 (answer generation), then 017's 50+ question eval set, then the website. Phase 2: 0 of 8.**
+
+**What 015 settled, in one place.** Vector search is the default retrieval path: hit@5 **9/20** on the
+smoke set. The vector+keyword hybrid was built, measured and **not shipped** (7/20 — worse). Alias
+expansion over query variants is **directionally positive but unconfirmed** (10/20, precision@1 5→6,
+MRR 0.327→0.375), resting on a single rescued question at a sample size where one question moves a
+rate by 5 points. **No retrieval constant has been tuned**, deliberately: see 017b.
+
+**The developer's decision, 2026-10-20: stop tuning retrieval and build what a citizen sees.** Day 11
+of a one-month build had 26 of 35 Phase 1 steps done but **zero** of the 7 website steps, and the last
+four retrieval sub-steps bought about one question of measurable gain. Retrieval tuning is now a
+scheduled step (**017b**) that runs after the site is visible and **before 023 deploy**, when there
+will be a 50+ question eval set that can actually resolve a 2-point change. Phase 3 (753 local levels + 77 DAOs) is out of
 scope this month by decision, not by oversight.
 
 ## 013a and 013b are FINISHED, 2026-10-20
@@ -139,6 +150,57 @@ difficulty you have only assumed.
 **Also dropped: migration 003 (row level security).** It existed only because Supabase exposes
 `public` tables through a REST API that an anon key could write to. Neon exposes no such API, so the
 migration has no reason to exist. Choosing a host deleted a planned piece of work.
+
+## 015c-2 is FINISHED, 2026-10-20 — aliases help a little, and one of my own marks was wrong
+
+One RRF leg per alias variant (`vector:N`, plus `keyword:N` when enabled) through 015b-2's `fuse()`,
+three modes measured in one pass, and the 34 newly surfaced hits judged into
+`eval/verdicts/015c-model.json`. **Step 015 ends here.**
+
+| mode | hit@5 | precision@1 | MRR@5 |
+|---|---|---|---|
+| `vector` (baseline) | 9/20 | 5/20 | 0.327 |
+| **`alias_vector`** | **10/20** | **6/20** | **0.375** |
+| `alias_hybrid` | 10/20 | 5/20 | 0.331 |
+
+On the **11** questions that can differ from baseline (q07–q16, q18): 4/11 → **5/11** → 5/11. By
+language: `ne` 5/9 for all three modes (identical by construction); `rn` 2/5 → **3/5**; `en` 2/6 flat,
+and **English MRR slips 0.250 → 0.222**, so "loses nothing" is true of hit@5 and precision@1 and false
+of English MRR. Verdict coverage **100%** on all three modes. Suite 1608 passed / 1 skipped.
+
+**The correction, which is the most useful thing in this step.** The first result was **11/20, rescuing
+q08 and q09**. The planner had marked q08's `नेपाल-नागरिकता-नियमावली-२०६३` chunk 4 `r`, judged — like
+every mark — from **300 characters of a 1,914-character chunk**. The reviewer read the whole thing:
+the provision requires applying to the CDO **"संविधानसभाको निर्वाचन हुनुअगावै"**, before the
+Constituent Assembly election, a window that closed around **2008**. As today's answer to "how do I
+get a citizenship certificate" it would send a citizen down an expired route — worse than unhelpful in
+a project whose first rule is that a wrong answer costs a real person time and money. The mark was also
+**inconsistent with the planner's own scale**: chunks 0, 13 and 23 of the same question were `p` for
+equally related content. Downgraded to `p`, the gain fell from two questions to one. **An evaluation
+result is only as strong as its weakest judgement call, and a borderline label that happens to support
+the hypothesis under test deserves more scrutiny, not less.**
+
+**What is solid.** q09's rescue is real and was verified from the full chunk: the National ID
+department's own notice naming the **77 district and 42 area administration offices**, now at fused
+rank 1 (its date is OCR-garbled, so currency is unverified — a user needs a staleness caveat).
+The mechanism works: q08's keyword legs are `{keyword:0: 0, keyword:1: 30, keyword:2: 30}`. And the
+Devanagari guarantee held **mechanically** — all 10 single-variant questions have `alias_vector`'s
+top-5 identical to `vector`'s first five, in order, and the JSON build raises rather than writing if
+that ever fails.
+
+**Two caveats on reading these numbers.** 015b-2's agreement dominance still holds and is *stronger*
+with more legs (a chunk in two legs scores ≥ `2/90`, beating any single-leg chunk's `1/61`) — but the
+variants are **near-duplicates of one query**, so agreement between them is far weaker evidence than
+agreement between a vector leg and a keyword leg. More legs means more cheap agreement. And a
+**hypothesis, untested**: `alias_hybrid`'s `keyword:0` runs the Romanized original against a Devanagari
+corpus, returns 30 low-signal hits and carries the same weight as the good legs, which would explain
+losing q02. Dropping `keyword:0` for non-Devanagari queries would test it.
+
+**Settled from 015c-1's open question:** `office` fired on exactly one question (q09, the rescue) and
+`online` on one (q10); two of the 21 concepts never fired. Thin evidence either way — recorded, not
+acted on, and **no table tuning** was done.
+
+See [015c-2](learning/015c2-measuring-aliases.md).
 
 ## 015c-1 is FINISHED, 2026-10-20 — a vocabulary table that cannot drift into invention
 
@@ -1041,8 +1103,8 @@ target service for that site, on a host we never request.
 | Area | Done | Left |
 |---|---|---|
 | Setup (001–004) | 4 / 4 | — |
-| Crawling + processing (005–011) | 18 / 18 | — |
-| RAG (012–017) | 3 / 6 | 015 (015c only)–017 |
+| Crawling + processing (005–011) | 18 / 19 | 011c |
+| RAG (012–017b) | 4 / 7 | 016, 017, 017b |
 | Website (018–024) | 0 / 7 | all |
 | Phase 2 (025–032) | 0 / 8 | all |
 
@@ -1136,7 +1198,7 @@ learning note.
 - [x] 003 Embedding backend on Windows (CPU baseline; GPU deliberately deferred) — [note](learning/003-embedding-backend.md)
 - [x] 004 Local PostgreSQL + pgvector setup, documents/chunks schema — [note](learning/004-db-schema.md)
 
-### Crawling and processing — 14 / 16 done
+### Crawling and processing — 18 / 19 done
 - [x] 005 First Scrapy spider for one federal site, raw storage with crawl dates — [note](learning/005-first-spider.md) · [targets](crawl-targets.md)
 - [x] 005b Flight-payload URL discovery + page title hints — [note](learning/005b-crawler-discovery.md)
 - [x] 005c Asset-subdomain documents (the Acts and charter PDFs) — [note](learning/005c-asset-documents.md)
@@ -1169,9 +1231,10 @@ learning note.
   - [x] snapshots + `recover_coverage`, so a killed crawl still has a report; unknowns are `null`, never `0`/`false`
   - [x] 64 MB response cap (oversize is *recorded*, not silently dropped) and a per-run disk-backed `JOBDIR` with explicit-only resume
   - [x] `no_links_discovered`, so a site we could not reach is not reported as one we finished
-- [ ] 011b Crawl the 15 Phase 1 federal sites — **3½ done**, see the coverage line in Status
-  - [ ] re-crawl `nepalpolice` (hard kill is not resumable) and finish `moha` (~10%)
-  - [ ] `nepal.gov.np` needs its own discovery work: payload present (6 chunks, 5,542 chars) but **0 links**; content is behind client-side API calls, like 005b solved for the passport site
+- [x] 011b Crawl the 15 Phase 1 federal sites — **DONE 2026-10-17** by the re-crawl after the drive failure: `data/raw` came back larger than before (36,091 MB across 136,493 files) and **all 17 sites are processed end to end** through 010b. The "3½ done" line here was stale from before that re-crawl
+  - [x] ~~re-crawl `nepalpolice` (hard kill is not resumable) and finish `moha` (~10%)~~ — both done in the re-crawl
+  - [ ] **still open:** `nepal.gov.np` needs its own discovery work — payload present (6 chunks, 5,542 chars) but **0 links**; content sits behind client-side API calls, the problem 005b solved for the passport site
+  - [ ] **still open:** the depth limit, recorded in the 011b section as the one real coverage gap
   - [ ] save the CA intermediates for `immigration` + `election`, and check whether election's leaf expired on 2026-10-10 (no intermediate fixes an expired leaf)
   - [ ] 6 sites not yet started: `ird`, `ocr`, `dofe`, `mofa`, `nepalconsular`, `customs`
 - [ ] 011c `schema_version` is stuck at 1 across three report shapes — add one tested classifier in `crawl_report.py` so 012 and 006 cannot misread moha (which has `in_progress: None`) as unfinished
@@ -1182,7 +1245,7 @@ learning note.
   - [x] `--dry-run` prints the plan and launches nothing; `--only` limits to named domains
   - [x] defaults to running **every** lane: with a smaller pool the unlucky lanes hold no slot and crawl nothing, and heaviest-first means those would be `moha` and `nepalpolice`
 
-### RAG — 0 / 6 done
+### RAG — 4 / 7 done
 - [x] 012 Chunking — the first consumer of **both** `dedup/plan.json` and `metadata/tags.json`. **Done 2026-10-19:** 49,392 chunks from all 17 sites ([note](learning/012-chunking.md))
   - [x] skip every record with `include_in_chunking: false`, and refuse to run if `counts.reasons` holds `ocr_missing`, `preeti_missing` or `route_unknown`
   - [x] strip each record's `strip_block_shas` by calling **`dedup.remove_lines`** — satisfied by reusing `metadata_run.authoritative_texts()` whole, which is the same call 010b measured language on, so 012 added no second implementation that could drift
@@ -1216,7 +1279,7 @@ learning note.
     - [x] **a similarity score cannot detect "no source":** the true negative scored **0.5476** against an answerable question's **0.5401**, so 016's "I am not sure" rule must not be a threshold
     - [ ] **carried to 015:** the developer fills the 105 blank `- verdict:` lines and `expected_url_substrings`; that turns `eval/reports/014b-baseline.md` into the regression gate 015 must beat
     - [ ] **carried to its own step:** 1,935 chunks (5.3%) of annual/progress reports leaked past `rag/selection.py`'s `annual_report` rule
-- [ ] 015 Keyword search + hybrid with RRF — **015a, 015b-1, 015b-2 and 015b-3 all done 2026-10-20; only 015c left.** 015b-3 measured the hybrid and it is **not** better than vector-only (hit@5 9/20 → 7/20), so vector stays the default retrieval path
+- [x] 015 Keyword search + hybrid with RRF — **COMPLETE 2026-10-20, all six sub-steps.** The hybrid was measured and **not shipped** (9/20 → 7/20); alias expansion is directionally positive but unconfirmed (9/20 → 10/20 on one rescued question). Vector search remains the default retrieval path, and **no constant was tuned** — that is 017b's job, once 017 has enough questions to resolve a small change
   - [x] **015a keyword search + one shared normalisation. Done 2026-10-20** ([note](learning/015a-keyword-search.md)) — the `simple` config (Postgres has no Nepali stemmer); 009's joiner constraint finally honoured by one `normalise_for_search()` applied to documents *and* queries; OR default on coverage (20 of 21 questions vs AND's 9); `chunks.text` left byte-identical with a separate `text_search` column; 341.1 MB
     - [x] `pg_trgm` index still **not** created — nothing needs it yet, and the GIN index on the normalised column is what the measurements wanted
     - [x] ~~**carried to 015b:** the 0.24 s is `ts_rank` re-parsing `to_tsvector` per matching row~~ — **done in 015b-1** with a stored generated column; the capped candidate set was rejected (irreproducible top-k)
@@ -1243,9 +1306,14 @@ learning note.
     - [x] ~~q08 "returns 0 hits from both vector and keyword search"~~ — **that was wrong.** Its *vector* leg returns 5 hits (014b judged them); the *keyword* leg is empty, because no chunk contains the Latin spellings. Term selection works fine: four terms
     - [ ] **carried to 015c-2:** per-concept firing counts, to settle whether `office` (`कार्यालय`, 4,268 chunks) and `online` earn their place or just add IDF-less noise
     - [ ] **carried past the cleanup:** no Devanagari→English expansion yet — it would import exactly the English report/handbook noise 015b-3 measured into the 9 questions whose keyword leg already works
-  - [ ] **015c-2** feed the variants through 015b-2's `fuse()` as extra legs and measure against vector-only's **9/20** hit@5 — reporting variant-vector fusion **separately** from the keyword-inclusive version, since 015b-3 showed the keyword leg can poison a fused list; the planner judges the newly surfaced hits in between
+  - [x] **015c-2 fuse the variants and measure. Done 2026-10-20** ([note](learning/015c2-measuring-aliases.md)) — `variant_search()` builds one leg per variant; `alias_vector` **10/20** hit@5 / 6/20 p@1 / 0.375 MRR against vector's 9/20 / 5/20 / 0.327, and `alias_hybrid` 10/20 / 5/20 / 0.331. `rn` 2/5 → 3/5; `en` flat at 2/6 with MRR slipping 0.250 → 0.222; `ne` identical by construction. 100% verdict coverage
+    - [x] **a planner mark was corrected after review:** q08's citizenship-rules chunk 4 was marked `r` from a 300-character excerpt; the full 1,914 characters carry an expired "before the Constituent Assembly election" deadline, so it is `p`. The gain fell from two questions to one, and from 11/20 to 10/20
+    - [x] the Devanagari guarantee is **mechanical**, not hoped for: all 10 single-variant questions match baseline exactly, and the JSON build raises if they ever do not
+    - [ ] **carried to 017b:** the untested hypothesis that `keyword:0` (a Romanized query against a Devanagari corpus) is what costs `alias_hybrid` q02 — test by dropping it for non-Devanagari queries
+    - [ ] **carried to 017b:** variants are near-duplicates, so agreement between them is weak evidence; any constant sweep must account for that
 - [ ] 016 Answer generation with Gemini — citations with crawl dates, and "I don't know" when retrieval is weak or sources conflict
 - [ ] 017 Eval set (50+ real questions, including Romanized Nepali) + eval script, scoring retrieval separately from answer quality
+- [ ] **017b Retrieval tuning pass — SCHEDULED AFTER the site is visible (019–022) and BEFORE 023 deploy.** Deliberately not now: at 20 questions judged by one model, a 2-point change cannot be resolved, so tuning today would fit noise. Needs 017's 50+ questions first, and the corpus cleanup before that. Then, in one pass and on evidence: the `RRF_K` / `FUSE_FETCH` sweep (**chosen on one question split and confirmed on a held-out split**), the per-document cap 014b argued for, Devanagari→English alias expansion, dropping `keyword:0` for non-Devanagari queries, and whether alias expansion becomes the default (measure the hosted embedding cost first — **batching the variant embeddings into one call is the first thing to try**, since three serial calls on a free tier is the real objection)
 
 ### Website — 0 / 7 done
 - [ ] 018 FastAPI endpoints (search, ask, service, office) — JSON only
@@ -1253,7 +1321,9 @@ learning note.
 - [ ] 020 Service page template + the first curated services in `content/` (hand-written, human-verified before publishing)
 - [ ] 021 Ask box UI with sources, a cold-start loading state, and timeout handling
 - [ ] 022 Disclaimer on every page + report-wrong-info button on every page and answer
-- [ ] 023 Deploy — Vercel (frontend), Render (API), Supabase (DB), plus the separate query-embedding service
+> **017b (the retrieval tuning pass) must land before this step.**
+
+- [ ] 023 Deploy — Vercel (frontend), Render (API), **Neon** (DB — chosen over Supabase 2026-10-20), plus the separate query-embedding service. **The hosted DB is still on migration 003 and has never served a retrieval query:** it needs 003 + 004 and a reload, and `--target hosted` has never been run for 014a, 014b, 015a, 015b or 015c
 - [ ] 024 First real users + feedback fixes
 
 **Phase 1 is done when** 50+ federal questions are answered correctly with correct citations.
@@ -1309,7 +1379,74 @@ learning note.
 note files do exist in `docs/learning/`.)
 
 ## Decisions
-- **No transliterator or translator subsystem** (decided 2026-10-10). Romanized Nepali queries ("passport kasari banaune") are handled with what we already build: `bge-m3` directly if it proves good enough, otherwise a hand-curated alias table for the few hundred service terms, plus optional LLM query normalisation, fused through the RRF machinery from step 015 as extra query variants rather than replacing the query. Rejected because Romanized Nepali has no standard spelling, so rule-based conversion fails on exactly the messy queries that need help, and the existing Python libraries target names/addresses.
+
+Every standing decision, newest first. A decision lives here once it is settled; the step section
+that made it carries the evidence.
+
+### Process
+- **Stop tuning retrieval; build what a citizen sees** (2026-10-20). 016, then 017's eval set, then the
+  website. Retrieval tuning becomes step **017b**, gated before 023 deploy. Reason: day 11 of a
+  one-month build had 0 of 7 website steps done, and four retrieval sub-steps bought ~1 question.
+- **Work directly on `main`** — no step branches, no issues, no PRs (2026-10-10). Plan → code → test →
+  review → learning note all happen before the commit, so nothing lands unreviewed.
+- **Commits carry no attribution trailer** (developer's decision).
+- **Planner delegates; subagents implement** (`coder`, `tester`, `reviewer`, `learning-writer`). The
+  planner writes no implementation code, and sends work back with specific feedback rather than
+  rewriting it.
+
+### Retrieval
+- **Vector search is the default retrieval path** (2026-10-20, 015b-3). The vector+keyword hybrid was
+  built and measured at 7/20 against vector's 9/20, so it was **not shipped**. Nothing had defaulted to
+  it, so this is a finding rather than a revert. The fusion code stays, because alias variants need it.
+- **Fuse by rank position only, never by score** (015b-2). Cosine and `ts_rank` share no scale. Keyed on
+  `(source_url, chunk_index)`, never `chunks.id`, which renumbers on every reload. `RRF_K=60`,
+  `FUSE_FETCH=30`, unweighted, untuned.
+- **No transliterator or translator subsystem** (2026-10-10, delivered as 015c-1). Romanized Nepali has
+  no standard spelling, so rule-based conversion fails on exactly the messy queries that need help, and
+  the existing Python libraries target names and addresses. Instead: a hand-curated TOML alias table
+  whose **Devanagari spellings are all verified present in the corpus**, fused as extra query variants.
+- **Alias expansion is not the default yet** (2026-10-20, 015c-2). Directionally positive, one rescued
+  question, and each variant costs another hosted embedding call. Decided in 017b, after measuring
+  whether the variant embeddings can be batched into one request.
+- **No Devanagari→English alias expansion yet** (015c-1). It would import the English report and
+  consular-handbook noise 015b-3 measured into the 9 questions whose keyword leg already works.
+- **No per-document cap yet** (014b, re-deferred twice). Real problem — questions whose whole top-5 came
+  from one document — but adding it mid-measurement would confound the thing being measured. 017b.
+- **Keyword search uses the `simple` config with OR over content terms** (015a). Postgres has no Nepali
+  stemmer. OR beats AND on coverage (20 of 21 questions against 9). `pg_trgm` is still **not** created —
+  nothing needs it.
+- **Ranking reads a stored generated `tsvector`** (015b-1, migration 004). `ts_rank` had been re-parsing
+  every matching row, so the most common terms cost the most. 5.49 s → 0.58 s over the smoke set, with
+  byte-identical results.
+- **`chunks.text` stays byte-identical; matching uses a separate normalised column** (015a). Every answer
+  cites its source, so a citizen must see the government's own bytes, never ours.
+
+### Data and hosting
+- **The hosted database is Neon, not Supabase** (2026-10-20, 013c). 1 GB against 500 MB, and no 7-day
+  idle pause. Always the **direct** connection string, never `-pooler`: PgBouncer in transaction mode
+  drops session `SET`, so an index build would silently crawl at the 64 MB default.
+- **`office_name` holds the Nepali name; `office_name_en` was added ahead of the bilingual UI**
+  (2026-10-19), because adding a column after the hosted upload would mean rewriting 36,644 rows.
+- **Vectors are `halfvec(1024)`**; query embeddings come from a **separate small service**, because the
+  hosted API cannot load `bge-m3`. Documents and queries must always use the same model and revision.
+- **The corpus cleanup comes before the big eval set** (2026-10-20). 22 of the keyword leg's 95 top-5
+  slots are categories CLAUDE.md's own Skip rule excludes — tender notices, press releases,
+  annual/progress reports, firm name lists — and 21 of those 22 are irrelevant. Building 017's gate on
+  the dirty corpus would bake that distortion in.
+- **Phase 3 (753 local levels + 77 DAOs) is out of scope this month**, by decision, not oversight.
+
+### Evaluation honesty
+- **All relevance verdicts so far are model-judged and `human_verified: false`** (014b, 015b-3, 015c-2;
+  105 + 117 + 34 marks). Phase 1's gate needs the developer's own verification of a sample.
+- **Judge from the full chunk text, not an excerpt** (2026-10-20, 015c-2). Marking from 300 characters
+  of a 1,914-character chunk produced a wrong `r` that briefly carried the headline.
+- **An unjudged hit is `unknown`, never a miss** (015b-3). Against the verdict set as it then stood, 88%
+  of the keyword leg's top-5 slots were unjudged against 7% of vector's, so defaulting the missing label
+  would have manufactured the conclusion we already suspected. `eval/score.py` flags any affected number
+  INCOMPLETE.
+- **A test that cannot fail is not a test** (015b-2, 015c-1). Shown twice: a score-blindness test that
+  passed with `hit.score` wired into the sort key, and a typo'd TOML section that loaded an empty table
+  and raised nothing. Pin an invariant by watching the test fail.
 
 ## Next task when work resumes
 This section is append-only: each round's notes are kept, and superseded plans are marked rather than

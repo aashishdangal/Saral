@@ -225,3 +225,69 @@ def test_hybrid_search_smoke(ro_conn):
         assert isinstance(f, s.FusedHit)
         assert f.ranks and set(f.ranks) <= {"vector", "keyword"}
         assert fusion_key(f.hit) in union
+
+
+# --- alias variant search (step 015c-2): synthetic legs, no database ---------------------
+def _vhit(n):
+    import datetime
+
+    return s.Hit(n, 0.5, f"t{n}", f"https://a/{n}", None, datetime.date(2026, 1, 1),
+                 "office", None, "t", None, False, None, 0, None)
+
+
+def _patch_legs(monkeypatch, vector_by_vec, keyword_by_text):
+    """Replace the two DB calls: vector_search keyed on the vector's first value, keyword_search
+    on the variant text. variant_search then only exercises its own leg-building logic."""
+    calls = {"vector": [], "keyword": []}
+
+    def fake_vector(conn, vec, k, **kw):
+        calls["vector"].append((vec[0], k))
+        return vector_by_vec[vec[0]]
+
+    def fake_keyword(conn, query, k, **kw):
+        calls["keyword"].append((query, k))
+        return keyword_by_text.get(query, [])
+
+    monkeypatch.setattr(s, "vector_search", fake_vector)
+    monkeypatch.setattr(s, "keyword_search", fake_keyword)
+    return calls
+
+
+def test_variant_search_names_one_leg_per_variant_and_skips_empty_keyword_leg(monkeypatch):
+    calls = _patch_legs(
+        monkeypatch,
+        {0.0: [_vhit(1), _vhit(2)], 1.0: [_vhit(2), _vhit(3)]},
+        {"orig": [], "variant": [_vhit(3), _vhit(4)]},  # keyword:0 is empty -> skipped
+    )
+    fused = s.variant_search(None, "orig", 10, vecs={0: [0.0], 1: [1.0]}, include_keyword=True,
+                             variants=["orig", "variant"])
+    legs = {leg for f in fused for leg in f.ranks}
+    assert legs == {"vector:0", "vector:1", "keyword:1"}  # no keyword:0, nothing named "vector"
+    assert fused[0].hit.chunk_id == 2  # in both vector legs, so it leads
+    # every leg is fetched at max(fetch, k): 30 by default, not the final k
+    assert all(depth == 30 for _, depth in calls["vector"] + calls["keyword"])
+
+
+def test_variant_search_without_keyword_makes_no_keyword_legs(monkeypatch):
+    calls = _patch_legs(monkeypatch, {0.0: [_vhit(1)], 1.0: [_vhit(2)]}, {"orig": [_vhit(9)]})
+    fused = s.variant_search(None, "orig", 5, vecs={0: [0.0], 1: [1.0]}, include_keyword=False,
+                             variants=["orig", "v"])
+    assert {leg for f in fused for leg in f.ranks} == {"vector:0", "vector:1"}
+    assert calls["keyword"] == []
+
+
+def test_single_variant_equals_plain_vector_order(monkeypatch):
+    # the guarantee for already-Devanagari queries: one vector leg fuses to itself exactly
+    hits = [_vhit(n) for n in (5, 3, 9, 1)]
+    _patch_legs(monkeypatch, {0.0: hits}, {})
+    fused = s.variant_search(None, "q", 3, vecs={0: [0.0]}, include_keyword=False,
+                             variants=["q"])
+    assert [f.hit.chunk_id for f in fused] == [5, 3, 9]
+
+
+def test_variant_search_validates_k_and_vecs_indexes(monkeypatch):
+    _patch_legs(monkeypatch, {0.0: []}, {})
+    with pytest.raises(ValueError):
+        s.variant_search(None, "q", 0, vecs={0: [0.0]}, include_keyword=False, variants=["q"])
+    with pytest.raises(ValueError, match="outside"):
+        s.variant_search(None, "q", 3, vecs={2: [0.0]}, include_keyword=False, variants=["q"])
