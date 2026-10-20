@@ -23,9 +23,10 @@ Each step links to its learning note. The planner updates this file at the end o
 > already stood. **No longer empty since 2026-10-20:** 013b loaded it to 8,701 documents and
 > 36,644 chunks (308.6 MB).
 
-**Phase 1: 25 of 35 steps done — step 014 is complete; 015a (keyword search), 015b-1 (the ranking
-cost) and 015b-2 (RRF fusion) all landed 2026-10-20. 015b-3 (the four numbers) and 015c (the
-trilingual alias table) remain. Phase 2: 0 of 8.** Phase 3 (753 local levels + 77 DAOs) is out of
+**Phase 1: 25 of 35 steps done — step 014 is complete, and all of 015b landed 2026-10-20 (015a
+keyword search, 015b-1 ranking cost, 015b-2 RRF fusion, 015b-3 the measurement). 015b-3's answer was
+no — the hybrid is not better than vector-only, so vector stays the default. 015c (the trilingual
+alias table) remains. Phase 2: 0 of 8.** Phase 3 (753 local levels + 77 DAOs) is out of
 scope this month by decision, not by oversight.
 
 ## 013a and 013b are FINISHED, 2026-10-20
@@ -137,6 +138,70 @@ difficulty you have only assumed.
 **Also dropped: migration 003 (row level security).** It existed only because Supabase exposes
 `public` tables through a REST API that an anon key could write to. Neon exposes no such API, so the
 migration has no reason to exist. Choosing a host deleted a planned piece of work.
+
+## 015b-3 is FINISHED, 2026-10-20 — the measurement worked; the hybrid did not
+
+Split because judging sat in the middle: **3a** produced the raw record (both legs at depth 30, the
+fused top-5, per-question `overlap`, and every top-5 hit no verdict covered), **the planner judged
+those 117 hits**, then **3b** scored it. The step succeeded. The hypothesis did not survive it.
+
+| mode | hit@5 | precision@1 | MRR@5 |
+|---|---|---|---|
+| **vector** (baseline) | **9/20** | **5/20** | 0.327 |
+| keyword alone | 6/20 | 3/20 | 0.202 |
+| **fused** | **7/20** | 5/20 | 0.292 |
+
+Fusion lost **q02, q07, q14** and rescued **q01**. By language it never wins: `ne` 5/9 both, `rn` 2/5
+vector vs 1/5 fused, `en` 2/6 vs 1/6. Verdict coverage **100%** on all three modes, so no number
+rests on an unjudged hit. Suite 1563 passed / 1 skipped.
+
+**Agreement turned out not to mean relevance, and fusion threw away correct answers.** Of the 100
+fused top-5 slots, **66 are both-legs chunks and only 6 of those are relevant** (32 are `p`); 15 are
+keyword-only, of which **12 are `n` and 1 is `r`**. **7 chunks marked `r` that sat in vector's top 5
+are absent from the fused top 5** (q02, q03, q04, q07, q14 twice, q19). q14 is the clearest: its two
+relevant chunks were vector ranks **1 and 4** but keyword ranks **16 and 20**, and the agreement
+weighting dropped both. hit@5 by overlap group: 0 overlap (4 q) 2/4 vs 2/4; **1-4 overlap (5 q) 1/5
+vector vs 0/5 fused**; 5+ overlap (11 q) 6/11 vs 5/11.
+
+**`ts_rank` has no IDF, so common words win.** q09 ("rastriya parichaypatra ko lagi kun office jane
+parchha") returned a keyword leg made **entirely of procurement tender notices** — "office" is
+common and tender boilerplate repeats "Name of the Office:" — and three reached the fused top-5, one
+at **rank 1**. q18 matched `PVT. LTD.` across pages of recruitment-agency name lists. q19 pulled a
+customs bonded-warehouse form and an RTI request form into fused ranks 2 and 4. Keyword did win
+somewhere: **q10** ("PAN number online kasari banaune") gained three relevant chunks including the
+actual OTP registration flow, which vector had missed.
+
+**Part of the noise is a corpus problem we already committed to fixing.** 22 of the keyword leg's 95
+top-5 slots (23%) are categories CLAUDE.md's own **Skip** rule excludes — tender notices, press
+releases, annual/progress reports, firm name lists — and **21 of those 22 are `n`**. But over half
+the remaining `n` marks are *legitimate* documents ranked wrongly (a consular handbook for a driving
+licence question), which cleanup will not touch. New marks came out **r=7, p=37, n=73**, against
+014b's vector-only r=15, p=34, n=56 — relevant at **6% versus 14%**.
+
+**The sensitivity that bounds this finding.** The three lost questions are exactly where borderline
+`p`-vs-`r` calls decide the outcome. q07's only `r` is a **014b** mark (a Passport Brochure
+fee-by-mission list) that is a stretch as an answer to "passport kasari banaune"; had it been `p`,
+fused would be **8/20 against 9/20** rather than 7/20. **The direction survives every plausible flip;
+the size does not.** Both verdict sets are model-judged, not human-verified. A 20-question set judged
+by one model can show fusion is not clearly better — not by how much.
+
+**Decided:** vector stays the default (nothing shipped hybrid, so this is a finding, not a revert);
+the fusion code stays, because **015c needs it to fuse query *variants***, where both legs are
+vector-quality and the agreement bias helps instead of hurting; **no constant sweep** — at 20
+questions one question moves a rate 5 points, so tuning here fits noise, and 017's 50+ set is the
+place, picking on one split and confirming on a held-out one; no per-document cap yet.
+
+**Known gaps:** `hnsw.ef_search` is `max(40, 2k)`, so 014b's k=5 searched at 40 and this run's
+depth-30 fetch at 60 — 4 questions' vector top-5 (q09, q11, q17, q18) differ from the set 014b
+judged, though vector still reproduces 9/20 and 5/20 exactly. `eval/reports/015b-hybrid.json` is
+1.28 MB and committed because `015b-model.json` names it as `source_results`; at 017's 50+ questions
+drop `title`/`office_name`/`excerpt` from the two full-depth legs and keep excerpts only on the fused
+and `unjudged` lists. The verdict file's provenance records that marks were judged from 300
+characters while the committed JSON stores a 200-character excerpt, so the file cannot show
+everything the judge read. `_KEYWORD_SQL`'s `ORDER BY rank DESC, id` tie-break remains unstable
+across a reload, so these runs are not comparable across one.
+
+See [015b-3](learning/015b3-measuring-fusion.md).
 
 ## 015b-2 is FINISHED, 2026-10-20 — fusion by position, and a test that could not fail
 
@@ -1105,10 +1170,17 @@ learning note.
   - [x] **015b-2 RRF fusion. Done 2026-10-20** ([note](learning/015b2-rrf-fusion.md)) — `rag/fuse.py` with `RRF_K=60`, `FUSE_FETCH=30`, `fusion_key()` on `(source_url, chunk_index)`, frozen `FusedHit(hit, rrf_score, ranks)`; `hybrid_search()` and `--mode {vector,keyword,hybrid}`; suite **1550 passed / 1 skipped**; the degrade path verified at the CLI (stop-words-only query returns pure vector order, every hit `vector only`)
     - [x] the score-blindness invariant is pinned by tests that **fail under mutation** — the first version passed even with `hit.score` as the sort key
     - [x] a named mapping of legs instead of the positional `list[Hit]` this file first specified, so provenance survives into 015b-3
-    - [ ] **carried to 015b-3:** at these constants every both-legs chunk outranks every single-leg chunk (`2/90` > `1/61`), so fused hit@5 measures *agreement*; report per-question overlap size, and do not tune `RRF_K`/`FUSE_FETCH` before the numbers exist
-    - [ ] **carried to 015b-3:** `_KEYWORD_SQL`'s `ORDER BY rank DESC, id` tie-break is unstable across a reload (`chunks.id` renumbers), so fused runs are not comparable across one
+    - [x] ~~**carried to 015b-3:** fused hit@5 measures *agreement* at these constants~~ — **measured in 015b-3**: agreement does not mean relevance (6 `r` in 66 both-legs slots), and nothing was tuned
+    - [ ] **still carried:** `_KEYWORD_SQL`'s `ORDER BY rank DESC, id` tie-break is unstable across a reload (`chunks.id` renumbers), so fused runs are not comparable across one
     - [ ] **still deferred:** the per-document cap — one hybrid run put 3 of 5 hits on one host, but adding a cap now would confound 015b-3
-  - [ ] **015b-3** the four numbers: hit@5 for vector alone, keyword alone and fused over the same 21 questions against 014b's baseline (**9 of 20** with a relevant hit, precision@1 **5 of 20**), whether fusion regresses questions vector already answered, and how many fused top-5 chunks came **only** from the keyword leg — including whether a crude `ts_rank` poisons the fused list
+  - [x] **015b-3 the four numbers. Done 2026-10-20** ([note](learning/015b3-measuring-fusion.md)) — **the answer is no.** vector **9/20** hit@5 / 5/20 p@1 / 0.327 MRR; keyword 6/20 / 3/20 / 0.202; fused **7/20** / 5/20 / 0.292. Fusion lost q02/q07/q14, rescued q01, and never wins on any language split. 100% verdict coverage
+    - [x] **015b-3a** `--mode hybrid` writes the worksheet *and* a machine-readable record (both legs at depth 30, per-question `overlap`, single-leg counts, and every unjudged top-5 hit); refuses to overwrite either file without `--force`
+    - [x] **the planner judged the 117 newly surfaced hits** → `eval/verdicts/015b-model.json` (r=7, p=37, n=73; model-judged, **not** human-verified)
+    - [x] **015b-3b** `eval/score.py` joins results to verdicts on `(question_id, source_url, chunk_index)`, raises on a conflicting mark, and treats an unjudged hit as *unknown* rather than a miss — flagging any affected number INCOMPLETE
+    - [x] **yes, a crude `ts_rank` poisons the fused list:** q09's keyword leg is entirely procurement tender notices ("office" matched "Name of the Office:"), three of which reached the fused top-5, one at rank 1
+    - [ ] **carried to the cleanup step:** 22 of the keyword leg's 95 top-5 slots are CLAUDE.md **Skip** categories (tenders, press releases, annual reports, firm lists) and 21 of the 22 are `n` — but over half the other noise is legitimate documents ranked wrongly, which cleanup will not fix
+    - [ ] **carried to 017:** re-measure fusion after the cleanup, and only then consider a `RRF_K`/`FUSE_FETCH` sweep — chosen on one question split and confirmed on a held-out split
+    - [ ] **carried to 017:** trim `eval/reports/015b-hybrid.json` (1.28 MB now, ~3 MB at 50+ questions) by dropping `title`/`office_name`/`excerpt` from the full-depth legs
   - [ ] **015c** the trilingual alias table (passport / राहदानी / rahadani) as extra fused query variants — the only thing that can rescue q08, which returns 0 hits from both vector and keyword search
 - [ ] 016 Answer generation with Gemini — citations with crawl dates, and "I don't know" when retrieval is weak or sources conflict
 - [ ] 017 Eval set (50+ real questions, including Romanized Nepali) + eval script, scoring retrieval separately from answer quality
@@ -1168,6 +1240,7 @@ learning note.
 - [015a – Keyword search: normalise both sides, and time the ranking separately](learning/015a-keyword-search.md)
 - [015b-1 – The ranking cost: a stored tsvector, and proving the results did not change](learning/015b1-ranking-cost.md)
 - [015b-2 – RRF: fuse by position, and write a test that can fail](learning/015b2-rrf-fusion.md)
+- [015b-3 – Measuring fusion: the step that proved the feature should not ship](learning/015b3-measuring-fusion.md)
 
 (Also still missing from this index, noted earlier and not fixed yet: 011e, 011f and 011g, whose
 note files do exist in `docs/learning/`.)
@@ -1179,7 +1252,26 @@ note files do exist in `docs/learning/`.)
 This section is append-only: each round's notes are kept, and superseded plans are marked rather than
 deleted, so a wrong call stays visible next to the correction. The scannable checklist is at the top.
 
-**Recommended next (2026-10-20, after 015a landed): 015b, RRF fusion.** The developer's direction is
+**Recommended next (2026-10-20, after all of 015b landed): 015c, the alias table — and it is now the
+*only* remaining part of 015.** Vector search stays the default retrieval path, because 015b-3
+measured the hybrid and it is not better (9/20 → 7/20 hit@5). That is a finding, not a revert: no
+code shipped hybrid as a default.
+
+**015c is still worth doing, and 015b-3's data says why.** q08 returns an **empty keyword leg** — its
+terms select nothing at all — so it is untouchable by any amount of fusion tuning; only a
+trilingual alias table (passport / राहदानी / rahadani) can reach it. And 015c fuses alias **query
+variants** through 015b-2's existing machinery, where both legs are vector-quality: the
+agreement bias that hurt the vector+keyword hybrid is appropriate between variants of the same
+question. So 015c tests fusion in the setting it actually suits.
+
+**Then the corpus cleanup, which 015b-3 gave a sharper argument for.** 22 of the keyword leg's 95
+top-5 slots are documents CLAUDE.md's **Skip** rule already excludes (tender notices, press releases,
+annual/progress reports, firm name lists), and 21 of those 22 are irrelevant. That is on top of the
+4,426 Preeti-damaged and 1,935 annual-report chunks already queued. **Today's verdict on fusion was
+reached on a corpus that violates the project's own skip rules, so fusion deserves a re-measurement
+after the cleanup — before anyone tunes a constant.**
+
+**Superseded — Recommended next (2026-10-20, after 015a landed): 015b, RRF fusion.** The developer's direction is
 015 in full, then the corpus cleanup, and all three input languages must work (Romanized Nepali,
 Nepali, English). 015b does the fusion; 015c adds the alias table that makes the third language work.
 

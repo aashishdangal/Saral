@@ -174,3 +174,83 @@ def test_keyword_plan_guard_requires_the_gin_index():
     rr.check_keyword_plan("Bitmap Index Scan on idx_chunks_text_search_tsv")
     with pytest.raises(RuntimeError):
         rr.check_keyword_plan("Seq Scan on chunks")
+
+
+# --- hybrid mode (015b-3a) ------------------------------------------------------------
+def uhit(n):
+    """A hit identified by its (url, chunk_index) fusion key, as fusion and verdicts use it."""
+    return s.Hit(n, 0.5, f"text {n}", f"https://a/{n}", None, date(2026, 1, 1), "office", None,
+                 "t", None, False, None, 0, None)
+
+
+def hybrid_result(vector, keyword, k=3, qid="q01"):
+    from rag.fuse import fuse
+
+    fused = fuse({"vector": vector, "keyword": keyword}, limit=k)
+    return rr.HybridResult(question(id=qid), vector, keyword, fused, 0.0, 0.1, 0.2)
+
+
+def test_overlap_and_single_leg_counts_on_synthetic_legs():
+    vector = [uhit(1), uhit(2), uhit(3), uhit(4)]
+    keyword = [uhit(3), uhit(9), uhit(1)]
+    assert rr.overlap_count(vector, keyword) == 2  # chunks 1 and 3
+    # both-legs chunks (1, 3) first, then best single-leg: vector 2 (rank 2) vs keyword 9 (rank 2)
+    res = hybrid_result(vector, keyword, k=4)
+    counts = rr.single_leg_counts(res.fused)
+    assert counts["vector_only_in_fused_top_k"] + counts["keyword_only_in_fused_top_k"] == 2
+    assert counts["keyword_only_in_fused_top_k"] == 1
+    assert counts["vector_only_in_fused_top_k"] == 1
+
+
+def test_unjudged_detection_lists_only_unmarked_hits():
+    res = hybrid_result([uhit(1), uhit(2)], [], k=2)
+    marks = {("q01", "https://a/1", 0)}  # chunk 1 judged, chunk 2 not
+    found = rr.find_unjudged(res, 2, marks)
+    assert [(u["source_url"], u["chunk_index"]) for u in found] == [("https://a/2", 0)]
+    assert found[0]["found_in"] == ["vector", "fused"] and found[0]["excerpt"] == "text 2"
+    # a mark for a different question does not count
+    assert len(rr.find_unjudged(res, 2, {("q99", "https://a/1", 0)})) == 2
+
+
+def test_hybrid_json_has_required_keys_and_survives_empty_keyword_leg(tmp_path):
+    # a stop-words-only question: keyword leg is [], result is pure vector order
+    res = hybrid_result([uhit(1), uhit(2), uhit(3), uhit(4)], [], k=3)
+    data = rr.build_hybrid_json([res], 3, "local", rr.DEFAULT_QUESTIONS, set())
+    for key in ("date", "target", "k", "FUSE_FETCH", "RRF_K", "questions_file",
+                "embedding_model", "embedding_revision", "n_questions"):
+        assert key in data["provenance"]
+    assert data["provenance"]["n_questions"] == 1
+    q = data["questions"][0]
+    for key in ("id", "question", "lang", "service", "expect", "overlap", "vector", "keyword",
+                "fused", "keyword_only_in_fused_top_k", "vector_only_in_fused_top_k",
+                "unjudged_count"):
+        assert key in q
+    assert q["overlap"] == 0 and q["keyword"] == []
+    assert len(q["vector"]) == 4  # full leg kept, not cut to k
+    assert [h["source_url"] for h in q["fused"]] == ["https://a/1", "https://a/2", "https://a/3"]
+    assert all(set(h["ranks"]) == {"vector"} for h in q["fused"])
+    assert q["vector_only_in_fused_top_k"] == 3 and q["keyword_only_in_fused_top_k"] == 0
+    for key in ("rank", "source_url", "chunk_index", "office_name", "title", "is_ocr",
+                "excerpt", "rrf_score", "ranks"):
+        assert key in q["fused"][0]
+    assert "score" in q["vector"][0]
+    assert data["unjudged_total"] == 3 == q["unjudged_count"]
+
+
+def test_hybrid_defaults_to_the_015b_file_and_never_the_014b_one(tmp_path, capsys):
+    assert rr.HYBRID_OUT.name == "015b-hybrid.md" and rr.HYBRID_OUT != rr.DEFAULT_OUT
+    # explicitly aiming hybrid at the 014b worksheet is refused before any work happens
+    assert rr.main(["--mode", "hybrid", "--out", str(rr.DEFAULT_OUT)]) == 1
+    assert "never write" in capsys.readouterr().err
+
+
+def test_hybrid_refuses_to_overwrite_existing_report_or_json(tmp_path, capsys):
+    out = tmp_path / "h.md"
+    out.write_text("- verdict: relevant\n", encoding="utf-8")
+    assert rr.main(["--mode", "hybrid", "--out", str(out)]) == 1
+    assert "--force" in capsys.readouterr().err
+    assert out.read_text(encoding="utf-8") == "- verdict: relevant\n"
+    out.unlink()  # now only the JSON twin exists: still refused
+    (tmp_path / "h.json").write_text("{}", encoding="utf-8")
+    assert rr.main(["--mode", "hybrid", "--out", str(out)]) == 1
+    assert "h.json" in capsys.readouterr().err

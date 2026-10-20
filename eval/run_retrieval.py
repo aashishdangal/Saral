@@ -14,8 +14,11 @@ import json
 import sys
 import time
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 
+from rag.embeddings import MODEL_NAME, MODEL_REVISION
+from rag.fuse import FUSE_FETCH, RRF_K, FusedHit, fuse, fusion_key
 from rag.search import (
     KEYWORD_INDEX,
     QUERY_CACHE_PATH,
@@ -36,6 +39,9 @@ from rag.search import (
 ROOT = Path(__file__).resolve().parent
 DEFAULT_QUESTIONS = ROOT / "questions" / "smoke.jsonl"
 DEFAULT_OUT = ROOT / "reports" / "014b-baseline.md"
+# Hybrid mode has its OWN default so it can never land on the hand-annotated 014b worksheet.
+HYBRID_OUT = ROOT / "reports" / "015b-hybrid.md"
+VERDICTS_PATH = ROOT / "verdicts" / "014b-model.json"  # read-only input, never written
 REQUIRED = ("id", "question", "lang", "service", "expect", "expected_url_substrings")
 LANGS = {"ne", "rn", "en"}
 EXPECTS = {"answerable", "thin", "not-in-corpus"}
@@ -284,10 +290,13 @@ def run_keyword(questions: list[dict], k: int, target: str):
     return results, timing
 
 
-def run(questions: list[dict], k: int, target: str, exact: bool):
+def embed_questions(questions: list[dict]):
+    """Embed every question once, through the query-vector cache (shared by vector and hybrid).
+
+    Returns (vecs, t_embeds, backend, t_load). backend is None when every vector was cached,
+    in which case the 2.2 GB model is never loaded."""
     from rag.embed_run import VectorCache
 
-    t_start = time.perf_counter()
     cache = VectorCache(QUERY_CACHE_PATH)
     try:
         backend, t_load = None, 0.0
@@ -307,6 +316,12 @@ def run(questions: list[dict], k: int, target: str, exact: bool):
             t_embeds.append(time.perf_counter() - t0)
     finally:
         cache.close()
+    return vecs, t_embeds, backend, t_load
+
+
+def run(questions: list[dict], k: int, target: str, exact: bool):
+    t_start = time.perf_counter()
+    vecs, t_embeds, backend, t_load = embed_questions(questions)
 
     results = []
     with _connect(target) as conn:  # the URL is never printed
@@ -331,14 +346,192 @@ def run(questions: list[dict], k: int, target: str, exact: bool):
     return results, timing
 
 
+# --- hybrid mode (step 015b-3a) ---------------------------------------------------------
+# This section RECORDS what the three retrieval modes returned. It computes no quality metric
+# (no hit@k, no precision): scoring is 015b-3b's job, once the unjudged hits are judged.
+@dataclass
+class HybridResult:
+    q: dict
+    vector: list[Hit]  # full fetch depth, not cut to k
+    keyword: list[Hit]  # full fetch depth; [] when the question has only stop words
+    fused: list[FusedHit]  # at most k entries
+    t_embed: float
+    t_vector: float
+    t_keyword: float
+
+
+def overlap_count(vector: list[Hit], keyword: list[Hit]) -> int:
+    """Chunks (by fusion_key, never chunk_id) present in BOTH legs at full fetch depth.
+
+    This is data, not a metric: at RRF_K=60 / FUSE_FETCH=30 every both-legs chunk outranks
+    every single-leg chunk, so the fused top-k mostly states where the legs agree, and the
+    overlap count is what makes the fused numbers readable."""
+    return len({fusion_key(h) for h in vector} & {fusion_key(h) for h in keyword})
+
+
+def single_leg_counts(fused: list[FusedHit]) -> dict[str, int]:
+    """How many fused entries came from only the keyword / only the vector leg."""
+    return {
+        "keyword_only_in_fused_top_k": sum(set(f.ranks) == {"keyword"} for f in fused),
+        "vector_only_in_fused_top_k": sum(set(f.ranks) == {"vector"} for f in fused),
+    }
+
+
+def load_marks(path: Path = VERDICTS_PATH) -> set[tuple[str, str, int]]:
+    """Every (question_id, source_url, chunk_index) that already has a mark. Read-only."""
+    if not path.exists():
+        raise RuntimeError(f"verdict file not found: {path} (needed to list unjudged hits)")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return {
+        (qid, h["source_url"], h["chunk_index"])
+        for qid, entry in data["questions"].items()
+        for h in entry["hits"]
+        if h.get("mark")
+    }
+
+
+def _hit_record(rank: int, h: Hit) -> dict:
+    return {"rank": rank, "source_url": h.source_url, "chunk_index": h.chunk_index,
+            "office_name": h.office_name, "title": h.title, "is_ocr": h.is_ocr,
+            "excerpt": _excerpt(h.text, EXCERPT_CHARS)}
+
+
+def find_unjudged(res: HybridResult, k: int, marks: set[tuple[str, str, int]]) -> list[dict]:
+    """Chunks in any mode's top-k with no mark for this question, with where they were seen."""
+    qid = res.q["id"]
+    seen: dict[tuple[str, int], dict] = {}
+    tops = {"vector": res.vector[:k], "keyword": res.keyword[:k],
+            "fused": [f.hit for f in res.fused[:k]]}
+    for mode, hits in tops.items():
+        for h in hits:
+            key = fusion_key(h)
+            if (qid, *key) in marks:
+                continue
+            entry = seen.setdefault(key, {
+                "question_id": qid, "source_url": key[0], "chunk_index": key[1],
+                "found_in": [], "excerpt": _excerpt(h.text, EXCERPT_CHARS)})
+            entry["found_in"].append(mode)
+    return list(seen.values())
+
+
+def build_hybrid_json(results: list[HybridResult], k: int, target: str, questions_path: Path,
+                      marks: set[tuple[str, str, int]]) -> dict:
+    questions = []
+    unjudged: list[dict] = []
+    for r in results:
+        un = find_unjudged(r, k, marks)
+        unjudged += un
+        questions.append({
+            "id": r.q["id"], "question": r.q["question"], "lang": r.q["lang"],
+            "service": r.q["service"], "expect": r.q["expect"],
+            "overlap": overlap_count(r.vector, r.keyword),
+            **single_leg_counts(r.fused),
+            "timing_seconds": {"embed": round(r.t_embed, 4), "vector": round(r.t_vector, 4),
+                               "keyword": round(r.t_keyword, 4)},
+            "unjudged_count": len(un),
+            "vector": [{**_hit_record(i, h), "score": h.score}
+                       for i, h in enumerate(r.vector, 1)],
+            "keyword": [{**_hit_record(i, h), "score": h.score}
+                        for i, h in enumerate(r.keyword, 1)],
+            "fused": [{**_hit_record(i, f.hit), "rrf_score": f.rrf_score, "ranks": f.ranks}
+                      for i, f in enumerate(r.fused, 1)],
+        })
+    try:  # a repo-relative path keeps the file free of this machine's directory layout
+        shown = questions_path.resolve().relative_to(ROOT.parent).as_posix()
+    except ValueError:
+        shown = questions_path.as_posix()
+    return {
+        "provenance": {
+            "date": date.today().isoformat(), "target": target, "k": k,
+            "FUSE_FETCH": FUSE_FETCH, "RRF_K": RRF_K, "questions_file": shown,
+            "embedding_model": MODEL_NAME, "embedding_revision": MODEL_REVISION,
+            "n_questions": len(results),
+            "score_note": ("vector score = cosine similarity; keyword score = ts_rank; the two "
+                           "are not comparable. Fused order comes from rank position only."),
+        },
+        "unjudged_total": len(unjudged),
+        "unjudged": unjudged,
+        "questions": questions,
+    }
+
+
+def run_hybrid(questions: list[dict], k: int, target: str):
+    """One pass, one connection: vector leg, keyword leg and the fusion for every question.
+
+    Legs are fetched at max(FUSE_FETCH, k) (as hybrid_search does) and fused with the shared
+    fuse(): the fusion logic lives only in rag/fuse.py."""
+    t_start = time.perf_counter()
+    vecs, t_embeds, backend, t_load = embed_questions(questions)
+    fetch = max(FUSE_FETCH, k)
+    results = []
+    with _connect(target) as conn:  # the URL is never printed
+        if chunks_table_is_empty(conn):
+            raise RuntimeError("the chunks table is empty; nothing to measure")
+        # The keyword leg is live here, so a silent sequential scan must still fail the run.
+        for q in questions:
+            plan = explain_keyword(conn, q["question"], fetch)
+            if plan is not None:  # None: only stop words, nothing will be searched
+                check_keyword_plan(plan)
+                print("keyword-path plan check passed: " + _plan_line(plan, KEYWORD_INDEX))
+                break
+        for q, vec, t_embed in zip(questions, vecs, t_embeds):
+            t0 = time.perf_counter()
+            vector = vector_search(conn, vec, fetch)
+            t_vector = time.perf_counter() - t0
+            t0 = time.perf_counter()
+            keyword = keyword_search(conn, q["question"], fetch)
+            t_keyword = time.perf_counter() - t0
+            fused = fuse({"vector": vector, "keyword": keyword}, limit=k)
+            results.append(HybridResult(q, vector, keyword, fused, t_embed, t_vector, t_keyword))
+    timing = {"load": t_load, "cached": backend is None, "mode": "hybrid",
+              "total": time.perf_counter() - t_start}
+    return results, timing
+
+
+def render_hybrid_report(results: list[HybridResult], k: int, timing: dict) -> str:
+    out = [f"# 015b hybrid retrieval worksheet (k={k})", "",
+           (f"Constants: FUSE_FETCH={FUSE_FETCH}, RRF_K={RRF_K}. Machine-readable twin: "
+            "`015b-hybrid.json` (full legs, unjudged list)."), "",
+           ("Scores: the fused order comes from RANK POSITION only. A leg score in brackets "
+            "elsewhere is not shown here because vector scores are cosine similarity and "
+            "keyword scores are `ts_rank`; the two are not comparable. `rrf_score` is the only "
+            "ordering value, and `ranks` shows each leg's 1-based position (absent leg = not "
+            "returned by it)."), "",
+           ("This report computes no quality metric. At these constants every chunk found by "
+            "both legs outranks every single-leg chunk, so read the fused list together with "
+            "the overlap count."), "",
+           f"Timing: model load {load_label(timing)}; total {timing['total']:.2f}s.", ""]
+    for r in results:
+        q = r.q
+        counts = single_leg_counts(r.fused)
+        out += [f"## {q['id']}: {q['question']}", "",
+                f"- lang: {q['lang']} | service: {q['service']} | expect: {q['expect']}",
+                (f"- overlap (both legs, depth {max(FUSE_FETCH, k)}): "
+                 f"{overlap_count(r.vector, r.keyword)} | keyword-only in fused top-{k}: "
+                 f"{counts['keyword_only_in_fused_top_k']} | vector-only: "
+                 f"{counts['vector_only_in_fused_top_k']}"),
+                (f"- embed {r.t_embed:.3f}s | vector {r.t_vector:.3f}s | "
+                 f"keyword {r.t_keyword:.3f}s"), ""]
+        for rank, f in enumerate(r.fused, 1):
+            h = f.hit
+            ocr = " | OCR (text may be unreliable)" if h.is_ocr else ""
+            legs = ", ".join(f"{leg} {n}" for leg, n in f.ranks.items())
+            out += [f"{rank}. [rrf {f.rrf_score:.5f}; {legs}] {h.office_name} | {h.title}",
+                    f"   - {h.source_url} (chunk {h.chunk_index}) | crawled {h.crawl_date}{ocr}",
+                    f"   - {_excerpt(h.text, EXCERPT_CHARS)}",
+                    "   - verdict:", ""]
+    return "\n".join(out)
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="python -m eval.run_retrieval", description=__doc__)
-    p.add_argument("--mode", choices=["vector", "keyword"], default="vector",
-                   help="vector (default, unchanged) or keyword-only retrieval")
+    p.add_argument("--mode", choices=["vector", "keyword", "hybrid"], default="vector",
+                   help="vector (default, unchanged), keyword-only, or hybrid (all three lists)")
     p.add_argument("--k", type=int, default=5)
     p.add_argument("--target", choices=["local", "hosted"], default="local")
     p.add_argument("--questions", type=Path, default=DEFAULT_QUESTIONS)
-    p.add_argument("--out", type=Path, default=DEFAULT_OUT)
+    p.add_argument("--out", type=Path, default=None,
+                   help="report path (default: 014b baseline; 015b-hybrid.md in hybrid mode)")
     p.add_argument("--no-exact", action="store_true", help="skip the exact pass and recall")
     p.add_argument("--force", action="store_true", help="overwrite an existing report")
     args = p.parse_args(argv)
@@ -347,14 +540,26 @@ def main(argv: list[str] | None = None) -> int:
     # The report is a worksheet a person edits by hand (the `- verdict:` lines). A tool whose
     # output is meant to be annotated must not silently clobber those annotations, so refuse
     # up front (before the slow run) unless told to.
-    if args.out.exists() and not args.force:
-        print(f"error: {args.out} already exists and may hold hand-written verdicts. "
-              "Pass --force to overwrite it, or --out to write elsewhere.", file=sys.stderr)
+    hybrid = args.mode == "hybrid"
+    if args.out is None:
+        args.out = HYBRID_OUT if hybrid else DEFAULT_OUT
+    if hybrid and args.out.resolve() == DEFAULT_OUT.resolve():
+        # Even an explicit --out must not aim hybrid output at the hand-annotated worksheet.
+        print(f"error: hybrid mode must never write to {DEFAULT_OUT.name}.", file=sys.stderr)
         return 1
+    json_out = args.out.with_suffix(".json")
+    for target_file in ([args.out, json_out] if hybrid else [args.out]):
+        if target_file.exists() and not args.force:
+            print(f"error: {target_file} already exists and may hold hand-written verdicts. "
+                  "Pass --force to overwrite it, or --out to write elsewhere.", file=sys.stderr)
+            return 1
     try:
         check_k(args.k)
         questions = load_questions(args.questions)
-        if args.mode == "keyword":
+        marks = load_marks() if hybrid else set()
+        if hybrid:
+            results, timing = run_hybrid(questions, args.k, args.target)
+        elif args.mode == "keyword":
             results, timing = run_keyword(questions, args.k, args.target)
         else:
             results, timing = run(questions, args.k, args.target, not args.no_exact)
@@ -362,6 +567,18 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     args.out.parent.mkdir(parents=True, exist_ok=True)
+    if hybrid:
+        data = build_hybrid_json(results, args.k, args.target, args.questions, marks)
+        json_out.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n",
+                            encoding="utf-8")
+        args.out.write_text(render_hybrid_report(results, args.k, timing), encoding="utf-8")
+        print(f"wrote {args.out} and {json_out} | {len(results)} questions | "
+              f"model load {load_label(timing)} | total {timing['total']:.2f}s")
+        for qd in data["questions"]:
+            print(f"  {qd['id']}: overlap {qd['overlap']} | keyword-only {qd['keyword_only_in_fused_top_k']} "
+                  f"| vector-only {qd['vector_only_in_fused_top_k']} | unjudged {qd['unjudged_count']}")
+        print(f"unjudged total: {data['unjudged_total']}")
+        return 0
     args.out.write_text(render_report(results, args.k, timing), encoding="utf-8")
     s = summarize(results)
     print(f"wrote {args.out} | mean recall@{args.k} {_pct(s['mean_recall'])} | "
