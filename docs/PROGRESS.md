@@ -2,7 +2,7 @@
 
 Each step links to its learning note. The planner updates this file at the end of every step. Work goes straight onto `main` — no step branches, issues, or PRs (step 001 is the one exception, from before that decision). Steps can be split further when they turn out to be bigger than expected.
 
-## Status — updated 2026-10-20
+## Status — updated 2026-10-21
 
 > ### ⚠️ THE CRAWLED CORPUS NO LONGER EXISTS
 >
@@ -26,7 +26,10 @@ Each step links to its learning note. The planner updates this file at the end o
 **Phase 1: 26 of 37 steps done. Step 015 is COMPLETE as of 2026-10-20 — all six sub-steps
 (015a keyword search, 015b-1 ranking cost, 015b-2 RRF fusion, 015b-3 the measurement, 015c-1 the
 alias table, 015c-2 the alias measurement). Retrieval now works and has been measured honestly.
-Next is 016 (answer generation), then 017's 50+ question eval set, then the website. Phase 2: 0 of 8.**
+**016 is in progress:** 016a-1 (the query language classifier) is done as of 2026-10-21. The corpus
+cleanup — numbered **017a**, and long overdue a number — is being done next, out of sequence, at the
+developer's request; 016a-2 resumes after it. Then 017's 50+ question eval set, then the website.
+Phase 2: 0 of 8.**
 
 **What 015 settled, in one place.** Vector search is the default retrieval path: hit@5 **9/20** on the
 smoke set. The vector+keyword hybrid was built, measured and **not shipped** (7/20 — worse). Alias
@@ -150,6 +153,49 @@ difficulty you have only assumed.
 **Also dropped: migration 003 (row level security).** It existed only because Supabase exposes
 `public` tables through a REST API that an anon key could write to. Neon exposes no such API, so the
 migration has no reason to exist. Choosing a host deleted a planned piece of work.
+
+## 016a-1 is FINISHED, 2026-10-21 — the answer's language, settled before the model sees the question
+
+`rag/language.py` labels a query `ne` / `rn` / `en`, so 016's answer step is **told** the language
+instead of letting Gemini infer it. **Developer decision, 2026-10-21: `ne` -> Nepali, `rn` -> Nepali
+in Devanagari, `en` -> English.** CLAUDE.md's rule ("Romanized Nepali -> Nepali or English, matching
+the user") left the Romanized case open; it is now closed, because asking a model to transliterate
+Devanagari office names is how invented spellings of real offices get into answers.
+
+| | |
+|---|---|
+| gate | all **21/21** developer-assigned `lang` labels in `eval/questions/smoke.jsonl` (10 ne / 5 rn / 6 en) |
+| rule order | Devanagari share >= **0.5** -> ne; else an `rn` marker (14 function words, or an `aliases.toml` `rn` spelling matched as an `extract_terms` token sequence) -> rn; else en |
+| tests | 16 new; suite **1624 passed / 1 skipped** (1620 before); `ruff check` clean on both files |
+| mutation-tested | threshold -> 0.3 fails 1 test, -> 0.7 fails 1, an empty alias loader fails 3; the restored file passes 16 |
+
+**The 21/21 is partly circular, and the number should be read that way.** All five Romanized smoke
+questions are caught by function words, and that word set overlaps the very questions it is scored
+against. The alias-spelling path is covered only by unit tests. 017's real questions are the first
+honest test of the `rn` rule.
+
+**Three tests were added after review, because the first twelve survived mutation.** The threshold
+passed with 0.5 changed to 0.3, and the multi-word test (`my janma darta`) passed through the
+single-word alias `darta` without exercising sequence matching at all. That is the third time in this
+project, after 015b-2's sort key and 015c-1's empty TOML table: **a passing test shows the code
+agrees with the test, not that the test is able to fail.**
+
+**Why 0.5 and not `processing/metadata.py`'s 0.6:** that threshold judges whole documents of hundreds
+of words. A query is a handful, so one Latin word ("PAN", "passport") swings the share hard. The
+measured pair that pins it: `राहदानी passport` is 0.467 (en) and `राहदानीको passport` is 0.529 (ne).
+
+**Carried:**
+- `AliasTable` exposes no public accessor, so `_alias_rn_spellings()` reads the private `_concepts`.
+  Add `AliasTable.rn_spellings()` in 016a-2 if that step touches `aliases.py`.
+- `sulk` / `shulk` are `rn` spellings in `aliases.toml` and "sulk" is an English word — a latent
+  false positive. A data issue in the TOML, not a code bug.
+- **An unidentified test failed once in 12 full-suite runs**, on a run taking 107 s against a normal
+  ~50 s. Five dedicated re-runs did not reproduce it and the FAILED line was not captured. Suspected
+  timing-sensitive under load. Next time: `pytest -q -rfE`, and capture the name.
+- `tests/test_ocr.py:735` skips without tesseract, so the suite reads **1624 / 1** on a machine with
+  it and 1623 / 2 without. Not a regression — it explains a count mismatch between two runs.
+
+See [016a-1](learning/016a1-query-language.md).
 
 ## 015c-2 is FINISHED, 2026-10-20 — aliases help a little, and one of my own marks was wrong
 
@@ -1312,6 +1358,12 @@ learning note.
     - [ ] **carried to 017b:** the untested hypothesis that `keyword:0` (a Romanized query against a Devanagari corpus) is what costs `alias_hybrid` q02 — test by dropping it for non-Devanagari queries
     - [ ] **carried to 017b:** variants are near-duplicates, so agreement between them is weak evidence; any constant sweep must account for that
 - [ ] 016 Answer generation with Gemini — citations with crawl dates, and "I don't know" when retrieval is weak or sources conflict
+  - [x] **016a-1 the query language classifier. Done 2026-10-21** ([note](learning/016a1-query-language.md)) — `rag/language.py`, 21/21 on the smoke labels, mutation-tested from both sides of the 0.5 threshold; **developer decision: `rn` is answered in Devanagari Nepali**
+  - [ ] **016a-2 the prompt, the JSON contract and the grounding validator** — one call plus structural validation (developer decision 2026-10-21, to stay inside the free tier); the abstain rule must **not** be a score threshold (014b: true negative 0.5476 vs answerable 0.5401)
+  - [ ] **016b the CLI and the first live calls** — `python -m rag.ask`, plus the exponential backoff on `QUOTA_EXHAUSTED` that `rag/llm.py` still lacks despite CLAUDE.md requiring it; q21 must abstain
+  - [ ] **016c measure answer quality separately from retrieval** — gate: **zero ungrounded claims**
+  - [ ] built on plain `vector` retrieval, with `alias_vector` behind a flag (developer decision 2026-10-21): a 1-question gain must not become the default silently
+- [ ] **017a Corpus cleanup — IN PROGRESS 2026-10-21, out of sequence at the developer's request.** Finally numbered: this file called for it four separate times without ever giving it a number, which is how a step quietly does not happen. Tightens `rag/selection.py`'s `annual_report` rule and adds a document-level Preeti-damage rule at a **10%** cut, with service-signal documents **held back for developer review** rather than auto-dropped (developer decisions 2026-10-21)
 - [ ] 017 Eval set (50+ real questions, including Romanized Nepali) + eval script, scoring retrieval separately from answer quality
 - [ ] **017b Retrieval tuning pass — SCHEDULED AFTER the site is visible (019–022) and BEFORE 023 deploy.** Deliberately not now: at 20 questions judged by one model, a 2-point change cannot be resolved, so tuning today would fit noise. Needs 017's 50+ questions first, and the corpus cleanup before that. Then, in one pass and on evidence: the `RRF_K` / `FUSE_FETCH` sweep (**chosen on one question split and confirmed on a held-out split**), the per-document cap 014b argued for, Devanagari→English alias expansion, dropping `keyword:0` for non-Devanagari queries, and whether alias expansion becomes the default (measure the hosted embedding cost first — **batching the variant embeddings into one call is the first thing to try**, since three serial calls on a free tier is the real objection)
 
