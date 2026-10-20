@@ -1,0 +1,897 @@
+{
+  "provenance": {
+    "judged_by": "planner (model), 2026-10-20",
+    "human_verified": false,
+    "scale": {
+      "r": "helps answer the question",
+      "p": "related but does not answer it",
+      "n": "not relevant"
+    },
+    "key": "(source_url, chunk_index) - stable across a load_chunks reload, unlike chunks.id",
+    "note": "Phase 1's gate needs the developer's own verification; these are a first pass."
+  },
+  "questions": {
+    "q01": {
+      "question": "राष्ट्रिय परिचयपत्र बनाउन के के कागजात चाहिन्छ?",
+      "lang": "ne",
+      "expect": "answerable",
+      "hits": [
+        {
+          "rank": 1,
+          "source_url": "https://donidcr.gov.np/pages/abboyed-asked-questions--rational-identity-10",
+          "chunk_index": 0,
+          "similarity": 0.7772,
+          "mark": "p"
+        },
+        {
+          "rank": 2,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/Annual_2078_79_dfosnje.pdf",
+          "chunk_index": 438,
+          "similarity": 0.7732,
+          "mark": "n"
+        },
+        {
+          "rank": 3,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B5%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%B7%E0%A4%BF%E0%A4%95%20%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%97%E0%A4%A4%E0%A5%80%20%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%A4%E0%A4%BF%E0%A4%B5%E0%A5%87%E0%A4%A6%E0%A4%A8%20(%E0%A4%86.%E0%A4%B5.%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A6%E0%A5%A4%E0%A5%A6%E0%A5%AE%E0%A5%A7)dcb8a450-ef79-4fac-98c9-45d4677f10a7_c65m44y.pdf",
+          "chunk_index": 535,
+          "similarity": 0.7477,
+          "mark": "p"
+        },
+        {
+          "rank": 4,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/Annual_2078_79_dfosnje.pdf",
+          "chunk_index": 414,
+          "similarity": 0.7477,
+          "mark": "p"
+        },
+        {
+          "rank": 5,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B0%E0%A4%BE%E0%A4%B7%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AF%20%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%9A%E0%A4%AF%E0%A4%AA%E0%A4%A4%E0%A5%8D%E0%A4%B0%20%E0%A4%B0%E0%A4%A6%E0%A5%8D%E0%A4%A7%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A7%E0%A4%AE%E0%A4%BE_thf0vkl.pdf",
+          "chunk_index": 2,
+          "similarity": 0.738,
+          "mark": "n"
+        }
+      ]
+    },
+    "q02": {
+      "question": "नागरिकताको प्रमाणपत्र हराएमा के गर्नुपर्छ?",
+      "lang": "ne",
+      "expect": "answerable",
+      "hits": [
+        {
+          "rank": 1,
+          "source_url": "https://moha.gov.np/assets/2/%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%B2_%E0%A4%A8%E0%A4%BE%E0%A4%97%E0%A4%B0%E0%A4%BF%E0%A4%95%E0%A4%A4%E0%A4%BE_%E0%A4%A8%E0%A4%BF%E0%A4%AF%E0%A4%AE%E0%A4%BE%E0%A4%B5%E0%A4%B2%E0%A5%80_%E0%A5%A8%E0%A5%A6%E0%A5%AC%E0%A5%A9%281%29.pdf/file",
+          "chunk_index": 9,
+          "similarity": 0.703,
+          "mark": "p"
+        },
+        {
+          "rank": 2,
+          "source_url": "https://moha.gov.np/assets/2/%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%B2_%E0%A4%A8%E0%A4%BE%E0%A4%97%E0%A4%B0%E0%A4%BF%E0%A4%95%E0%A4%A4%E0%A4%BE_%E0%A4%A8%E0%A4%BF%E0%A4%AF%E0%A4%AE%E0%A4%BE%E0%A4%B5%E0%A4%B2%E0%A5%80_%E0%A5%A8%E0%A5%A6%E0%A5%AC%E0%A5%A9%281%29.pdf/file",
+          "chunk_index": 8,
+          "similarity": 0.6898,
+          "mark": "p"
+        },
+        {
+          "rank": 3,
+          "source_url": "https://giwmscdnone.gov.np/media/files/Citizen-Charter_pu61yxq.pdf",
+          "chunk_index": 2,
+          "similarity": 0.6644,
+          "mark": "r"
+        },
+        {
+          "rank": 4,
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/_9e7df32bc2.pdf",
+          "chunk_index": 11,
+          "similarity": 0.6621,
+          "mark": "n"
+        },
+        {
+          "rank": 5,
+          "source_url": "https://moha.gov.np/assets/2/%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%B2_%E0%A4%A8%E0%A4%BE%E0%A4%97%E0%A4%B0%E0%A4%BF%E0%A4%95%E0%A4%A4%E0%A4%BE_%E0%A4%A8%E0%A4%BF%E0%A4%AF%E0%A4%AE%E0%A4%BE%E0%A4%B5%E0%A4%B2%E0%A5%80_%E0%A5%A8%E0%A5%A6%E0%A5%AC%E0%A5%A9%281%29.pdf/file",
+          "chunk_index": 10,
+          "similarity": 0.6587,
+          "mark": "p"
+        }
+      ]
+    },
+    "q03": {
+      "question": "राहदानी बनाउन कति शुल्क लाग्छ?",
+      "lang": "ne",
+      "expect": "answerable",
+      "hits": [
+        {
+          "rank": 1,
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/Ll_LV_75m_Y_Mpj_Box1_Guw_Tql_FV_8h3vgw5_metac_G_Fzc3_Bvcn_Qt_Yn_Jv_Y2h1cm_Uuc_G_Rm_bf018aaf5a.pdf",
+          "chunk_index": 12,
+          "similarity": 0.7649,
+          "mark": "r"
+        },
+        {
+          "rank": 2,
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/Ll_LV_75m_Y_Mpj_Box1_Guw_Tql_FV_8h3vgw5_metac_G_Fzc3_Bvcn_Qt_Yn_Jv_Y2h1cm_Uuc_G_Rm_bf018aaf5a.pdf",
+          "chunk_index": 11,
+          "similarity": 0.7596,
+          "mark": "n"
+        },
+        {
+          "rank": 3,
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/2083_5_17_1f414175c3.pdf",
+          "chunk_index": 7,
+          "similarity": 0.7497,
+          "mark": "n"
+        },
+        {
+          "rank": 4,
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/_64d2d4ca93.pdf",
+          "chunk_index": 24,
+          "similarity": 0.7425,
+          "mark": "p"
+        },
+        {
+          "rank": 5,
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/2081_aa9800b22d.pdf",
+          "chunk_index": 3,
+          "similarity": 0.734,
+          "mark": "r"
+        }
+      ]
+    },
+    "q04": {
+      "question": "वैदेशिक रोजगारमा जान श्रम स्वीकृति कसरी लिने?",
+      "lang": "ne",
+      "expect": "answerable",
+      "hits": [
+        {
+          "rank": 1,
+          "source_url": "https://dofe.gov.np/pages/public-important",
+          "chunk_index": 0,
+          "similarity": 0.7379,
+          "mark": "r"
+        },
+        {
+          "rank": 2,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/website-live-automation_bwq95uf.pdf",
+          "chunk_index": 0,
+          "similarity": 0.7152,
+          "mark": "n"
+        },
+        {
+          "rank": 3,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/Document_2019010309550_9maqcnv.pdf",
+          "chunk_index": 25,
+          "similarity": 0.715,
+          "mark": "r"
+        },
+        {
+          "rank": 4,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/Image_012_3irr3r5.pdf",
+          "chunk_index": 0,
+          "similarity": 0.7138,
+          "mark": "p"
+        },
+        {
+          "rank": 5,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/notice-1-2082-12-27_4ga8hee.pdf",
+          "chunk_index": 0,
+          "similarity": 0.7137,
+          "mark": "n"
+        }
+      ]
+    },
+    "q05": {
+      "question": "सामाजिक सुरक्षा कोषमा योगदानकर्ता कसरी दर्ता हुने?",
+      "lang": "ne",
+      "expect": "answerable",
+      "hits": [
+        {
+          "rank": 1,
+          "source_url": "https://ssf.gov.np/videos",
+          "chunk_index": 0,
+          "similarity": 0.7333,
+          "mark": "p"
+        },
+        {
+          "rank": 2,
+          "source_url": "https://ssf.gov.np/images/news/17655918798529_%E0%A4%AF%E0%A5%8B%E0%A4%97%E0%A4%A6%E0%A4%BE%E0%A4%A8%E0%A4%AE%E0%A4%BE%20%E0%A4%86%E0%A4%A7%E0%A4%BE%E0%A4%B0%E0%A4%BF%E0%A4%A4%20%E0%A4%B8%E0%A4%BE%E0%A4%AE%E0%A4%BE%E0%A4%9C%E0%A4%BF%E0%A4%95%20%E0%A4%B8%E0%A5%81%E0%A4%B0%E0%A4%95%E0%A5%8D%E0%A4%B7%E0%A4%BE%20%E0%A4%90%E0%A4%A8,%20%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%AA.pdf",
+          "chunk_index": 19,
+          "similarity": 0.7277,
+          "mark": "r"
+        },
+        {
+          "rank": 3,
+          "source_url": "https://ssf.gov.np/images/news/16186699046542_newsletter-vol-4.pdf",
+          "chunk_index": 9,
+          "similarity": 0.718,
+          "mark": "n"
+        },
+        {
+          "rank": 4,
+          "source_url": "https://ssf.gov.np/images/news/16186699046542_newsletter-vol-4.pdf",
+          "chunk_index": 10,
+          "similarity": 0.712,
+          "mark": "p"
+        },
+        {
+          "rank": 5,
+          "source_url": "https://ssf.gov.np/images/news/16186730208783_contribution-based-ssf-rule-2075.pdf",
+          "chunk_index": 1,
+          "similarity": 0.7117,
+          "mark": "p"
+        }
+      ]
+    },
+    "q06": {
+      "question": "स्थायी लेखा नम्बर कसरी लिने?",
+      "lang": "ne",
+      "expect": "answerable",
+      "hits": [
+        {
+          "rank": 1,
+          "source_url": "https://ird.gov.np/faq/",
+          "chunk_index": 105,
+          "similarity": 0.7527,
+          "mark": "p"
+        },
+        {
+          "rank": 2,
+          "source_url": "https://ird.gov.np/faq/",
+          "chunk_index": 130,
+          "similarity": 0.7431,
+          "mark": "p"
+        },
+        {
+          "rank": 3,
+          "source_url": "https://ird.gov.np/faq/",
+          "chunk_index": 87,
+          "similarity": 0.7351,
+          "mark": "p"
+        },
+        {
+          "rank": 4,
+          "source_url": "https://ird.gov.np/faq/",
+          "chunk_index": 246,
+          "similarity": 0.7321,
+          "mark": "p"
+        },
+        {
+          "rank": 5,
+          "source_url": "https://ird.gov.np/faq/",
+          "chunk_index": 88,
+          "similarity": 0.722,
+          "mark": "n"
+        }
+      ]
+    },
+    "q07": {
+      "question": "passport kasari banaune",
+      "lang": "rn",
+      "expect": "answerable",
+      "hits": [
+        {
+          "rank": 1,
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/13_xlv20s9_cc8d8e6054.pdf",
+          "chunk_index": 24,
+          "similarity": 0.5401,
+          "mark": "p"
+        },
+        {
+          "rank": 2,
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/_3d4c0b22b2.pdf",
+          "chunk_index": 25,
+          "similarity": 0.5369,
+          "mark": "p"
+        },
+        {
+          "rank": 3,
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/13_xlv20s9_cc8d8e6054.pdf",
+          "chunk_index": 19,
+          "similarity": 0.5345,
+          "mark": "n"
+        },
+        {
+          "rank": 4,
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/Ll_LV_75m_Y_Mpj_Box1_Guw_Tql_FV_8h3vgw5_metac_G_Fzc3_Bvcn_Qt_Yn_Jv_Y2h1cm_Uuc_G_Rm_bf018aaf5a.pdf",
+          "chunk_index": 5,
+          "similarity": 0.5343,
+          "mark": "n"
+        },
+        {
+          "rank": 5,
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/Ll_LV_75m_Y_Mpj_Box1_Guw_Tql_FV_8h3vgw5_metac_G_Fzc3_Bvcn_Qt_Yn_Jv_Y2h1cm_Uuc_G_Rm_bf018aaf5a.pdf",
+          "chunk_index": 13,
+          "similarity": 0.5338,
+          "mark": "r"
+        }
+      ]
+    },
+    "q08": {
+      "question": "nagarikta pramanpatra kasari banaune",
+      "lang": "rn",
+      "expect": "answerable",
+      "hits": [
+        {
+          "rank": 1,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/Implementation%20Progress%20Report%20on%20Orders%20Issued%20by%20the%20Supreme%20Court%20in%20Disputes%20of%20Public%20Interest_mhb7o9f.pdf",
+          "chunk_index": 87,
+          "similarity": 0.4639,
+          "mark": "n"
+        },
+        {
+          "rank": 2,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/Implementation%20Progress%20Report%20on%20Orders%20Issued%20by%20the%20Supreme%20Court%20in%20Disputes%20of%20Public%20Interest_mhb7o9f.pdf",
+          "chunk_index": 230,
+          "similarity": 0.4585,
+          "mark": "n"
+        },
+        {
+          "rank": 3,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/Implementation%20Progress%20Report%20on%20Orders%20Issued%20by%20the%20Supreme%20Court%20in%20Disputes%20of%20Public%20Interest_mhb7o9f.pdf",
+          "chunk_index": 167,
+          "similarity": 0.4583,
+          "mark": "n"
+        },
+        {
+          "rank": 4,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/Report_hprat6w.pdf",
+          "chunk_index": 47,
+          "similarity": 0.4573,
+          "mark": "n"
+        },
+        {
+          "rank": 5,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/Report_hprat6w.pdf",
+          "chunk_index": 101,
+          "similarity": 0.4537,
+          "mark": "n"
+        }
+      ]
+    },
+    "q09": {
+      "question": "rastriya parichaypatra ko lagi kun office jane parchha",
+      "lang": "rn",
+      "expect": "answerable",
+      "hits": [
+        {
+          "rank": 1,
+          "source_url": "https://ird.gov.np/office/inlandrevenueofficekoteshwor/our-team-detail/194147/",
+          "chunk_index": 0,
+          "similarity": 0.5055,
+          "mark": "n"
+        },
+        {
+          "rank": 2,
+          "source_url": "https://ird.gov.np/office/inlandrevenueofficebhairahawa/our-team-detail/13378/",
+          "chunk_index": 0,
+          "similarity": 0.5,
+          "mark": "n"
+        },
+        {
+          "rank": 3,
+          "source_url": "https://ird.gov.np/office/inlandrevenueofficelalitpur1/our-team-detail/194124/",
+          "chunk_index": 0,
+          "similarity": 0.4806,
+          "mark": "n"
+        },
+        {
+          "rank": 4,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/2049289650_e9bgboj.pdf",
+          "chunk_index": 21,
+          "similarity": 0.4757,
+          "mark": "n"
+        },
+        {
+          "rank": 5,
+          "source_url": "https://ird.gov.np/office/inlandrevenueofficelalitpur1/our-team-detail/194115/",
+          "chunk_index": 0,
+          "similarity": 0.4746,
+          "mark": "n"
+        }
+      ]
+    },
+    "q10": {
+      "question": "PAN number online kasari banaune",
+      "lang": "rn",
+      "expect": "answerable",
+      "hits": [
+        {
+          "rank": 1,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/Image_013_merged%20(1)_qfknavj.pdf",
+          "chunk_index": 2,
+          "similarity": 0.5148,
+          "mark": "r"
+        },
+        {
+          "rank": 2,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B8%E0%A5%82%E0%A4%9A%E0%A4%A8%E0%A4%BE%20%E0%A5%AB%E0%A5%A4%E0%A5%A8%E0%A5%AB_4jvxrgr.pdf",
+          "chunk_index": 2,
+          "similarity": 0.5143,
+          "mark": "r"
+        },
+        {
+          "rank": 3,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B8%E0%A5%82%E0%A4%9A%E0%A4%A8%E0%A4%BE%20%E0%A5%AB%E0%A5%A4%E0%A5%A8%E0%A5%AB_4jvxrgr.pdf",
+          "chunk_index": 4,
+          "similarity": 0.513,
+          "mark": "n"
+        },
+        {
+          "rank": 4,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/G2G_zf9mwbv.pdf",
+          "chunk_index": 6,
+          "similarity": 0.5122,
+          "mark": "p"
+        },
+        {
+          "rank": 5,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B8%E0%A5%8D%E0%A4%B5%E0%A4%BE%E0%A4%B8%E0%A5%8D%E0%A4%A5%E0%A5%8D%E0%A4%AF%20%E0%A4%AA%E0%A4%B0%E0%A5%80%E0%A4%95%E0%A5%8D%E0%A4%B7%E0%A4%A3%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A7%E0%A5%80%20%E0%A4%B8%E0%A5%82%E0%A4%9A%E0%A4%A8%E0%A4%BE%20(%E0%A4%87%E0%A4%9C%E0%A4%B0%E0%A4%BE%E0%A4%AF%E0%A4%B2%20%E0%A4%B6%E0%A4%BE%E0%A4%96%E0%A4%BE)%202082-09-16_ogdukgg.pdf",
+          "chunk_index": 4,
+          "similarity": 0.5111,
+          "mark": "p"
+        }
+      ]
+    },
+    "q11": {
+      "question": "foreign employment ko labour permit kati din ma aauchha",
+      "lang": "rn",
+      "expect": "answerable",
+      "hits": [
+        {
+          "rank": 1,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/Image_009_eofvoo5.pdf",
+          "chunk_index": 0,
+          "similarity": 0.6265,
+          "mark": "n"
+        },
+        {
+          "rank": 2,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/Document_2019010309550_9maqcnv.pdf",
+          "chunk_index": 25,
+          "similarity": 0.6245,
+          "mark": "p"
+        },
+        {
+          "rank": 3,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/Document_2019010309160_pzs8oqq.pdf",
+          "chunk_index": 52,
+          "similarity": 0.6174,
+          "mark": "p"
+        },
+        {
+          "rank": 4,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%95%E0%A4%B0%E0%A4%BE%E0%A4%B0%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%9D%E0%A5%8C%E0%A4%A4%E0%A4%BE%20%E0%A4%97%E0%A4%B0%E0%A5%8D%E0%A4%A8%20%E0%A4%86%E0%A4%89%E0%A4%A8%E0%A5%87%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A7%E0%A5%80%20%E0%A4%B8%E0%A5%82%E0%A4%9A%E0%A4%A8%E0%A4%BE%20(%E0%A4%87%E0%A4%9C%E0%A4%B0%E0%A4%BE%E0%A4%AF%E0%A4%B2%20%E0%A4%B6%E0%A4%BE%E0%A4%96%E0%A4%BE)%20%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A8-%E0%A5%A7%E0%A5%A6-%E0%A5%A7%E0%A5%AF_d0a8sgu.pdf",
+          "chunk_index": 2,
+          "similarity": 0.6144,
+          "mark": "p"
+        },
+        {
+          "rank": 5,
+          "source_url": "https://ssf.gov.np/images/news/16430171669623_labor-act-2074.pdf",
+          "chunk_index": 10,
+          "similarity": 0.614,
+          "mark": "p"
+        }
+      ]
+    },
+    "q12": {
+      "question": "What documents are required for a Nepali passport?",
+      "lang": "en",
+      "expect": "answerable",
+      "hits": [
+        {
+          "rank": 1,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B0%E0%A4%BE%E0%A4%B7%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AF%20%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%9A%E0%A4%AF%E0%A4%AA%E0%A4%A4%E0%A5%8D%E0%A4%B0%20%E0%A4%A4%E0%A4%A5%E0%A4%BE%20%E0%A4%AA%E0%A4%9E%E0%A5%8D%E0%A4%9C%E0%A5%80%E0%A4%95%E0%A4%B0%E0%A4%A3%20%E0%A4%A8%E0%A4%BF%E0%A4%AF%E0%A4%AE%E0%A4%BE%E0%A4%B5%E0%A4%B2%E0%A5%80%2C%20%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%AD_kjkozd5.pdf",
+          "chunk_index": 98,
+          "similarity": 0.7753,
+          "mark": "n"
+        },
+        {
+          "rank": 2,
+          "source_url": "https://giwmscdnone.gov.np/media/files/Protocol%20and%20Consular%20Handbook-2024%20(1)_7fgiprz_inecjqi.pdf",
+          "chunk_index": 17,
+          "similarity": 0.6963,
+          "mark": "n"
+        },
+        {
+          "rank": 3,
+          "source_url": "https://immigration.gov.np/visa-fees-and-documents",
+          "chunk_index": 1,
+          "similarity": 0.692,
+          "mark": "n"
+        },
+        {
+          "rank": 4,
+          "source_url": "https://giwmscdnone.gov.np/media/files/Protocol%20and%20Consular%20Handbook-2024%20(1)_7fgiprz_inecjqi.pdf",
+          "chunk_index": 21,
+          "similarity": 0.689,
+          "mark": "n"
+        },
+        {
+          "rank": 5,
+          "source_url": "https://immigration.gov.np/visa-fees-and-documents",
+          "chunk_index": 0,
+          "similarity": 0.6819,
+          "mark": "n"
+        }
+      ]
+    },
+    "q13": {
+      "question": "How do I register as a contributor to the Social Security Fund?",
+      "lang": "en",
+      "expect": "answerable",
+      "hits": [
+        {
+          "rank": 1,
+          "source_url": "https://ssf.gov.np/images/news/16186699046542_newsletter-vol-4.pdf",
+          "chunk_index": 10,
+          "similarity": 0.6958,
+          "mark": "p"
+        },
+        {
+          "rank": 2,
+          "source_url": "https://ssf.gov.np/images/news/16775525458657_retirement_withdraw_process.pdf",
+          "chunk_index": 0,
+          "similarity": 0.6817,
+          "mark": "n"
+        },
+        {
+          "rank": 3,
+          "source_url": "https://ssf.gov.np/images/news/16186699046542_newsletter-vol-4.pdf",
+          "chunk_index": 9,
+          "similarity": 0.6763,
+          "mark": "n"
+        },
+        {
+          "rank": 4,
+          "source_url": "https://ssf.gov.np/images/news/16775525458657_retirement_withdraw_process.pdf",
+          "chunk_index": 1,
+          "similarity": 0.6688,
+          "mark": "n"
+        },
+        {
+          "rank": 5,
+          "source_url": "https://ssf.gov.np/videos",
+          "chunk_index": 0,
+          "similarity": 0.6598,
+          "mark": "p"
+        }
+      ]
+    },
+    "q14": {
+      "question": "What is the visa fee for tourists entering Nepal?",
+      "lang": "en",
+      "expect": "answerable",
+      "hits": [
+        {
+          "rank": 1,
+          "source_url": "https://immigration.gov.np/visa-information",
+          "chunk_index": 1,
+          "similarity": 0.7313,
+          "mark": "r"
+        },
+        {
+          "rank": 2,
+          "source_url": "https://immigration.gov.np/eta-visa-nepal",
+          "chunk_index": 1,
+          "similarity": 0.7258,
+          "mark": "p"
+        },
+        {
+          "rank": 3,
+          "source_url": "https://immigration.gov.np/visa-information",
+          "chunk_index": 2,
+          "similarity": 0.6977,
+          "mark": "n"
+        },
+        {
+          "rank": 4,
+          "source_url": "https://immigration.gov.np/visa-fees-and-documents",
+          "chunk_index": 0,
+          "similarity": 0.6934,
+          "mark": "r"
+        },
+        {
+          "rank": 5,
+          "source_url": "https://immigration.gov.np/eta-visa-nepal",
+          "chunk_index": 2,
+          "similarity": 0.6889,
+          "mark": "p"
+        }
+      ]
+    },
+    "q15": {
+      "question": "Where do I apply for a driving licence in Nepal?",
+      "lang": "en",
+      "expect": "thin",
+      "hits": [
+        {
+          "rank": 1,
+          "source_url": "https://giwmscdnone.gov.np/media/files/Category%20AK%202082-83%20English%20(1)_jfsw4vq.pdf",
+          "chunk_index": 24,
+          "similarity": 0.7245,
+          "mark": "n"
+        },
+        {
+          "rank": 2,
+          "source_url": "https://giwmscdnone.gov.np/media/files/Protocol%20and%20Consular%20Handbook-2024%20(1)_7fgiprz_inecjqi.pdf",
+          "chunk_index": 36,
+          "similarity": 0.6777,
+          "mark": "r"
+        },
+        {
+          "rank": 3,
+          "source_url": "https://mofa.gov.np/pages/contact-office--birgunj-14",
+          "chunk_index": 1,
+          "similarity": 0.6769,
+          "mark": "n"
+        },
+        {
+          "rank": 4,
+          "source_url": "https://giwmscdnone.gov.np/media/files/Category%20AK%202082-83%20English%20(1)_jfsw4vq.pdf",
+          "chunk_index": 23,
+          "similarity": 0.6613,
+          "mark": "n"
+        },
+        {
+          "rank": 5,
+          "source_url": "https://giwmscdnone.gov.np/media/files/Category%20AK%202082-83%20English%20(1)_jfsw4vq.pdf",
+          "chunk_index": 1,
+          "similarity": 0.6347,
+          "mark": "n"
+        }
+      ]
+    },
+    "q16": {
+      "question": "What does the Inland Revenue Department's citizen charter contain?",
+      "lang": "en",
+      "expect": "thin",
+      "hits": [
+        {
+          "rank": 1,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/2_gsy5n4f.pdf",
+          "chunk_index": 22,
+          "similarity": 0.5564,
+          "mark": "n"
+        },
+        {
+          "rank": 2,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/3_rxb15mu.pdf",
+          "chunk_index": 3,
+          "similarity": 0.5494,
+          "mark": "n"
+        },
+        {
+          "rank": 3,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/2_gsy5n4f.pdf",
+          "chunk_index": 18,
+          "similarity": 0.5466,
+          "mark": "n"
+        },
+        {
+          "rank": 4,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/2_gsy5n4f.pdf",
+          "chunk_index": 11,
+          "similarity": 0.5456,
+          "mark": "n"
+        },
+        {
+          "rank": 5,
+          "source_url": "https://ird.gov.np/content/13668/taxpayer-service-and-registration/",
+          "chunk_index": 0,
+          "similarity": 0.5442,
+          "mark": "p"
+        }
+      ]
+    },
+    "q17": {
+      "question": "भन्सार महसुल दर कति छ?",
+      "lang": "ne",
+      "expect": "answerable",
+      "hits": [
+        {
+          "rank": 1,
+          "source_url": "https://giwmscdnone.gov.np/media/files/%E0%A4%8F%E0%A4%95%E0%A5%80%E0%A4%95%E0%A5%83%E0%A4%A4%20%E0%A4%AD%E0%A4%A8%E0%A5%8D%E0%A4%B8%E0%A4%BE%E0%A4%B0%20%E0%A4%AE%E0%A4%B9%E0%A4%B8%E0%A5%81%E0%A4%B2%20%E0%A4%A6%E0%A4%B0%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A6%E0%A5%80%20%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A9%E0%A5%A4%E0%A5%A6%E0%A5%AE%E0%A5%AA_qv4xx54.pdf",
+          "chunk_index": 1090,
+          "similarity": 0.7288,
+          "mark": "p"
+        },
+        {
+          "rank": 2,
+          "source_url": "https://giwmscdnone.gov.np/media/files/%E0%A4%8F%E0%A4%95%E0%A5%80%E0%A4%95%E0%A5%83%E0%A4%A4%20%E0%A4%AD%E0%A4%A8%E0%A5%8D%E0%A4%B8%E0%A4%BE%E0%A4%B0%20%E0%A4%AE%E0%A4%B9%E0%A4%B8%E0%A5%81%E0%A4%B2%20%E0%A4%A6%E0%A4%B0%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A6%E0%A5%80%20%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A9%E0%A5%A4%E0%A5%A6%E0%A5%AE%E0%A5%AA_qv4xx54.pdf",
+          "chunk_index": 820,
+          "similarity": 0.7255,
+          "mark": "n"
+        },
+        {
+          "rank": 3,
+          "source_url": "https://giwmscdnone.gov.np/media/files/%E0%A4%8F%E0%A4%95%E0%A5%80%E0%A4%95%E0%A5%83%E0%A4%A4%20%E0%A4%AD%E0%A4%A8%E0%A5%8D%E0%A4%B8%E0%A4%BE%E0%A4%B0%20%E0%A4%AE%E0%A4%B9%E0%A4%B8%E0%A5%81%E0%A4%B2%20%E0%A4%A6%E0%A4%B0%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A6%E0%A5%80%20%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A9%E0%A5%A4%E0%A5%A6%E0%A5%AE%E0%A5%AA_qv4xx54.pdf",
+          "chunk_index": 1065,
+          "similarity": 0.7239,
+          "mark": "n"
+        },
+        {
+          "rank": 4,
+          "source_url": "https://giwmscdnone.gov.np/media/files/%E0%A4%8F%E0%A4%95%E0%A5%80%E0%A4%95%E0%A5%83%E0%A4%A4%20%E0%A4%AD%E0%A4%A8%E0%A5%8D%E0%A4%B8%E0%A4%BE%E0%A4%B0%20%E0%A4%AE%E0%A4%B9%E0%A4%B8%E0%A5%81%E0%A4%B2%20%E0%A4%A6%E0%A4%B0%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A6%E0%A5%80%20%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A9%E0%A5%A4%E0%A5%A6%E0%A5%AE%E0%A5%AA_qv4xx54.pdf",
+          "chunk_index": 131,
+          "similarity": 0.72,
+          "mark": "p"
+        },
+        {
+          "rank": 5,
+          "source_url": "https://giwmscdnone.gov.np/media/files/%E0%A4%8F%E0%A4%95%E0%A5%80%E0%A4%95%E0%A5%83%E0%A4%A4%20%E0%A4%AD%E0%A4%A8%E0%A5%8D%E0%A4%B8%E0%A4%BE%E0%A4%B0%20%E0%A4%AE%E0%A4%B9%E0%A4%B8%E0%A5%81%E0%A4%B2%20%E0%A4%A6%E0%A4%B0%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A6%E0%A5%80%20%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A9%E0%A5%A4%E0%A5%A6%E0%A5%AE%E0%A5%AA_qv4xx54.pdf",
+          "chunk_index": 1260,
+          "similarity": 0.7194,
+          "mark": "n"
+        }
+      ]
+    },
+    "q18": {
+      "question": "How do I register a private limited company in Nepal?",
+      "lang": "en",
+      "expect": "thin",
+      "hits": [
+        {
+          "rank": 1,
+          "source_url": "https://immigration.gov.np/download-notice-file/Notices-202605082106078473.pdf",
+          "chunk_index": 32,
+          "similarity": 0.6122,
+          "mark": "n"
+        },
+        {
+          "rank": 2,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/DOC1a0_lstm0vc.pdf",
+          "chunk_index": 0,
+          "similarity": 0.5995,
+          "mark": "n"
+        },
+        {
+          "rank": 3,
+          "source_url": "https://moha.gov.np/assets/2/Directive_on_Targeted_Financial_Sanctions_on_Terrorist_Financing_Proliferation_Financing_December_2025%281%29.pdf/file",
+          "chunk_index": 128,
+          "similarity": 0.5992,
+          "mark": "n"
+        },
+        {
+          "rank": 4,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/The%20Foreign%20Employment%20Rules%202064%20(2008)_rssdsda.pdf",
+          "chunk_index": 23,
+          "similarity": 0.5953,
+          "mark": "n"
+        },
+        {
+          "rank": 5,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/The%20Foreign%20Employment%20Rules%202064%20(2008)_rssdsda.pdf",
+          "chunk_index": 16,
+          "similarity": 0.5884,
+          "mark": "n"
+        }
+      ]
+    },
+    "q19": {
+      "question": "मेरो नगरपालिकामा जन्मदर्ता कसरी गर्ने?",
+      "lang": "ne",
+      "expect": "answerable",
+      "hits": [
+        {
+          "rank": 1,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%9C%E0%A4%A8%E0%A5%8D%E0%A4%AE%20%E0%A4%A6%E0%A4%B0%E0%A5%8D%E0%A4%A4%E0%A4%BE%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A7%E0%A4%AE%E0%A4%BE_2kaczap.pdf",
+          "chunk_index": 0,
+          "similarity": 0.651,
+          "mark": "r"
+        },
+        {
+          "rank": 2,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%A4%E0%A5%8D%E0%A4%B0_sxhug8d.pdf",
+          "chunk_index": 11,
+          "similarity": 0.644,
+          "mark": "r"
+        },
+        {
+          "rank": 3,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%A4%E0%A5%8D%E0%A4%B0_sxhug8d.pdf",
+          "chunk_index": 12,
+          "similarity": 0.6308,
+          "mark": "p"
+        },
+        {
+          "rank": 4,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/Annual_2079_80_fu5qvhn.pdf",
+          "chunk_index": 393,
+          "similarity": 0.629,
+          "mark": "r"
+        },
+        {
+          "rank": 5,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/Annual_2078_79_dfosnje.pdf",
+          "chunk_index": 424,
+          "similarity": 0.6281,
+          "mark": "p"
+        }
+      ]
+    },
+    "q20": {
+      "question": "राहदानी विभागको कार्यालय कहाँ छ र सम्पर्क नम्बर के हो?",
+      "lang": "ne",
+      "expect": "thin",
+      "hits": [
+        {
+          "rank": 1,
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/g_Q6z_W_Hj_Ic_DQM_Oqn_Guq_G_Tz_Npa_ZXJYNC_meta_Zm9yb_T_It_NG_12_Mi0x_Ln_Bk_Zg_0cffb4c683.pdf",
+          "chunk_index": 1,
+          "similarity": 0.7036,
+          "mark": "n"
+        },
+        {
+          "rank": 2,
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/_3d4c0b22b2.pdf",
+          "chunk_index": 24,
+          "similarity": 0.7001,
+          "mark": "n"
+        },
+        {
+          "rank": 3,
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/13_xlv20s9_cc8d8e6054.pdf",
+          "chunk_index": 27,
+          "similarity": 0.6995,
+          "mark": "n"
+        },
+        {
+          "rank": 4,
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/_3d4c0b22b2.pdf",
+          "chunk_index": 26,
+          "similarity": 0.6979,
+          "mark": "n"
+        },
+        {
+          "rank": 5,
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/_3d4c0b22b2.pdf",
+          "chunk_index": 28,
+          "similarity": 0.6945,
+          "mark": "n"
+        }
+      ]
+    },
+    "q21": {
+      "question": "खानेपानी धाराको जडान कसरी गर्ने?",
+      "lang": "ne",
+      "expect": "not-in-corpus",
+      "hits": [
+        {
+          "rank": 1,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B0%E0%A4%BE%E0%A4%B7%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AF%20%E0%A4%96%E0%A4%BE%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%A8%E0%A5%80%2C%20%E0%A4%B8%E0%A4%B0%E0%A4%B8%E0%A4%AB%E0%A4%BE%E0%A4%87%20%E0%A4%A4%E0%A4%A5%E0%A4%BE%20%E0%A4%B8%E0%A5%8D%E0%A4%B5%E0%A4%9A%E0%A5%8D%E0%A4%9B%E0%A4%A4%E0%A4%BE%20%E0%A4%A8%E0%A5%80%E0%A4%A4%E0%A4%BF%2C%20%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A6_2vei9k2.pdf",
+          "chunk_index": 21,
+          "similarity": 0.5476,
+          "mark": "p"
+        },
+        {
+          "rank": 2,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B0%E0%A4%BE%E0%A4%B7%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AF%20%E0%A4%96%E0%A4%BE%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%A8%E0%A5%80%2C%20%E0%A4%B8%E0%A4%B0%E0%A4%B8%E0%A4%AB%E0%A4%BE%E0%A4%87%20%E0%A4%A4%E0%A4%A5%E0%A4%BE%20%E0%A4%B8%E0%A5%8D%E0%A4%B5%E0%A4%9A%E0%A5%8D%E0%A4%9B%E0%A4%A4%E0%A4%BE%20%E0%A4%A8%E0%A5%80%E0%A4%A4%E0%A4%BF%2C%20%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A6_2vei9k2.pdf",
+          "chunk_index": 11,
+          "similarity": 0.5426,
+          "mark": "p"
+        },
+        {
+          "rank": 3,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%B2%20%E0%A4%B8%E0%A4%B0%E0%A4%95%E0%A4%BE%E0%A4%B0%E0%A4%95%E0%A5%8B%20%E0%A4%A8%E0%A5%80%E0%A4%A4%E0%A4%BF%20%E0%A4%A4%E0%A4%A5%E0%A4%BE%20%E0%A4%95%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%AF%E0%A4%95%E0%A5%8D%E0%A4%B0%E0%A4%AE%20%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%AF-%E0%A5%AE%E0%A5%A6_ltzq3in.pdf",
+          "chunk_index": 17,
+          "similarity": 0.5419,
+          "mark": "n"
+        },
+        {
+          "rank": 4,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B0%E0%A4%BE%E0%A4%B7%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AF%20%E0%A4%96%E0%A4%BE%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%A8%E0%A5%80%2C%20%E0%A4%B8%E0%A4%B0%E0%A4%B8%E0%A4%AB%E0%A4%BE%E0%A4%87%20%E0%A4%A4%E0%A4%A5%E0%A4%BE%20%E0%A4%B8%E0%A5%8D%E0%A4%B5%E0%A4%9A%E0%A5%8D%E0%A4%9B%E0%A4%A4%E0%A4%BE%20%E0%A4%A8%E0%A5%80%E0%A4%A4%E0%A4%BF%2C%20%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A6_2vei9k2.pdf",
+          "chunk_index": 10,
+          "similarity": 0.5338,
+          "mark": "n"
+        },
+        {
+          "rank": 5,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%B2%20%E0%A4%B8%E0%A4%B0%E0%A4%95%E0%A4%BE%E0%A4%B0%E0%A4%95%E0%A5%8B%20%E0%A4%A8%E0%A5%80%E0%A4%A4%E0%A4%BF%20%E0%A4%A4%E0%A4%A5%E0%A4%BE%20%E0%A4%95%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%AF%E0%A4%95%E0%A5%8D%E0%A4%B0%E0%A4%AE%20%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%A8-%E0%A5%AD%E0%A5%A9_anfoi7o.pdf",
+          "chunk_index": 12,
+          "similarity": 0.5329,
+          "mark": "n"
+        }
+      ]
+    }
+  }
+}
