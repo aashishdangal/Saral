@@ -1,0 +1,142 @@
+# Developer verdicts on damaged documents (step 017a-2).
+#
+# rag/selection.py drops a document whose Preeti damage is at or above DAMAGE_THRESHOLD, EXCEPT
+# when its title or slug names service content: those are held back for a human, because silently
+# deleting a form or a fee schedule costs a citizen a wasted trip to an office. This file is where
+# that human verdict lives, so a decision is dated data with a reason attached instead of
+# something somebody remembers making.
+#
+# A verdict here applies to ANY document the damage rule would drop, not only the held ones, so
+# it is also how a damaged document gets rescued.
+#
+# verdict:
+#   "drop"  - not worth repairing: never embed it.
+#   "reocr" - real service content, too damaged to trust. Dropped from the index AND on the
+#             re-OCR worklist: processing/unicode_damage.py never repairs text, and step 009
+#             repairs a text layer by rendering the PDF to an image and OCR'ing it. These return
+#             to the index when an OCR record exists for the same document.
+#   "keep"  - readable enough to index as it stands.
+#
+# damage_share is the share measured AT REVIEW TIME, recorded so a later change in the measure is
+# visible rather than silent. It is documentation, not a key: the rule re-measures every run.
+#
+# Verdicts below: developer, 2026-10-21, on the planner's recommendation after reading each
+# document's worst chunk. 13 documents, 90 chunks: 7 drop (45 chunks), 6 reocr (45 chunks).
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17264811684326_Valuator%20Form%20new.pdf"
+verdict = "drop"
+title = "मुल्यांकनकर्ताको रुपमा सूचिकृत हुन निवेदनको ढांचा"
+chunks = 2
+damage_share = 0.256
+reviewed = "2026-10-21"
+reason = "an application format for institutions to be listed as evaluators, not a citizen service, and the most damaged document in the set at 25.6%"
+
+[[document]]
+url = "https://moha.gov.np/assets/2/NDRRMA_%E0%A4%95%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%AF%E0%A4%B5%E0%A4%BF%E0%A4%A7%E0%A4%BF_%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A9%E0%A5%A4%E0%A5%A8%E0%A5%A4%E0%A5%A8%E0%A5%A8.pdf/file"
+verdict = "drop"
+title = "NDRRMA_कार्यविधि_२०८३।२।२२.pdf"
+chunks = 21
+damage_share = 0.248
+reviewed = "2026-10-21"
+reason = "systematically destroyed (गृह मन्त्रालय reads िहृ िन्रालय throughout), and it is an internal committee procedure - secretariat, expert remuneration - not a citizen service"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/16612255117987_sapati%20magh%20faram.pdf"
+verdict = "reocr"
+title = "सापटी माग फारम"
+chunks = 6
+damage_share = 0.157
+reviewed = "2026-10-21"
+reason = "a required-documents list a citizen acts on (land ownership certificate, land revenue receipt, relationship certificate) and it has lost characters outright: व्यि� carries a replacement character"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/16436478989396_9%20lum_sum_withdraw_form.pdf"
+verdict = "reocr"
+title = "अवकाश भुक्तानी फारम"
+chunks = 5
+damage_share = 0.133
+reviewed = "2026-10-21"
+reason = "a retirement payment form, and its text contains RAW UNCONVERTED PREETI (Gff]6M lgj[Qe/0f of]hgfdf), which CLAUDE.md forbids embedding at all"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/files/ApplicationForm_pyjqlip.pdf"
+verdict = "reocr"
+title = "अनुदान सहयोग प्राप्त गर्नको लागि दिनु पर्ने निवेदनको ढाँचा"
+chunks = 4
+damage_share = 0.130
+reviewed = "2026-10-21"
+reason = "what a citizen must submit to receive grant support - a requirements list, which is exactly where one mangled word costs a wasted trip"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/files/%E0%A4%A8%E0%A4%BF%E0%A4%B5%E0%A5%87%E0%A4%A6%E0%A4%A8%E0%A4%95%E0%A5%8B%20%E0%A4%A2%E0%A4%BE%E0%A4%81%E0%A4%9A%E0%A4%BE_6ipn59n.pdf"
+verdict = "reocr"
+title = "अनुदान सहयोग प्राप्त गर्नको लागि दिनु पर्ने निवेदनको ढाँचा"
+chunks = 4
+damage_share = 0.127
+reviewed = "2026-10-21"
+reason = "what a citizen must submit to receive grant support - a requirements list, which is exactly where one mangled word costs a wasted trip"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17031474695731_4.%E0%A4%B5%E0%A4%BF%E0%A4%B5%E0%A4%BF%E0%A4%A7%20%E0%A4%B8%E0%A5%87%E0%A4%B5%E0%A4%BE%20%E0%A4%95%20%E0%A4%87%20%E0%A4%B8%E0%A4%AE%E0%A5%82%E0%A4%B9%20-%20%E0%A4%9A%E0%A5%8C%E0%A4%A5%E0%A5%8B%20%E0%A4%A4%E0%A4%B9%20-%20I%20Paper.pdf"
+verdict = "drop"
+title = "विविध सेवा, कम्प्युटर इन्जिनिरिङ समूह, तह ४, प्रथम पत्र"
+chunks = 5
+damage_share = 0.115
+reviewed = "2026-10-21"
+reason = "an SSF civil-service vacancy syllabus; it matched the service signal only because सेवा here means 'service group'. CLAUDE.md's skip list covers vacancy material"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%A8%E0%A4%BF%E0%A4%95%E0%A4%BE%E0%A4%B8%E0%A5%80%20%E0%A4%B5%E0%A4%BE%20%E0%A4%AA%E0%A5%88%E0%A4%A0%E0%A4%BE%E0%A4%B0%E0%A5%80%20%E0%A4%B8%E0%A4%99%E0%A5%8D%E0%A4%95%E0%A5%87%E0%A4%A4%20%E0%A4%A8%E0%A4%AE%E0%A5%8D%E0%A4%AC%E0%A4%B0%20%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%A6%E0%A4%BE%E0%A4%A8%20%E0%A4%97%E0%A4%B0%E0%A5%8D%E0%A4%A8%E0%A5%87%20%E0%A4%95%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%AF%E0%A4%B5%E0%A4%BF%E0%A4%A7%E0%A4%BF%20%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%AF_%E0%A4%9A%E0%A5%8C%E0%A4%A5%E0%A5%8B%20%E0%A4%B8%E0%A4%82%E0%A4%B6%E0%A5%8B%E0%A4%A7%E0%A4%A8_2rdosqv.pdf"
+verdict = "reocr"
+title = "निर्देशिका / कार्यविधि"
+chunks = 24
+damage_share = 0.109
+reviewed = "2026-10-21"
+reason = "customs directives with annexes and certificate formats; partly readable, and partial garbling in an official procedure is the dangerous kind"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17031494009509_6.%E0%A4%B5%E0%A4%BF%E0%A4%B5%E0%A4%BF%E0%A4%A7%20%E0%A4%B8%E0%A5%87%E0%A4%B5%E0%A4%BE%20%E0%A4%95%20%E0%A4%87%20%E0%A4%B8%E0%A4%AE%E0%A5%82%E0%A4%B9%20-%20%E0%A4%9B%E0%A5%88%E0%A4%9F%E0%A5%8C%20%E0%A4%A4%E0%A4%B9%20-%20I%20Paper.pdf"
+verdict = "drop"
+title = "विविध सेवा, कम्प्युटर इन्जिनियरिङ समूह तह ६ को प्रथम पत्र"
+chunks = 5
+damage_share = 0.108
+reviewed = "2026-10-21"
+reason = "an SSF civil-service vacancy syllabus; it matched the service signal only because सेवा here means 'service group'. CLAUDE.md's skip list covers vacancy material"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17482532608453_HSP%20LIve%20Form%20-%20Annex%202.pdf"
+verdict = "drop"
+title = "सेवा प्रदायक स्वास्थ्य संस्थाले Live Credentials को लागि भर्ने फारम"
+chunks = 2
+damage_share = 0.104
+reviewed = "2026-10-21"
+reason = "credentialing steps for provider health institutions, not a citizen service"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17691581044920_%E0%A4%B5%E0%A4%BF%E0%A4%B5%E0%A4%BF%E0%A4%A7%20%E0%A4%B8%E0%A5%87%E0%A4%B5%E0%A4%BE%20%E0%A4%95%E0%A4%AE%E0%A5%8D%E0%A4%AA%E0%A5%8D%E0%A4%AF%E0%A5%82%E0%A4%9F%E0%A4%B0%20%E0%A4%87%E0%A4%A8%E0%A5%8D%E0%A4%9C%E0%A4%BF%E0%A4%A8%E0%A4%BF%E0%A4%AF%E0%A4%B0%E0%A4%BF%E0%A4%97%E0%A4%82%20%E0%A4%B8%E0%A4%AE%E0%A5%82%E0%A4%B9%20-%20%E0%A4%AA%E0%A4%BE%E0%A4%9A%E0%A5%8C%20%E0%A4%A4%E0%A4%B9%20-%20%E0%A4%AA%E0%A4%B9%E0%A4%BF%E0%A4%B2%E0%A5%8B%20%E0%A4%AA%E0%A4%A4%E0%A5%8D%E0%A4%B0%20(1).pdf"
+verdict = "drop"
+title = "विविध सेवा, कम्प्युटर इन्जिनियरिङ समूह तह ५ को प्रथम पत्र - खुला र आन्तरिक"
+chunks = 5
+damage_share = 0.104
+reviewed = "2026-10-21"
+reason = "an SSF civil-service vacancy syllabus; it matched the service signal only because सेवा here means 'service group'. CLAUDE.md's skip list covers vacancy material"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17031499258307_7.%E0%A4%B5%E0%A4%BF%E0%A4%B5%E0%A4%BF%E0%A4%A7%20%E0%A4%B8%E0%A5%87%E0%A4%B5%E0%A4%BE%20%E0%A4%95%20%E0%A4%87%20%E0%A4%B8%E0%A4%AE%E0%A5%82%E0%A4%B9%20-%20%E0%A4%B8%E0%A4%BE%E0%A4%A4%E0%A5%8C%20%E0%A4%A4%E0%A4%B9%20-%20I%20Paper.pdf"
+verdict = "drop"
+title = "विविध सेवा, कम्प्युटर इन्जिनियरिङ समूह तह ७ को प्रथम पत्र"
+chunks = 5
+damage_share = 0.103
+reviewed = "2026-10-21"
+reason = "an SSF civil-service vacancy syllabus; it matched the service signal only because सेवा here means 'service group'. CLAUDE.md's skip list covers vacancy material"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/16774887559931_Special%20Loan%20From%20Mobile%20App.pdf"
+verdict = "reocr"
+title = "मोबाइल एप बाट विशेष सापटीको लागि निवेदन दिने तरिका"
+chunks = 2
+damage_share = 0.101
+reviewed = "2026-10-21"
+reason = "a usable step-by-step for applying for a loan through the SSF app; only just over the cut, but a per-document allowlist does not exist, so repair rather than an exception"
+

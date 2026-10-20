@@ -12,13 +12,13 @@ Limit of "exact": both paths compare 16-bit `halfvec` distances, so the exact pa
 
 **q21 (not-in-corpus, excluded from the means above):** top score 0.5476, 3 distinct document(s). A weak result here is correct behaviour, not a miss.
 
-Timing: model load 0.00s (cached, model not loaded: every query served from the query-vector cache); total 6.21s.
+Timing: model load 0.00s (cached, model not loaded: every query served from the query-vector cache); total 6.09s.
 
 ## q01: राष्ट्रिय परिचयपत्र बनाउन के के कागजात चाहिन्छ?
 
 - lang: ne | service: national_id | expect: answerable
 - recall@k: 100.0% | distinct documents: 4/5 | hit@k: unjudged
-- embed 0.000s | query 0.175s
+- embed 0.000s | query 0.182s
 
 1. [0.7772] राष्ट्रिय परिचयपत्र तथा पञ्जीकरण विभाग | प्राय सोधिने प्रश्नहरु : राष्ट्रिय परिचयपत्र
    - https://donidcr.gov.np/pages/abboyed-asked-questions--rational-identity-10 | crawled 2026-10-17 00:31:02.198147+05:45
@@ -49,7 +49,7 @@ Timing: model load 0.00s (cached, model not loaded: every query served from the 
 
 - lang: ne | service: citizenship | expect: answerable
 - recall@k: 100.0% | distinct documents: 3/5 | hit@k: unjudged
-- embed 0.000s | query 0.146s
+- embed 0.000s | query 0.133s
 
 1. [0.7030] गृह मन्त्रालय | नेपाल-नागरिकता-नियमावली-२०६३
    - https://moha.gov.np/assets/2/%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%B2_%E0%A4%A8%E0%A4%BE%E0%A4%97%E0%A4%B0%E0%A4%BF%E0%A4%95%E0%A4%A4%E0%A4%BE_%E0%A4%A8%E0%A4%BF%E0%A4%AF%E0%A4%AE%E0%A4%BE%E0%A4%B5%E0%A4%B2%E0%A5%80_%E0%A5%A8%E0%A5%A6%E0%A5%AC%E0%A5%A9%281%29.pdf/file | crawled 2026-10-16 19:27:44.813155+05:45 | OCR (text may be unreliable)
@@ -80,7 +80,7 @@ Timing: model load 0.00s (cached, model not loaded: every query served from the 
 
 - lang: ne | service: passport | expect: answerable
 - recall@k: 100.0% | distinct documents: 4/5 | hit@k: unjudged
-- embed 0.000s | query 0.141s
+- embed 0.000s | query 0.152s
 
 1. [0.7649] राहदानी विभाग | Passport Brochure
    - https://verification1.nepalpassport.gov.np/uploads/Ll_LV_75m_Y_Mpj_Box1_Guw_Tql_FV_8h3vgw5_metac_G_Fzc3_Bvcn_Qt_Yn_Jv_Y2h1cm_Uuc_G_Rm_bf018aaf5a.pdf | crawled 2026-10-16 18:56:25.866557+05:45 | OCR (text may be unreliable)
@@ -111,7 +111,7 @@ Timing: model load 0.00s (cached, model not loaded: every query served from the 
 
 - lang: ne | service: foreign_employment | expect: answerable
 - recall@k: 100.0% | distinct documents: 5/5 | hit@k: unjudged
-- embed 0.000s | query 0.144s
+- embed 0.000s | query 0.137s
 
 1. [0.7379] वैदेशिक रोजगार विभाग | महत्वपूर्ण जानकारी
    - https://dofe.gov.np/pages/public-important | crawled 2026-10-17 00:22:07.316136+05:45
@@ -173,7 +173,7 @@ Timing: model load 0.00s (cached, model not loaded: every query served from the 
 
 - lang: ne | service: pan_tax | expect: answerable
 - recall@k: 100.0% | distinct documents: 1/5 | hit@k: unjudged
-- embed 0.000s | query 0.140s
+- embed 0.000s | query 0.136s
 
 1. [0.7527] आन्तरिक राजस्व विभाग | बारम्बार सोधिने प्रश्नहरु
    - https://ird.gov.np/faq/ | crawled 2026-10-17 10:23:32.009412+05:45
@@ -204,7 +204,7 @@ Timing: model load 0.00s (cached, model not loaded: every query served from the 
 
 - lang: rn | service: passport | expect: answerable
 - recall@k: 100.0% | distinct documents: 4/5 | hit@k: unjudged
-- embed 0.000s | query 0.149s
+- embed 0.000s | query 0.144s
 
 1. [0.5401] राहदानी विभाग | राहदानी नियमावली, २०७७-१
    - https://verification1.nepalpassport.gov.np/uploads/13_xlv20s9_cc8d8e6054.pdf | crawled 2026-10-16 18:56:38.084833+05:45 | OCR (text may be unreliable)
@@ -235,7 +235,7 @@ Timing: model load 0.00s (cached, model not loaded: every query served from the 
 
 - lang: rn | service: citizenship | expect: answerable
 - recall@k: 100.0% | distinct documents: 1/5 | hit@k: unjudged
-- embed 0.000s | query 0.139s
+- embed 0.000s | query 0.140s
 
 1. [0.4573] प्रधानमन्त्री तथा मन्त्रिपरिषद्को कार्यालय | 4
    - https://giwmscdnone.gov.np/media/pdf_upload/Report_hprat6w.pdf | crawled 2026-10-17 00:11:13.701236+05:45
@@ -266,7 +266,7 @@ Timing: model load 0.00s (cached, model not loaded: every query served from the 
 
 - lang: rn | service: national_id | expect: answerable
 - recall@k: 100.0% | distinct documents: 5/5 | hit@k: unjudged
-- embed 0.000s | query 0.143s
+- embed 0.000s | query 0.137s
 
 1. [0.5055] आन्तरिक राजस्व विभाग | विरेन्द्र राज पाण्डे
    - https://ird.gov.np/office/inlandrevenueofficekoteshwor/our-team-detail/194147/ | crawled 2026-10-17 09:18:29.616782+05:45
@@ -297,7 +297,7 @@ Timing: model load 0.00s (cached, model not loaded: every query served from the 
 
 - lang: rn | service: pan_tax | expect: answerable
 - recall@k: 100.0% | distinct documents: 1/5 | hit@k: unjudged
-- embed 0.000s | query 0.146s
+- embed 0.000s | query 0.138s
 
 1. [0.5674] आन्तरिक राजस्व विभाग | बारम्बार सोधिने प्रश्नहरु
    - https://ird.gov.np/faq/ | crawled 2026-10-17 10:23:32.009412+05:45
@@ -328,7 +328,7 @@ Timing: model load 0.00s (cached, model not loaded: every query served from the 
 
 - lang: rn | service: foreign_employment | expect: answerable
 - recall@k: 100.0% | distinct documents: 4/5 | hit@k: unjudged
-- embed 0.000s | query 0.141s
+- embed 0.000s | query 0.136s
 
 1. [0.6265] वैदेशिक रोजगार विभाग | None
    - https://giwmscdnone.gov.np/media/pdf_upload/Image_009_eofvoo5.pdf | crawled 2026-10-16 23:37:52.687726+05:45 | OCR (text may be unreliable)
@@ -359,7 +359,7 @@ Timing: model load 0.00s (cached, model not loaded: every query served from the 
 
 - lang: en | service: passport | expect: answerable
 - recall@k: 100.0% | distinct documents: 2/5 | hit@k: unjudged
-- embed 0.000s | query 0.142s
+- embed 0.000s | query 0.138s
 
 1. [0.6963] कन्सुलर सेवा विभाग | कन्सुलर हातेपुस्तिका PDF
    - https://giwmscdnone.gov.np/media/files/Protocol%20and%20Consular%20Handbook-2024%20(1)_7fgiprz_inecjqi.pdf | crawled 2026-10-16 19:11:16.665666+05:45
@@ -390,7 +390,7 @@ Timing: model load 0.00s (cached, model not loaded: every query served from the 
 
 - lang: en | service: social_security | expect: answerable
 - recall@k: 100.0% | distinct documents: 3/5 | hit@k: unjudged
-- embed 0.000s | query 0.142s
+- embed 0.000s | query 0.140s
 
 1. [0.6958] सामाजिक सुरक्षा कोष | सामाजिक सुरक्षा खबरको चौथो अङ्क प्रकाशित !!!
    - https://ssf.gov.np/images/news/16186699046542_newsletter-vol-4.pdf | crawled 2026-10-16 19:13:51.427054+05:45 | OCR (text may be unreliable)
@@ -452,7 +452,7 @@ Timing: model load 0.00s (cached, model not loaded: every query served from the 
 
 - lang: en | service: driving_licence | expect: thin
 - recall@k: 100.0% | distinct documents: 3/5 | hit@k: unjudged
-- embed 0.000s | query 0.137s
+- embed 0.000s | query 0.140s
 
 1. [0.7245] यातायात व्यवस्था विभाग | click here for english
    - https://giwmscdnone.gov.np/media/files/Category%20AK%202082-83%20English%20(1)_jfsw4vq.pdf | crawled 2026-10-16 19:22:56.636479+05:45
@@ -483,7 +483,7 @@ Timing: model load 0.00s (cached, model not loaded: every query served from the 
 
 - lang: en | service: citizen_charter | expect: thin
 - recall@k: 100.0% | distinct documents: 3/5 | hit@k: unjudged
-- embed 0.000s | query 0.142s
+- embed 0.000s | query 0.137s
 
 1. [0.5564] आन्तरिक राजस्व विभाग | डाउनलोड
    - https://giwmscdnone.gov.np/media/pdf_upload/2_gsy5n4f.pdf | crawled 2026-10-16 22:37:09.396241+05:45
@@ -514,7 +514,7 @@ Timing: model load 0.00s (cached, model not loaded: every query served from the 
 
 - lang: ne | service: customs | expect: answerable
 - recall@k: 100.0% | distinct documents: 1/5 | hit@k: unjudged
-- embed 0.000s | query 0.147s
+- embed 0.000s | query 0.137s
 
 1. [0.7391] भन्सार विभाग | एकीकृत भन्सार महसुल दरबन्दी २०८३।०८४
    - https://giwmscdnone.gov.np/media/files/%E0%A4%8F%E0%A4%95%E0%A5%80%E0%A4%95%E0%A5%83%E0%A4%A4%20%E0%A4%AD%E0%A4%A8%E0%A5%8D%E0%A4%B8%E0%A4%BE%E0%A4%B0%20%E0%A4%AE%E0%A4%B9%E0%A4%B8%E0%A5%81%E0%A4%B2%20%E0%A4%A6%E0%A4%B0%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A6%E0%A5%80%20%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A9%E0%A5%A4%E0%A5%A6%E0%A5%AE%E0%A5%AA_qv4xx54.pdf | crawled 2026-10-16 23:42:07.041130+05:45 | OCR (text may be unreliable)
@@ -545,7 +545,7 @@ Timing: model load 0.00s (cached, model not loaded: every query served from the 
 
 - lang: en | service: company_registration | expect: thin
 - recall@k: 100.0% | distinct documents: 5/5 | hit@k: unjudged
-- embed 0.000s | query 0.138s
+- embed 0.000s | query 0.140s
 
 1. [0.6122] अध्यागमन विभाग | ऐन
    - https://immigration.gov.np/download-notice-file/Notices-202605082106078473.pdf | crawled 2026-10-16 19:15:09.311153+05:45
@@ -576,7 +576,7 @@ Timing: model load 0.00s (cached, model not loaded: every query served from the 
 
 - lang: ne | service: birth_registration | expect: answerable
 - recall@k: 100.0% | distinct documents: 4/5 | hit@k: unjudged
-- embed 0.000s | query 0.147s
+- embed 0.000s | query 0.137s
 
 1. [0.6510] राष्ट्रिय परिचयपत्र तथा पञ्जीकरण विभाग | 9
    - https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%9C%E0%A4%A8%E0%A5%8D%E0%A4%AE%20%E0%A4%A6%E0%A4%B0%E0%A5%8D%E0%A4%A4%E0%A4%BE%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A7%E0%A4%AE%E0%A4%BE_2kaczap.pdf | crawled 2026-10-16 22:55:02.652057+05:45 | OCR (text may be unreliable)
@@ -607,7 +607,7 @@ Timing: model load 0.00s (cached, model not loaded: every query served from the 
 
 - lang: ne | service: office_contact | expect: thin
 - recall@k: 100.0% | distinct documents: 3/5 | hit@k: unjudged
-- embed 0.000s | query 0.141s
+- embed 0.000s | query 0.138s
 
 1. [0.7036] राहदानी विभाग | MRP Offline Application Form
    - https://verification1.nepalpassport.gov.np/uploads/g_Q6z_W_Hj_Ic_DQM_Oqn_Guq_G_Tz_Npa_ZXJYNC_meta_Zm9yb_T_It_NG_12_Mi0x_Ln_Bk_Zg_0cffb4c683.pdf | crawled 2026-10-16 18:56:32.221375+05:45 | OCR (text may be unreliable)
@@ -638,7 +638,7 @@ Timing: model load 0.00s (cached, model not loaded: every query served from the 
 
 - lang: ne | service: water_connection | expect: not-in-corpus
 - recall@k: 100.0% | distinct documents: 3/5 | hit@k: unjudged
-- embed 0.000s | query 0.155s
+- embed 0.000s | query 0.141s
 
 1. [0.5476] प्रधानमन्त्री तथा मन्त्रिपरिषद्को कार्यालय | 3
    - https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B0%E0%A4%BE%E0%A4%B7%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AF%20%E0%A4%96%E0%A4%BE%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%A8%E0%A5%80%2C%20%E0%A4%B8%E0%A4%B0%E0%A4%B8%E0%A4%AB%E0%A4%BE%E0%A4%87%20%E0%A4%A4%E0%A4%A5%E0%A4%BE%20%E0%A4%B8%E0%A5%8D%E0%A4%B5%E0%A4%9A%E0%A5%8D%E0%A4%9B%E0%A4%A4%E0%A4%BE%20%E0%A4%A8%E0%A5%80%E0%A4%A4%E0%A4%BF%2C%20%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A6_2vei9k2.pdf | crawled 2026-10-17 01:17:18.934299+05:45 | OCR (text may be unreliable)

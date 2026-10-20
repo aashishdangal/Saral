@@ -42,6 +42,7 @@ from rag.selection import (
     Decision,
     held_for_review,
     kept_chunks,
+    reocr_queue,
     select,
 )
 
@@ -276,6 +277,16 @@ def _print_selection(total: int, decisions: list[Decision]) -> list[dict]:
             "service content, so they were KEPT for a human to rule on:"
         )
         for entry in review:
+            print(f"  {entry['chunks']:>4}ch  {entry['title'][:52] or entry['source_url'][-52:]}")
+    queued = reocr_queue(decisions)
+    if queued:
+        print()
+        print(
+            f"RE-OCR WORKLIST: {len(queued)} documents "
+            f"({sum(e['chunks'] for e in queued)} chunks) are service content too damaged to "
+            "index, dropped until step 009 re-OCRs them. Queued, not lost:"
+        )
+        for entry in queued:
             print(f"  {entry['chunks']:>4}ch  {entry['title'][:52] or entry['source_url'][-52:]}")
     return kept
 

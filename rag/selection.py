@@ -1,4 +1,8 @@
-"""Which chunks get embedded and uploaded. Pure logic: no files, no model, no database.
+"""Which chunks get embedded and uploaded. No model, no database.
+
+One data file is read: `damaged_reviewed.toml`, the developer's verdicts on damaged documents
+(017a-2). Everything else here is pure logic over chunk dicts. `select()` takes a `verdicts`
+argument so a test never needs the file, and loading it is cached.
 
 Three independent rules, applied in this order (the order matters for the counts, because each
 rule is counted on what survives the one before it):
@@ -22,8 +26,11 @@ publishers apart.
 from __future__ import annotations
 
 import re
+import tomllib
 from collections import defaultdict
 from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 from processing.unicode_damage import mark_initial_counts
@@ -78,8 +85,12 @@ class Decision:
     rule: str | None = None  # RULE_CROSS_SITE, RULE_CLASS or RULE_DAMAGE when dropped
     skip_class: str | None = None  # set only for RULE_CLASS
     # Kept, but only because a human has to look: the document is above DAMAGE_THRESHOLD and its
-    # title or slug names service content. Never set on a dropped chunk.
+    # title or slug names service content, and no verdict for it exists yet. Never set on a
+    # dropped chunk, and never set once a verdict is recorded.
     held_for_review: bool = False
+    # The recorded verdict that decided this chunk, when one applied: "drop", "reocr" or "keep".
+    # Set on kept and dropped chunks alike, so a reader can tell a reviewed drop from a plain one.
+    verdict: str | None = None
 
 
 def decoded_slug(source_url: str) -> str:
@@ -212,7 +223,80 @@ def has_service_signal(chunk: dict) -> bool:
     return bool(SERVICE_SIGNALS.search(haystack))
 
 
-def select(chunks: list[dict]) -> list[Decision]:
+# --- The human verdicts on damaged documents (017a-2) -------------------------------------
+# The damage rule holds service content back for a human instead of dropping it. This is where
+# that verdict lives, as dated data with a reason, rather than in somebody's memory.
+#
+# A verdict applies to ANY document the damage rule would drop, not only a held one, so it is
+# also the way to rescue a damaged document the rule gets wrong.
+DAMAGE_VERDICTS_PATH = Path(__file__).resolve().parent / "damaged_reviewed.toml"
+
+VERDICT_DROP = "drop"      # not worth repairing: never embed it
+VERDICT_REOCR = "reocr"    # real service content, too damaged to trust: drop AND queue for OCR
+VERDICT_KEEP = "keep"      # readable enough to index as it stands
+_ALLOWED_VERDICTS = frozenset({VERDICT_DROP, VERDICT_REOCR, VERDICT_KEEP})
+
+# Exact key sets, not a deny-list. 015c-1 shipped a test that passed on a typo'd TOML section
+# because it only checked that loading worked; an exact key set makes a typo an error instead.
+_REQUIRED_KEYS = frozenset({"url", "verdict", "reviewed", "reason"})
+_OPTIONAL_KEYS = frozenset({"title", "chunks", "damage_share"})
+
+
+@dataclass(frozen=True)
+class DamageVerdict:
+    """One reviewed document. `reason` is required: a verdict without one cannot be re-judged."""
+
+    url: str
+    verdict: str
+    reviewed: str
+    reason: str
+
+
+def _parse_damage_verdicts(raw: dict) -> dict[str, DamageVerdict]:
+    """Validate loudly. A silently ignored entry means a document nobody realises is unreviewed."""
+    unexpected = set(raw) - {"document"}
+    if unexpected:
+        raise ValueError(f"unexpected top-level keys in verdict file: {sorted(unexpected)}")
+    out: dict[str, DamageVerdict] = {}
+    for entry in raw.get("document", []):
+        keys = set(entry)
+        missing = _REQUIRED_KEYS - keys
+        if missing:
+            raise ValueError(f"verdict entry missing {sorted(missing)}: {entry.get('url')!r}")
+        extra = keys - _REQUIRED_KEYS - _OPTIONAL_KEYS
+        if extra:
+            raise ValueError(f"unexpected keys {sorted(extra)} in verdict for {entry['url']!r}")
+        if entry["verdict"] not in _ALLOWED_VERDICTS:
+            raise ValueError(
+                f"verdict {entry['verdict']!r} for {entry['url']!r} is not one of "
+                f"{sorted(_ALLOWED_VERDICTS)}"
+            )
+        if not str(entry["reason"]).strip():
+            raise ValueError(f"empty reason in verdict for {entry['url']!r}")
+        if entry["url"] in out:
+            raise ValueError(f"duplicate verdict for {entry['url']!r}")
+        out[entry["url"]] = DamageVerdict(
+            url=entry["url"],
+            verdict=entry["verdict"],
+            reviewed=str(entry["reviewed"]),
+            reason=entry["reason"],
+        )
+    return out
+
+
+@lru_cache(maxsize=1)
+def load_damage_verdicts(path: str | None = None) -> dict[str, DamageVerdict]:
+    """Read the verdict file. Cached, and a missing file is an empty mapping, not an error:
+    a fresh checkout with no reviews yet must still select."""
+    target = Path(path) if path else DAMAGE_VERDICTS_PATH
+    if not target.exists():
+        return {}
+    return _parse_damage_verdicts(tomllib.loads(target.read_text(encoding="utf-8")))
+
+
+def select(
+    chunks: list[dict], *, verdicts: dict[str, DamageVerdict] | None = None
+) -> list[Decision]:
     """Apply all three rules. One Decision per input chunk, cross-site drops first, then the rest
     in input order, so counts can be audited by rule and class.
 
@@ -235,6 +319,7 @@ def select(chunks: list[dict]) -> list[Decision]:
 
     classes = {id(c): classify_skip(c) for c in survivors}
     damage = document_damage([c for c in survivors if classes[id(c)] is None])
+    reviews = load_damage_verdicts() if verdicts is None else verdicts
 
     for chunk in survivors:
         cls = classes[id(chunk)]
@@ -245,15 +330,47 @@ def select(chunks: list[dict]) -> list[Decision]:
         share = damage.get(chunk["source_url"], 0.0)
         if share < DAMAGE_THRESHOLD:
             decisions.append(Decision(chunk, True))
-        elif has_service_signal(chunk):
-            decisions.append(Decision(chunk, True, held_for_review=True))
+            continue
+        # Above the cut. A recorded verdict wins over both the service signal and the rule,
+        # because a human looked at this exact document.
+        reviewed = reviews.get(chunk["source_url"])
+        if reviewed is None:
+            if has_service_signal(chunk):
+                decisions.append(Decision(chunk, True, held_for_review=True))
+            else:
+                decisions.append(Decision(chunk, False, RULE_DAMAGE))
+        elif reviewed.verdict == VERDICT_KEEP:
+            decisions.append(Decision(chunk, True, verdict=VERDICT_KEEP))
         else:
-            decisions.append(Decision(chunk, False, RULE_DAMAGE))
+            # drop and reocr both leave the index; reocr additionally lands on the OCR worklist.
+            decisions.append(Decision(chunk, False, RULE_DAMAGE, verdict=reviewed.verdict))
     return decisions
 
 
+def reocr_queue(decisions: list[Decision]) -> list[dict]:
+    """Documents a verdict marked `reocr`: real service content, dropped until step 009 repairs it.
+
+    These are NOT lost content, they are queued content, and that distinction only survives if
+    something prints it. One entry per document.
+    """
+    seen: dict[str, dict] = {}
+    for d in decisions:
+        if d.verdict != VERDICT_REOCR:
+            continue
+        url = d.chunk["source_url"]
+        entry = seen.setdefault(
+            url, {"source_url": url, "title": d.chunk.get("title") or "", "chunks": 0}
+        )
+        entry["chunks"] += 1
+    return sorted(seen.values(), key=lambda e: -e["chunks"])
+
+
 def held_for_review(decisions: list[Decision]) -> list[dict]:
-    """The damaged service documents a human must rule on. One entry per document, not per chunk."""
+    """The damaged service documents a human has NOT yet ruled on. One entry per document.
+
+    A document with a recorded verdict never appears here, so this list shrinks to empty as
+    reviews land, and a new crawl refills it.
+    """
     seen: dict[str, dict] = {}
     for d in decisions:
         if not d.held_for_review:

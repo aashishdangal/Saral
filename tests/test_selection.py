@@ -8,15 +8,23 @@ import pytest
 
 from processing.unicode_damage import mark_initial_counts
 from rag.selection import (
+    DAMAGE_VERDICTS_PATH,
     RULE_CLASS,
     RULE_CROSS_SITE,
     RULE_DAMAGE,
     SKIP_CLASS_PATTERNS,
+    VERDICT_DROP,
+    VERDICT_KEEP,
+    VERDICT_REOCR,
+    DamageVerdict,
+    _parse_damage_verdicts,
     classify_skip,
     dedup_cross_site,
     document_damage,
     has_service_signal,
     held_for_review,
+    load_damage_verdicts,
+    reocr_queue,
     select,
 )
 
@@ -300,3 +308,118 @@ def test_mark_initial_counts_flags_every_class_of_illegal_opening_mark(mark, nam
     matra range alone would have passed them while missing anusvara, visarga and virama."""
     words, bad = mark_initial_counts(mark + "नम " + CLEAN_WORD)
     assert (words, bad) == (2, 1), name
+
+
+# --- the human verdicts on damaged documents (017a-2) -------------------------------------
+SERVICE_TITLE = "सापटी माग फारम"
+VERDICT_URL = "https://a.gov.np/damaged-form"
+
+
+def verdict(kind):
+    return {VERDICT_URL: DamageVerdict(VERDICT_URL, kind, "2026-10-21", "because measured")}
+
+
+def damaged_service_doc(n=2):
+    return [
+        chunk(url=VERDICT_URL, idx=i, title=SERVICE_TITLE, text=damaged_text(20, 30))
+        for i in range(n)
+    ]
+
+
+def test_unreviewed_damaged_service_document_is_still_held():
+    """No verdict yet: the pre-017a-2 behaviour must be unchanged."""
+    decisions = select(damaged_service_doc(), verdicts={})
+    assert all(d.kept and d.held_for_review for d in decisions)
+    assert [e["chunks"] for e in held_for_review(decisions)] == [2]
+
+
+def test_drop_verdict_drops_a_document_that_would_otherwise_be_held():
+    decisions = select(damaged_service_doc(), verdicts=verdict(VERDICT_DROP))
+    assert not any(d.kept for d in decisions)
+    assert {d.verdict for d in decisions} == {VERDICT_DROP}
+    assert held_for_review(decisions) == []
+
+
+def test_reocr_verdict_drops_the_document_and_queues_it():
+    """reocr means queued, not lost - and the only proof of that is the worklist."""
+    decisions = select(damaged_service_doc(3), verdicts=verdict(VERDICT_REOCR))
+    assert not any(d.kept for d in decisions)
+    assert held_for_review(decisions) == []
+    assert reocr_queue(decisions) == [
+        {"source_url": VERDICT_URL, "title": SERVICE_TITLE, "chunks": 3}
+    ]
+
+
+def test_keep_verdict_rescues_a_damaged_document_with_no_service_signal():
+    """A verdict outranks the rule, which is how a document the rule gets wrong is rescued.
+
+    This document has no service signal, so without a verdict it would simply be dropped.
+    """
+    chunks = [chunk(url=VERDICT_URL, idx=i, title="plain", text=damaged_text(20, 30))
+              for i in range(2)]
+    decisions = select(chunks, verdicts=verdict(VERDICT_KEEP))
+    assert all(d.kept for d in decisions)
+    assert not any(d.held_for_review for d in decisions)
+    assert {d.verdict for d in decisions} == {VERDICT_KEEP}
+
+
+def test_a_verdict_cannot_resurrect_a_chunk_the_class_rule_dropped():
+    """The damage rule runs last, so a tender stays a tender whatever the verdict says."""
+    tender = chunk(url=VERDICT_URL, title="\u092c\u094b\u0932\u092a\u0924\u094d\u0930",
+                   text=damaged_text(20, 30))
+    (decision,) = select([tender], verdicts=verdict(VERDICT_KEEP))
+    assert decision.kept is False and decision.rule == RULE_CLASS
+
+
+def test_a_verdict_does_not_drop_a_document_under_the_cut():
+    """Verdicts decide what the DAMAGE rule would act on, nothing else."""
+    clean = [chunk(url=VERDICT_URL, idx=i, text=damaged_text(0, 60)) for i in range(2)]
+    decisions = select(clean, verdicts=verdict(VERDICT_DROP))
+    assert all(d.kept for d in decisions)
+    assert {d.verdict for d in decisions} == {None}
+
+
+# --- the verdict file: validate loudly ----------------------------------------------------
+def good_entry(**over):
+    entry = {"url": "u", "verdict": VERDICT_DROP, "reviewed": "2026-10-21", "reason": "r"}
+    entry.update(over)
+    return entry
+
+
+def test_verdict_file_parses_a_well_formed_entry():
+    parsed = _parse_damage_verdicts({"document": [good_entry()]})
+    assert parsed["u"].verdict == VERDICT_DROP and parsed["u"].reason == "r"
+
+
+@pytest.mark.parametrize(
+    ("raw", "fragment"),
+    [
+        ({"documents": []}, "unexpected top-level keys"),
+        ({"document": [{"url": "u", "verdict": VERDICT_DROP}]}, "missing"),
+        ({"document": [good_entry(note="x")]}, "unexpected keys"),
+        ({"document": [good_entry(verdict="maybe")]}, "not one of"),
+        ({"document": [good_entry(reason="   ")]}, "empty reason"),
+        ({"document": [good_entry(), good_entry()]}, "duplicate verdict"),
+    ],
+)
+def test_verdict_file_refuses_anything_malformed(raw, fragment):
+    """An exact key set, not a deny-list: 015c-1 shipped a test that passed on a typo'd section
+    because it only checked that loading worked. A silently ignored entry here would mean a
+    document nobody realises is still unreviewed."""
+    with pytest.raises(ValueError, match=fragment):
+        _parse_damage_verdicts(raw)
+
+
+def test_missing_verdict_file_is_an_empty_mapping_not_an_error(tmp_path):
+    """A fresh checkout with no reviews yet must still be able to select."""
+    assert load_damage_verdicts(str(tmp_path / "nope.toml")) == {}
+
+
+def test_the_shipped_verdict_file_is_valid():
+    """Guard the real data file, not just the parser."""
+    shipped = load_damage_verdicts()
+    assert DAMAGE_VERDICTS_PATH.exists()
+    assert len(shipped) == 13
+    assert {v.verdict for v in shipped.values()} == {VERDICT_DROP, VERDICT_REOCR}
+    assert all(v.reason.strip() and v.reviewed for v in shipped.values())
+    assert all(url.startswith("https://") for url in shipped)

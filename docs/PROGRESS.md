@@ -29,9 +29,12 @@ Each step links to its learning note. The planner updates this file at the end o
 alias table, 015c-2 the alias measurement). Retrieval now works and has been measured honestly.
 **016 is in progress:** 016a-1 (the query language classifier) is done as of 2026-10-21. The corpus
 cleanup, numbered **017a**, is also done (2026-10-21, out of sequence at the developer's request):
-the index went 36,644 -> 31,397 chunks and it bought **no measured retrieval gain**. **13 damaged
-service documents (90 chunks) are waiting on the developer's verdict** — see 017a below. Next is
-016a-2, then 017's 50+ question eval set, then the website. Phase 2: 0 of 8.**
+the index went 36,644 -> 31,307 chunks and it bought **no measured retrieval gain**. All 13 held
+documents were reviewed in **017a-2** (7 dropped, 6 queued for re-OCR), which also established
+that **this eval carries +/-1 question of noise from an HNSW index rebuild alone** — so no
+one-point claim on it means anything. Next is **017c**, the raw-Preeti audit (16 documents / 354
+chunks of unconverted Preeti that CLAUDE.md forbids embedding), then 016a-2, then 017's 50+
+question eval set, then the website. Phase 2: 0 of 8.**
 
 **What 015 settled, in one place.** Vector search is the default retrieval path: hit@5 **9/20** on the
 smoke set. The vector+keyword hybrid was built, measured and **not shipped** (7/20 — worse). Alias
@@ -156,6 +159,64 @@ difficulty you have only assumed.
 `public` tables through a REST API that an anon key could write to. Neon exposes no such API, so the
 migration has no reason to exist. Choosing a host deleted a planned piece of work.
 
+## 017a-2 is FINISHED, 2026-10-21 — the verdicts become data, and the metric moves on its own
+
+`rag/damaged_reviewed.toml` is where the human verdict on a damaged document lives, read by
+`rag/selection.py`. Three verdicts: `drop`, `reocr` (dropped from the index AND queued for step
+009's render-and-OCR repair, because `unicode_damage.py` never repairs text) and `keep` (which
+also rescues a document the rule gets wrong, held or not). A verdict never resurrects a chunk the
+class rule dropped — the damage rule runs last.
+
+| | |
+|---|---|
+| verdicts | **13 documents / 90 chunks: 7 drop (45ch), 6 reocr (45ch)** — developer, 2026-10-21, on the planner's recommendation after reading each document's worst chunk |
+| index | 31,397 -> **31,307** chunks; database **366.6 MB**; held-for-review list now **empty** |
+| re-OCR worklist | 6 documents / 45 chunks, printed by `rag.embed_run --dry-run`: queued, not lost |
+| validation | exact key sets; raises on unexpected top-level keys, missing keys, unknown keys, an unknown verdict, an empty reason, a duplicate URL. A missing file is an empty mapping, not an error |
+| tests | 65 in `tests/test_selection.py`; suite **1664 passed / 1 skipped**; `ruff` clean; 5 mutations measured, each fails a test |
+
+**THE METRIC MOVES WITHOUT THE CORPUS MOVING. +/-1 question from an HNSW rebuild alone.**
+Re-scoring after the 90-chunk drop read hit@5 **8/20**, and q07 ("passport kasari banaune") had
+lost its only relevant hit. Two checks before blaming the cleanup:
+1. `rag/selection.py` at 1e8ada0 (pre-017a) and now keep **identical chunk sets** for both
+   documents involved, so neither rule touched either one.
+2. Reloading the **identical** data again — same corpus, same code, same cached query vectors,
+   only a fresh HNSW graph — put hit@5 back to **9/20** and MRR to 0.327.
+
+q07's relevant chunk fell rank 5 -> 6, displaced by a chunk scoring 0.5358 against 0.5338, a
+**0.0020** cosine gap. **When a metric moves after a change, the first question is whether it can
+resolve a move that size; the way to answer it is to re-run the unchanged configuration.** This is
+the same argument 017b already makes about tuning at a 20-question sample, now with a measured
+cause. Recorded in `eval/reports/017a-scores.md`.
+
+**The file is generated, not transcribed.** The URLs are percent-encoded Devanagari up to 200
+characters; hand-copying 13 of them is a typo that silently un-reviews a document. The generator
+**refused to run** when one title matched no rule (ऐप vs एप, U+0910 vs U+090F) instead of
+mislabelling it.
+
+**Three verdicts worth naming:** `NDRRMA_कार्यविधि` dropped — systematically destroyed, and an
+internal committee procedure rather than a citizen service. `सापटी माग फारम` queued for re-OCR —
+a required-documents list, and it has lost characters outright (व्यि� carries a replacement
+character). `अवकाश भुक्तानी फारम` queued — its text contains **raw unconverted Preeti**
+(`Gff]6M lgj[Qe/0f of]hgfdf`), which CLAUDE.md forbids embedding at all. That last one is what
+turned into 017c.
+
+**Carried:**
+- **`db/load_chunks.py`'s self-match check is probabilistic.** "nearest neighbour of chunk id N is
+  itself" runs `ORDER BY embedding <=> %s LIMIT 1` with the HNSW index and **no `hnsw.ef_search`
+  setting**, on a different probe chunk each run, so it asserts an approximate result as an exact
+  fact. It failed once during this step and passed on every rerun; the data was never in question
+  (round trip 1.000000, no NULL embeddings, every other check PASS).
+- **Open question for 017:** 014b recorded q07's top-5 as 0.5401 / 0.5369 / 0.5345 / 0.5343 /
+  0.5338 with no 0.5358 chunk in it, although that chunk scores above three of those and is in the
+  same index today. With deterministic cosine over unchanged vectors, that run missed it — and
+  014b's own approximate-versus-exact recall check still reported 100%. Whether that check can
+  catch a miss of this shape must be settled before 017 scores 50+ questions.
+- The 6 re-OCR documents need step 009 run over them, and the chunker must then prefer the OCR
+  record (`unicode_damage.py` already warns that a fixed document otherwise stays quarantined).
+
+See [017a-2](learning/017a2-damage-verdicts.md).
+
 ## 017a is FINISHED, 2026-10-21 — the corpus is 14% smaller and retrieval did not move
 
 Two rules in `rag/selection.py`, which decides what is embedded and uploaded and **deletes
@@ -179,6 +240,11 @@ developer's request.
 number is unchanged. They are also a **floor**: 8 of 100 top-5 slots are now unjudged content,
 deliberately left unjudged, because a cleanup should not grade itself. See
 `eval/reports/017a-scores.md`.
+
+**Corrected by 017a-2:** read "unchanged" as "within noise", not as proof of no effect. 017a-2
+measured the same corpus three times across index rebuilds and got 9/20, 8/20, 9/20. The
+conclusion survives and is in fact stronger — this eval cannot resolve a one-question change at
+all — but the word "identical" was doing work it had not earned.
 
 **What it did buy, stated narrowly.** The 2,900 damaged chunks genuinely cannot be read. The
 annual-report chunks are low-value rather than empty — some carry FAQ appendices, which is exactly
@@ -1442,6 +1508,12 @@ learning note.
   - [ ] **carried: the developer's verdict on 13 held documents / 90 chunks** — damaged text still in the index on purpose
   - [ ] **carried to 017b: `--mode hybrid` no longer runs** (keyword plan guard vs a seq scan on the smaller table); nothing was weakened to make it pass
   - [ ] **carried: two unmeasured holes** — a damaged appendix inside a long clean PDF, and documents shorter than ~one chunk escaping `MIN_DAMAGE_WORDS`
+- [x] **017a-2 the damage verdicts become data. Done 2026-10-21** ([note](learning/017a2-damage-verdicts.md)) — `rag/damaged_reviewed.toml` with `drop` / `reocr` / `keep`; all 13 held documents reviewed (7 drop, 6 reocr); 31,397 -> **31,307** chunks; suite 1664 passed / 1 skipped
+  - [x] **the eval carries +/-1 question of HNSW rebuild noise** — the same corpus read 9/20, 8/20, 9/20 across rebuilds, so no one-point claim on this set means anything. Verified it was not the cleanup: pre-017a and current rules keep identical chunk sets for both documents involved
+  - [ ] **carried: `db/load_chunks.py`'s self-match check is probabilistic** — an approximate search with no `hnsw.ef_search`, on a different probe each run; it failed once here and never again
+  - [ ] **carried to 017: can 014b's approximate-vs-exact recall check actually catch a miss?** It read 100% for a q07 top-5 that omitted a higher-scoring chunk
+  - [ ] **carried: run step 009 over the 6 re-OCR documents**, and make the chunker prefer the OCR record
+- [ ] **017c Raw-Preeti audit — NEXT, before 016a-2 (developer's call 2026-10-21).** `processing/legacy_text.detect_preeti` confirms **16 documents / 354 kept chunks** of unconverted Preeti still in the index, including a **135-chunk `ऐन र नियमावली`** and a **40-chunk `रोजगारदाता र श्रमिकको सूचीकरण सम्बन्धि कार्यविधि २०७५`**. CLAUDE.md: "Never send unconverted Preeti text to embeddings." 017a's damage rule cannot catch these — raw Preeti is Latin characters, not Devanagari carrying word-initial marks, a completely different signature
 - [ ] 017 Eval set (50+ real questions, including Romanized Nepali) + eval script, scoring retrieval separately from answer quality
 - [ ] **017b Retrieval tuning pass — SCHEDULED AFTER the site is visible (019–022) and BEFORE 023 deploy.** Deliberately not now: at 20 questions judged by one model, a 2-point change cannot be resolved, so tuning today would fit noise. Needs 017's 50+ questions first, and the corpus cleanup before that. Then, in one pass and on evidence: the `RRF_K` / `FUSE_FETCH` sweep (**chosen on one question split and confirmed on a held-out split**), the per-document cap 014b argued for, Devanagari→English alias expansion, dropping `keyword:0` for non-Devanagari queries, and whether alias expansion becomes the default (measure the hosted embedding cost first — **batching the variant embeddings into one call is the first thing to try**, since three serial calls on a free tier is the real objection)
 
