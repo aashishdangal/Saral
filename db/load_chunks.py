@@ -33,7 +33,7 @@ and never strip it: silently deleting it would hide the upstream bug.
 RECOVERABLE STATE. The rows are committed BEFORE the HNSW index is rebuilt. If the build fails
 or is interrupted (Ctrl-C), the database holds all the chunks but no idx_chunks_embedding_hnsw,
 and db.migrate will never recreate it (migration 001 is already recorded as applied). The tool
-says so and exits 1; rerunning `python -m db.load_chunks --yes` is a full reload and fixes it.
+says so and exits 1; rerunning `python -m db.load_chunks --target <same target> --yes` is a full reload and fixes it.
 
 Exit codes: 0 everything passed; 1 verification failed, could not run, or a check failed.
 """
@@ -48,6 +48,7 @@ from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
 
+from db.migrate import TARGET_ENV_VARS, get_target_url
 from rag.embed_run import CACHE_PATH, VectorCache, cache_key, embed_text, load_chunks
 from rag.embeddings import EMBEDDING_DIM, MODEL_NAME, MODEL_REVISION, cosine
 from rag.selection import kept_chunks, select
@@ -292,7 +293,10 @@ def rebuild_index(conn) -> dict:
     recorded as applied, so it never re-runs its CREATE INDEX (see the warning in that file)."""
     timings: dict[str, float] = {}
     start = time.monotonic()
-    conn.execute("SET maintenance_work_mem = '1GB'")  # lets the graph build in memory
+    # The vector graph is only ~75 MB (36,644 chunks x 1024 dims x 2 bytes as halfvec), so
+    # 512 MB lets it build in memory with room to spare, and stays within Neon's guidance of
+    # <= 50-60% of compute RAM on the free plan's small computes (default there is 64 MB).
+    conn.execute("SET maintenance_work_mem = '512MB'")
     conn.execute(
         "CREATE INDEX idx_chunks_embedding_hnsw ON chunks USING hnsw (embedding halfvec_cosine_ops)"
     )
@@ -391,8 +395,8 @@ def run_checks(conn, kept: list[dict], cache: VectorCache, report: Report) -> No
         print(f"      chunks (with indexes):    {sizes[1] / mb:.1f} MB")
         print(f"      HNSW index alone:         {sizes[2] / mb:.1f} MB")
         total = sizes[3] / mb
-        level = "over" if total >= 400 else "under"
-        print(f"      whole database:           {total:.1f} MB  ({level} CLAUDE.md's 400 MB alert level)")
+        level = "over" if total >= 800 else "under"
+        print(f"      whole database:           {total:.1f} MB  ({level} CLAUDE.md's 800 MB alert level)")
 
 
 # --- CLI -------------------------------------------------------------------------------------
@@ -402,6 +406,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--yes", action="store_true", help="required to write: it TRUNCATES")
     parser.add_argument("--dry-run", action="store_true", help="verify and report, write nothing (wins over --yes)")
+    parser.add_argument("--target", choices=sorted(TARGET_ENV_VARS), default="local",
+                        help="database to write to (default: local)")
     parser.add_argument("--cache", type=Path, default=CACHE_PATH)
     parser.add_argument("--processed-root", type=Path, help="default: data/processed")
     args = parser.parse_args(argv)
@@ -412,6 +418,10 @@ def main(argv: list[str] | None = None) -> int:
         print("Refusing to run: this TRUNCATES documents and chunks. Pass --yes to load, "
               "or --dry-run to only verify.", file=sys.stderr)
         return 1
+
+    # Resolve + guard the target now, before any slow work and before any connection,
+    # so a wrong flag/URL pairing costs nothing. Also done for --dry-run to prove the wiring.
+    url = get_target_url(args.target)
 
     processed = args.processed_root
     if processed is None:
@@ -440,15 +450,21 @@ def main(argv: list[str] | None = None) -> int:
         if args.dry_run:
             print("--dry-run: nothing written.")
             return 0
-        return _write_and_report(kept, cache)
+        # Say which database is about to be TRUNCATED so the operator can see it.
+        print(f"Target: {args.target} - about to TRUNCATE and reload this database.")
+        return _write_and_report(kept, cache, url, args.target)
     finally:
         cache.close()
 
 
-def _write_and_report(kept: list[dict], cache: VectorCache) -> int:
-    import psycopg
+def rerun_command(target: str) -> str:
+    """The command an operator should copy after a failure. It MUST carry the target:
+    without it, a failed hosted load would send them to TRUNCATE the local database."""
+    return f"python -m db.load_chunks --target {target} --yes"
 
-    from db.migrate import get_database_url
+
+def _write_and_report(kept: list[dict], cache: VectorCache, url: str, target: str) -> int:
+    import psycopg
 
     # Any psycopg error (bad URL, refused connection, SQL failure) becomes one clean line.
     # str(exc).splitlines()[0] keeps it to libpq's first line, never a traceback.
@@ -456,7 +472,7 @@ def _write_and_report(kept: list[dict], cache: VectorCache) -> int:
         return (str(exc).splitlines() or [type(exc).__name__])[0]
 
     try:
-        conn = psycopg.connect(get_database_url())
+        conn = psycopg.connect(url)
     except psycopg.Error as exc:
         print(f"Could not connect to the database: {first_line(exc)}", file=sys.stderr)
         return 1
@@ -475,7 +491,7 @@ def _write_and_report(kept: list[dict], cache: VectorCache) -> int:
             timings = rebuild_index(conn)
         except (psycopg.Error, KeyboardInterrupt) as exc:
             print(f"Data is committed ({n_docs} documents, {n_chunks} chunks) but "
-                  "idx_chunks_embedding_hnsw is MISSING. Rerun: python -m db.load_chunks --yes "
+                  f"idx_chunks_embedding_hnsw is MISSING. Rerun: {rerun_command(target)} "
                   f"({first_line(exc)})", file=sys.stderr)
             return 1
         print(f"Phase B done: load {load_seconds:.1f}s, HNSW build {timings['hnsw']:.1f}s, "

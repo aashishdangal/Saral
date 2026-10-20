@@ -23,8 +23,8 @@ Each step links to its learning note. The planner updates this file at the end o
 > already stood. **No longer empty since 2026-10-20:** 013b loaded it to 8,701 documents and
 > 36,644 chunks (308.6 MB).
 
-**Phase 1: 23 of 35 steps done, plus 013a and 013b of the three-way split of step 013 (013c is
-blocked). Phase 2: 0 of 8.** Phase 3 (753 local levels + 77 DAOs) is out of
+**Phase 1: 24 of 35 steps done — step 013 is complete (013a, 013b and 013c all finished
+2026-10-20). Phase 2: 0 of 8.** Phase 3 (753 local levels + 77 DAOs) is out of
 scope this month by decision, not by oversight.
 
 ## 013a and 013b are FINISHED, 2026-10-20
@@ -89,7 +89,60 @@ material is all here and in `rag/embed_run.py`; the note is an outstanding chore
 
 See [013b](learning/013b-loading-postgres.md).
 
+## 013c is FINISHED, 2026-10-20 — and the host is Neon, not Supabase
+
+**Step 013 is complete.** The hosted database holds the same 8,701 documents and 36,644 chunks as
+local, and a vector search against it is verifiably index-backed.
+
+**The host changed.** CLAUDE.md had said Supabase since day one; it now says Neon (that file is
+local-only, so the change is in no commit). Checked live on 2026-10-20: Supabase free gives
+**500 MB per project** and pauses a project after 7 days idle, needing a manual restore. Neon free
+gives **1 GB per project**, 100 CU-hours/month, compute autoscaling to 2 CU / 8 GB RAM, and
+scale-to-zero after 5 minutes with automatic wake. The database is already 306.5 MB and 015's
+trigram index adds 50-100 MB, so Supabase's cap would have been nearly full before Phase 2 started.
+Switching cost nothing: same Postgres, same pgvector, only the connection string differs.
+
+**Measured, not estimated:**
+
+| | |
+|---|---|
+| Hosted server | Postgres **17.11**, pgvector **0.8.0** — exact Postgres match with local |
+| Upload | verify 2.9 s, load **66.8 s**, HNSW build 13.4 s, ANALYZE 4.3 s |
+| Rows | 8,701 documents / 36,644 chunks — identical to local |
+| Vector integrity | 0 NULL, 0 wrong-dimension, halfvec round trip worst cosine **1.000000** |
+| Size | **306.5 MB of 1 GB** (chunks 292.6, documents 6.2) |
+| Index weight | HNSW **94.4 MB** + FTS **38.8 MB** — a third of the database is index, not content |
+| Planner | `Index Scan using idx_chunks_embedding_hnsw`, identical top-5 either way |
+| Search cost | server-side **0.5 ms** indexed vs **100.6 ms** exact = **~200x**; wall clock 78 ms vs 172 ms = 2.2x |
+| Latency floor | a bare `SELECT 1` takes **78 ms** (Nepal → `ap-southeast-1`), so the indexed query is *all* network. **Hosted retrieval is latency-bound, not compute-bound** |
+| Cold start | 140 ms to wake after idle — discard the first query of any measurement |
+
+**Three things this step got right, and one it got wrong.**
+
+Right: the `--target {local,hosted}` guard (`check_target_host` in `db/migrate.py`) runs *before any
+connection*, because `load_chunks` TRUNCATEs and Neon's free plan keeps only a **6-hour** history
+window with no instant restore. Right: the guard's messages name only the host, never the URL, and a
+test asserts a fake password never reaches them. Right: the guard refuses a `-pooler` host, because
+Neon's pooled endpoint runs PgBouncer in transaction mode, which silently drops session-level `SET` —
+the measured default `maintenance_work_mem` on this project is **64 MB**, so the HNSW build would
+have crawled with no error and no warning.
+
+**Wrong: this file predicted that "~300 MB over a home uplink is not one clean COPY"** and planned
+incremental upsert by `content_hash` plus resume support for 013c. It was one clean COPY: 66.8
+seconds, single transaction. The planned complexity was never needed. Incremental upsert is still
+worth building for re-crawls, but it was not 013c's problem. Measure before building for a
+difficulty you have only assumed.
+
+**Also dropped: migration 003 (row level security).** It existed only because Supabase exposes
+`public` tables through a REST API that an anon key could write to. Neon exposes no such API, so the
+migration has no reason to exist. Choosing a host deleted a planned piece of work.
+
 ## How 013c will work, and what the developer must do first, 2026-10-20
+
+> **SUPERSEDED 2026-10-20 — kept for the record.** 013c is done; the section above says what
+> actually happened. This plan named **Supabase**, a 500 MB cap and a migration 003 for row level
+> security. The host became Neon, the cap became 1 GB, and migration 003 was dropped. The plan's
+> estimate that the upload needed resume support was also wrong.
 
 **013c is blocked on one browser task, not on any unknown.** Everything else below is decided.
 
@@ -514,7 +567,7 @@ target service for that site, on a host we never request.
 |---|---|---|
 | Setup (001–004) | 4 / 4 | — |
 | Crawling + processing (005–011) | 18 / 18 | — |
-| RAG (012–017) | 1 / 6 (+ 013a, 013b) | 013c (blocked), 014–017 |
+| RAG (012–017) | 2 / 6 | 014–017 |
 | Website (018–024) | 0 / 7 | all |
 | Phase 2 (025–032) | 0 / 8 | all |
 
@@ -662,21 +715,25 @@ learning note.
   - [x] copy the owner's `url`, `duplicate_urls` **and** `shared_body_carrier_urls` into chunk metadata — verified: all 46 owner chunks carry all 79 URLs
   - [x] every chunk inherits its document's metadata from `tags.json` — verified field by field on all 49,392 chunks
   - [x] honours 007b's rule to embed the text **or** the rows, never both: 012 never reads `tables/`, and the text layer already contains the cells
-- [ ] 013 Document embeddings (local `bge-m3`) + upload to the hosted DB — **split a/b/c; a and b done**
+- [x] 013 Document embeddings (local `bge-m3`) + upload to the hosted DB — **DONE 2026-10-20, all three of a/b/c**
   - [x] **013a Select and embed, resumably. Done 2026-10-20** (ran overnight 2026-10-19 22:49 → 06:32, verdict `COMPLETE`): 36,240 vectors / 162.2 MB in the content-addressed cache, 0 failed batches, 8 h 43 m at 1.28 chunks/s. **Learning note still owed** — see the 013a/013b section above
   - [x] **013b Load the local Postgres. Done 2026-10-20:** 8,701 documents / 36,644 chunks / 308.6 MB ([note](learning/013b-loading-postgres.md))
     - [x] `halfvec(1024)`; drop the HNSW index, bulk load, then recreate it (migration 001 will not do this for you) — and the loader names the "data committed, index missing" state instead of hiding it
     - [x] the float32 → float16 narrowing is verified, not assumed (20-vector cosine round trip, worst case 1.000000)
     - [x] `rag/selection.py` is the upload gate; `document_type` (NULL on all but 318 of 36,644) is an annotation
-  - [ ] **013c Upload to the hosted DB — BLOCKED on the developer:** no Supabase project exists and no hosted URL is in `.env`/`.env.example`. Full procedure in "How 013c will work" above
-    - [ ] **developer first:** create the free-tier project, save the password shown once, copy the **session or direct** connection URI (not the transaction pooler), put it in `.env` as `HOSTED_DATABASE_URL`
-    - [ ] a **second** env var, never `DATABASE_URL` — `db.load_chunks` TRUNCATEs, so one typo could wipe the wrong database. Both tools must refuse a target that does not match their side
-    - [ ] `documents` is uploaded too, not only chunks: `chunks.document_id` has a foreign key to it. 293.9 MB + 6.4 MB ≈ 300 MB measured, against a 400 MB alert and a 500 MB cap, with 015's trigram index (50–100 MB) still to fit
-    - [ ] run the migrations against the hosted URL first, then verify with `db.check_db --max-mb 400`, which also prints the hosted pgvector version (needs ≥ 0.7.0 for `halfvec`) and does a real `halfvec(1024)` round trip
-    - [ ] incremental upsert by `content_hash`, deliberately left out of 013b, plus resume: ~300 MB over a home uplink is not one clean COPY
-    - [ ] migration 003: enable row level security with a read-only policy on `documents` and `chunks`, because tables in `public` are exposed through Supabase's REST API and the anon key could otherwise write
-    - [ ] the HNSW rebuild is the risk: 94.4 MB of index on free-tier compute, where `SET maintenance_work_mem = '1GB'` will not be honoured
-    - [ ] the other gotchas already in `db/README.md`: the transaction pooler breaks psycopg's prepared statements, extensions may live in the `extensions` schema
+  - [x] **013c Upload to the hosted DB. Done 2026-10-20:** 8,701 documents / 36,644 chunks / **306.5 MB of Neon's 1 GB** ([note](learning/013c-uploading-to-neon.md))
+    - [x] **the host is Neon, not Supabase** — 1 GB vs 500 MB, and no 7-day idle pause. CLAUDE.md updated (local-only file, so in no commit)
+    - [x] `HOSTED_DATABASE_URL` in `.env`, empty in `.env.example`, never reusing `DATABASE_URL`
+    - [x] `--target {local,hosted}` on `db.migrate`, `db.load_chunks` and `db.check_db`, with `check_target_host` refusing a mismatch **before any connection opens**
+    - [x] the guard refuses a `-pooler` host: PgBouncer transaction mode drops session `SET`, and the measured hosted default `maintenance_work_mem` is only 64 MB, so the HNSW build would have silently crawled
+    - [x] guard messages name the host only — a test asserts a fake password never reaches them
+    - [x] migrations 001 and 002 applied to the hosted database; pgvector 0.8.0 is >= 0.7.0, so `halfvec` works
+    - [x] verified: 0 NULL / 0 wrong-dimension embeddings, halfvec round trip 1.000000, and `EXPLAIN` shows `Index Scan using idx_chunks_embedding_hnsw` (server-side 0.5 ms vs 100.6 ms unindexed, ~200x)
+    - [x] `db.check_db`'s budget moved from 400/500 MB (Supabase's cap) to 800/1024 MB (Neon's)
+    - [x] the post-failure rerun hint now carries `--target`, so a hosted failure cannot tell the operator to reload local
+    - [x] ~~incremental upsert by `content_hash`, plus resume: ~300 MB over a home uplink is not one clean COPY~~ — **wrong prediction.** It was one clean COPY in 66.8 s. Still worth building for re-crawls, but it was not 013c's problem
+    - [x] ~~migration 003: row level security~~ — **dropped.** It existed only because Supabase exposes `public` tables via REST. Neon does not, so there is nothing to lock down
+    - [ ] **carried to 014:** hosted `maintenance_work_mem` is 512 MB by choice (the vector graph is ~75 MB); revisit only if the graph outgrows it
 - [ ] 014 Vector search (pgvector, cosine)
 - [ ] 015 Keyword search + hybrid with RRF
   - [ ] the `simple` text search config and/or `pg_trgm` — PostgreSQL has no Nepali stemmer
@@ -733,6 +790,7 @@ learning note.
 - [012 – Chunking: every chunk is a slice of the page](learning/012-chunking.md)
 - 013a – *note still owed* (the step is done; see the 013a/013b section at the top)
 - [013b – Loading Postgres from the cache: verify first, one transaction, and name the half-finished state](learning/013b-loading-postgres.md)
+- [013c – Uploading to Neon: guard the target before you can wipe it](learning/013c-uploading-to-neon.md)
 
 (Also still missing from this index, noted earlier and not fixed yet: 011e, 011f and 011g, whose
 note files do exist in `docs/learning/`.)
@@ -744,20 +802,20 @@ note files do exist in `docs/learning/`.)
 This section is append-only: each round's notes are kept, and superseded plans are marked rather than
 deleted, so a wrong call stays visible next to the correction. The scannable checklist is at the top.
 
-**Recommended next (2026-10-20): 014, vector search — because 013c is blocked and 014 does not need
-it.** 013a and 013b are done (see the section at the top of this file): the local database holds
-8,701 documents and 36,644 chunks, a top-5 cosine search takes 59 ms through the HNSW index, and
-`python -m db.load_chunks --yes` rebuilds the whole thing in about 40 s. That is everything 014
-needs, and 014 against the *local* database is how we find out whether retrieval is any good before
-spending a byte of the hosted 500 MB.
+**Recommended next (2026-10-20, after 013c landed): 014, vector search.** Step 013 is complete end
+to end — see "013c is FINISHED" near the top of this file. Both databases hold 8,701 documents and
+36,644 chunks, both verified index-backed by `EXPLAIN`. Local answers a top-5 cosine search in
+59 ms wall clock; hosted answers in 78 ms, of which **78 ms is the round trip to Singapore** and
+0.5 ms is the database. Build and measure 014 against local, or you will be timing your ISP. `python -m db.load_chunks --target local --yes`
+rebuilds local in about 40 s and `--target hosted` in about 85 s, so neither is precious.
 
-**013c stays blocked on one thing only: there is no Supabase project.** The full procedure, the
-safety rail it needs first, and the two external facts that change the product are written up in
-"How 013c will work" near the top of this file. No hosted key exists in
-`.env`/`.env.example`, so the developer has to create the free-tier project first. Nothing else about
-013c is unknown — the size fits (308.6 MB measured against a 500 MB cap, with 015's 50–100 MB
-trigram index still to come), the gotchas are already written down in `db/README.md`, and the one
-piece of real work left is incremental upsert by `content_hash`, which 013b deliberately skipped.
+Build 014 against **local**: it is faster to iterate on, costs none of the hosted CU-hours, and
+retrieval quality is the open question, not hosting. `eval/` still has no question set, so 014 needs
+about 10 hand-written smoke questions including at least one in Romanized Nepali
+("passport kasari banaune"), per CLAUDE.md's rule that Romanized Nepali is a first-class query type.
+
+**Supersedes the previous entry**, which recommended 014 *because 013c was blocked*. 013c is no
+longer blocked; it is finished. The recommendation is the same, the reason is not.
 
 **Two chores worth doing while they are cheap:**
 1. **013a's learning note was never written** (commit `61783c9` skipped steps 5 and 6 of the

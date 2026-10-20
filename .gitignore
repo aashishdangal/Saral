@@ -81,3 +81,6 @@ desktop.ini
 crawling-info.md
 processing-info.md
 processing-info-*.md
+
+# Claude tooling: skills are installed locally and never pushed
+skills-lock.json

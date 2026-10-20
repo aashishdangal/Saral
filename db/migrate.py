@@ -2,6 +2,7 @@
 
     python -m db.migrate            apply every pending migration
     python -m db.migrate --status   show applied / pending / modified, change nothing
+    python -m db.migrate --target hosted --status   same, against the hosted Neon database
 
 Forward-only: there are no "down" scripts. To undo something, write a new migration.
 Each migration runs in its own transaction, so a failure leaves the database as it was.
@@ -19,6 +20,7 @@ import hashlib
 import os
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 
@@ -38,11 +40,53 @@ class MigrationChecksumError(Exception):
     """An already-applied migration file was edited afterwards."""
 
 
-def get_database_url() -> str:
+# Which env var holds the connection URL for each database we can point the tools at.
+# Shared by migrate, load_chunks and check_db so the strings live in exactly one place.
+TARGET_ENV_VARS = {"local": "DATABASE_URL", "hosted": "HOSTED_DATABASE_URL"}
+
+
+def get_database_url(env_var: str = "DATABASE_URL") -> str:
     load_dotenv()
-    url = os.getenv("DATABASE_URL", "").strip()
+    url = os.getenv(env_var, "").strip()
     if not url:
-        sys.exit("DATABASE_URL is not set. Copy .env.example to .env and fill it in.")
+        sys.exit(f"{env_var} is not set. Copy .env.example to .env and fill it in.")
+    return url
+
+
+def check_target_host(url: str, target: str) -> None:
+    """Refuse (SystemExit) if the URL's host does not fit the chosen target.
+
+    Why: load_chunks TRUNCATEs. Neon's free plan cannot restore past 6 hours, so pointing
+    the wrong flag at the wrong database must fail BEFORE any connection is made.
+    The messages name only the host and the target: never the URL, so the password
+    cannot leak into a log or terminal."""
+    try:
+        host = urlsplit(url).hostname or ""
+    except ValueError:
+        host = ""  # unparsable URL; do not echo any of it
+    shown = host or "(no host found)"
+    is_neon = host.endswith(".neon.tech")
+
+    if target == "hosted":
+        if not is_neon:
+            sys.exit(f"Refusing target 'hosted': host '{shown}' does not end with .neon.tech.")
+        if "-pooler" in host:
+            # PgBouncer in transaction mode drops session-level SET, so the HNSW build
+            # would silently run with the 64 MB default maintenance_work_mem.
+            sys.exit(f"Refusing target 'hosted': host '{shown}' is the -pooler endpoint "
+                     "(PgBouncer rejects session SET). Use the direct connection string.")
+    elif target == "local":
+        if is_neon:
+            sys.exit(f"Refusing target 'local': host '{shown}' is a Neon (hosted) database. "
+                     "Use --target hosted if that is intended.")
+    else:
+        sys.exit(f"Unknown target '{target}'.")
+
+
+def get_target_url(target: str) -> str:
+    """Resolve the URL for a --target value and run the host guard before returning it."""
+    url = get_database_url(TARGET_ENV_VARS[target])
+    check_target_host(url, target)
     return url
 
 
@@ -127,12 +171,17 @@ def print_status(conn, directory: Path = MIGRATIONS_DIR) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Apply Saral database migrations.")
     parser.add_argument("--status", action="store_true", help="show status only; apply nothing")
+    parser.add_argument("--target", choices=sorted(TARGET_ENV_VARS), default="local",
+                        help="which database to use (default: local)")
     args = parser.parse_args(argv)
 
     import psycopg  # deferred, like the other heavy imports in this repo
 
+    url = get_target_url(args.target)  # guard runs before any connection
+    if args.target != "local":  # local output stays exactly as before
+        print(f"Target: {args.target}")
     try:
-        with psycopg.connect(get_database_url()) as conn:
+        with psycopg.connect(url) as conn:
             if args.status:
                 print_status(conn)
                 return 0

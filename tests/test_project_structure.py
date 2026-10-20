@@ -15,6 +15,7 @@ PACKAGES = ["crawler", "processing", "rag", "api", "db", "eval"]
 DOC_ONLY_DIRS = ["content", "rag/prompts"]
 REQUIRED_ENV_KEYS = [
     "DATABASE_URL",
+    "HOSTED_DATABASE_URL",
     "LLM_PROVIDER",
     "LLM_MODEL",
     "LLM_API_KEY",

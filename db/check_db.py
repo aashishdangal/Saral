@@ -1,15 +1,14 @@
 """Database health and verification report.
 
-    python -m db.check_db [--max-mb 400] [--limit-mb 500]
+    python -m db.check_db [--target local|hosted] [--max-mb 800] [--limit-mb 1024]
 
 Prints PASS/WARN/FAIL lines; exits 1 only if something FAILs (WARN does not fail).
 Never prints the DATABASE_URL or password.
 
 Size levels: below --max-mb is PASS, from --max-mb up to --limit-mb is WARN, at or above
---limit-mb is FAIL. The 400 MB default is a budget for the HOSTED, chunks-only database.
-The local database holds full documents and can legitimately pass it, so going over the
-warning level must not make the script exit non-zero (that would train us to ignore it).
-Use --max-mb to set a different budget for a different database.
+--limit-mb is FAIL. The 800/1024 MB defaults (Neon's 1 GB free limit) apply to both targets.
+Going over the warning level must not make the script exit non-zero (that would train us
+to ignore it). Use --max-mb / --limit-mb to set a different budget.
 """
 
 from __future__ import annotations
@@ -17,11 +16,14 @@ from __future__ import annotations
 import argparse
 import sys
 
-from db.migrate import get_database_url
+from db.migrate import TARGET_ENV_VARS, get_target_url
 
 MB = 1024 * 1024
-DEFAULT_WARN_MB = 400   # CLAUDE.md: alert before 400 MB
-DEFAULT_LIMIT_MB = 500  # Supabase free-tier limit
+# 1 GB (1024 MB) is Neon's free-plan per-project limit. Warning at 800 MB leaves the same
+# ~20% headroom the old 400/500 pair (Supabase's 500 MB cap) did. Applied to BOTH targets:
+# local mirrors what gets uploaded to hosted, so it is measured against the same budget.
+DEFAULT_WARN_MB = 800
+DEFAULT_LIMIT_MB = 1024
 
 EXPECTED_TABLES = ["documents", "chunks", "schema_migrations"]
 EXPECTED_INDEXES = [
@@ -92,14 +94,18 @@ def main(argv: list[str] | None = None) -> int:
                         help="size budget in MB; at or above this the report WARNs")
     parser.add_argument("--limit-mb", type=float, default=DEFAULT_LIMIT_MB,
                         help="hard limit in MB; at or above this the report FAILs")
+    parser.add_argument("--target", choices=sorted(TARGET_ENV_VARS), default="local",
+                        help="which database to check (default: local)")
     args = parser.parse_args(argv)
 
     import psycopg
     from pgvector import HalfVector
     from pgvector.psycopg import register_vector
 
+    url = get_target_url(args.target)  # host guard runs first; messages never show the URL
+    print(f"Target: {args.target}")
     try:
-        conn = psycopg.connect(get_database_url())
+        conn = psycopg.connect(url)
     except psycopg.OperationalError as exc:
         report("FAIL", f"connect: {str(exc).splitlines()[0]}")
         return 1

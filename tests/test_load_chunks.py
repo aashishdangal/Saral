@@ -330,3 +330,9 @@ def test_missing_migration_columns_stop_before_truncate(throwaway_db_url, tmp_pa
             lc.load_rows(conn, kept, cache)
         assert conn.execute("SELECT count(*) FROM chunks").fetchone()[0] == 1
     cache.close()
+
+
+@pytest.mark.parametrize("target", ["local", "hosted"])
+def test_rerun_hint_carries_the_target(target):
+    # A failed hosted load must never tell the operator to rerun against the local database.
+    assert lc.rerun_command(target) == f"python -m db.load_chunks --target {target} --yes"

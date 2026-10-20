@@ -24,6 +24,7 @@ from datetime import UTC, datetime
 import pytest
 from dotenv import load_dotenv
 
+from db import migrate
 from db.check_db import size_level
 from db.migrate import MigrationChecksumError, apply_pending, file_checksum
 
@@ -137,9 +138,17 @@ def test_classify_real_psycopg_error_without_sqlstate_skips():
 
 
 def test_size_levels_warn_does_not_fail_but_limit_does():
-    assert size_level(399, 400, 500) == "PASS"
-    assert size_level(400, 400, 500) == "WARN"  # WARN -> exit code stays 0
-    assert size_level(500, 400, 500) == "FAIL"
+    assert size_level(799, 800, 1024) == "PASS"
+    assert size_level(800, 800, 1024) == "WARN"  # WARN -> exit code stays 0
+    assert size_level(1024, 800, 1024) == "FAIL"
+
+
+def test_size_defaults_match_neon_free_plan():
+    # 1 GB per project; a 309 MB database must be a plain PASS on either target.
+    from db.check_db import DEFAULT_LIMIT_MB, DEFAULT_WARN_MB
+
+    assert (DEFAULT_WARN_MB, DEFAULT_LIMIT_MB) == (800, 1024)
+    assert size_level(308.6, DEFAULT_WARN_MB, DEFAULT_LIMIT_MB) == "PASS"
 
 
 def _insert_document(conn, url="https://example.invalid/a", **overrides):
@@ -360,3 +369,83 @@ def test_checksum_ignores_line_ending_differences(tmp_path):
     lf.write_bytes(b"SELECT 1;\nSELECT 2;\n")
     crlf.write_bytes(b"SELECT 1;\r\nSELECT 2;\r\n")
     assert file_checksum(lf) == file_checksum(crlf)
+
+
+# --- target selection: pure logic, no database, no network -----------------------------------
+# These guard rails exist because load_chunks TRUNCATEs and Neon's free plan has no restore.
+NEON_DIRECT = "ep-fake-host-a1b2c3d4.ap-southeast-1.aws.neon.tech"
+NEON_POOLER = "ep-fake-host-a1b2c3d4-pooler.ap-southeast-1.aws.neon.tech"
+
+
+def _url(host: str, password: str = "SUPERSECRETPW") -> str:
+    return f"postgresql://someuser:{password}@{host}/neondb?sslmode=require"
+
+
+@pytest.fixture
+def no_dotenv(monkeypatch):
+    # get_database_url() calls load_dotenv(); stop it pulling in the developer's real .env.
+    monkeypatch.setattr(migrate, "load_dotenv", lambda *a, **k: None)
+
+
+def test_target_env_var_mapping():
+    assert migrate.TARGET_ENV_VARS == {"local": "DATABASE_URL", "hosted": "HOSTED_DATABASE_URL"}
+
+
+def test_get_target_url_reads_the_mapped_variable(monkeypatch, no_dotenv):
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u@localhost/local_db")
+    monkeypatch.setenv("HOSTED_DATABASE_URL", _url(NEON_DIRECT))
+    assert migrate.get_target_url("local") == "postgresql://u@localhost/local_db"
+    assert migrate.get_target_url("hosted") == _url(NEON_DIRECT)
+
+
+def test_get_database_url_names_the_unset_variable(monkeypatch, no_dotenv):
+    monkeypatch.delenv("HOSTED_DATABASE_URL", raising=False)
+    with pytest.raises(SystemExit, match="HOSTED_DATABASE_URL is not set"):
+        migrate.get_database_url("HOSTED_DATABASE_URL")
+
+
+def test_get_database_url_default_is_still_database_url(monkeypatch, no_dotenv):
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u@localhost/x")
+    assert migrate.get_database_url() == "postgresql://u@localhost/x"
+
+
+def test_guard_accepts_neon_direct_host_for_hosted():
+    migrate.check_target_host(_url(NEON_DIRECT), "hosted")  # must not raise
+
+
+def test_guard_refuses_pooler_host_for_hosted():
+    with pytest.raises(SystemExit, match="pooler"):
+        migrate.check_target_host(_url(NEON_POOLER), "hosted")
+
+
+def test_guard_refuses_localhost_for_hosted():
+    with pytest.raises(SystemExit, match="neon.tech"):
+        migrate.check_target_host(_url("localhost"), "hosted")
+
+
+def test_guard_refuses_neon_host_for_local():
+    # The wipe-the-wrong-database case: local target but the URL points at Neon.
+    with pytest.raises(SystemExit, match="Neon"):
+        migrate.check_target_host(_url(NEON_DIRECT), "local")
+
+
+def test_guard_accepts_localhost_for_local():
+    migrate.check_target_host(_url("localhost"), "local")  # must not raise
+
+
+@pytest.mark.parametrize("host", [NEON_DIRECT, NEON_POOLER, "localhost"])
+@pytest.mark.parametrize("target", ["local", "hosted"])
+def test_guard_message_never_contains_the_password(host, target):
+    try:
+        migrate.check_target_host(_url(host), target)
+    except SystemExit as exc:
+        message = str(exc.code)
+        assert "SUPERSECRETPW" not in message
+        assert "someuser" not in message
+        assert host in message  # it does name the host, so the operator can see what was wrong
+
+
+def test_guard_handles_unparsable_url_without_echoing_it():
+    with pytest.raises(SystemExit) as info:
+        migrate.check_target_host("not a url SUPERSECRETPW", "hosted")
+    assert "SUPERSECRETPW" not in str(info.value.code)
