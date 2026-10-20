@@ -1,13 +1,17 @@
 """Which chunks get embedded and uploaded. Pure logic: no files, no model, no database.
 
-Two independent rules, applied in this order (the order matters for the counts, because the
-class rule is counted on what survives the cross-site rule):
+Three independent rules, applied in this order (the order matters for the counts, because each
+rule is counted on what survives the one before it):
 
   1. `dedup_cross_site`  -- one canonical copy of a document that several sites publish.
   2. `classify_skip`     -- drop chunks whose title or URL slug names a skip-list class.
+  3. `document_damage`   -- drop documents whose text layer is Preeti damage (step 017a).
 
 NOTHING IS DELETED. A dropped chunk stays in chunks.jsonl and can be embedded later by
 changing a rule here; this module only decides what goes into the (size-limited) hosted DB.
+Re-enabling something is one line here plus a re-run -- but be clear what the re-run is:
+`db.load_chunks --yes` TRUNCATES and reloads, and the vectors come back from the content-addressed
+cache rather than the model. Cheap and reversible, not free and not in place.
 
 Chunks are plain dicts as written by processing/chunk.py. The loader adds one key, `site`: the
 domain folder the chunk file came from. That is NOT the host in `source_url`: donidcr and
@@ -22,8 +26,11 @@ from collections import defaultdict
 from dataclasses import dataclass
 from urllib.parse import unquote, urlparse
 
+from processing.unicode_damage import mark_initial_counts
+
 RULE_CROSS_SITE = "cross_site"
 RULE_CLASS = "class"
+RULE_DAMAGE = "damage"
 
 # --- Rule 2: skip-list classes ------------------------------------------------------------
 # CLAUDE.md's skip list names news, galleries, tenders, events and staff transfer notices;
@@ -39,7 +46,18 @@ RULE_CLASS = "class"
 # classes is reported under the first one listed.
 SKIP_CLASS_PATTERNS: dict[str, str] = {
     "statistics": r"तथ्यांक|तथ्याङ्क|statistic|वैदेशिक व्यापार|foreign trade",
-    "annual_report": r"वार्षिक प्रतिवेदन|वार्षिक प्रगति|annual.{0,3}report|प्रगति प्रतिवेदन",
+    # Widened in 017a. The original missed 1,935 chunks (5.3% of the index): English "progress
+    # report" phrasings, filenames like Annual_2078_79.pdf, and Nepali phrasings beyond the two
+    # below. `annual[_\-\s]?20\d\d` requires a YEAR, so it catches those filenames without
+    # eating a hypothetical annual_fee_schedule.pdf. Measured 2026-10-21: +1,787 chunks, none
+    # with a service signal in its title.
+    # The long-vowel spelling matters: one 560-chunk document titled nothing, whose slug reads
+    # वार्षिक प्रगती प्रतिवेदन (long ी, not ि), survived the first widening and was still
+    # holding two of smoke question q01's five slots. Hence प्रगत[िी].
+    "annual_report": r"वार्षिक प्रतिवेदन|वार्षिक प्रगत[िी]|annual.{0,3}report|प्रगत[िी] प्रतिवेदन"
+    r"|progress.{0,3}report|annual.{0,3}progress|annual.{0,3}statement|annual.{0,3}review"
+    r"|annual[_\-\s]?20\d\d"
+    r"|वार्षिक पुस्तिका|वार्षिक समीक्षा|त्रैमासिक प्रतिवेदन|प्रगत[िी] विवरण",
     "audit_report": r"लेखापरीक्षण|audit",
     "journal_publication": r"जर्नल|journal|स्मारिका|बुलेटिन|bulletin|प्रकाशन|publication|पत्रिका",
     "tender": r"बोलपत्र|टेण्डर|tender|दरभाउ|लिलाम|auction|खरिद|procurement|bids?",
@@ -57,8 +75,11 @@ class Decision:
 
     chunk: dict
     kept: bool
-    rule: str | None = None  # RULE_CROSS_SITE or RULE_CLASS when dropped
+    rule: str | None = None  # RULE_CROSS_SITE, RULE_CLASS or RULE_DAMAGE when dropped
     skip_class: str | None = None  # set only for RULE_CLASS
+    # Kept, but only because a human has to look: the document is above DAMAGE_THRESHOLD and its
+    # title or slug names service content. Never set on a dropped chunk.
+    held_for_review: bool = False
 
 
 def decoded_slug(source_url: str) -> str:
@@ -133,18 +154,116 @@ def dedup_cross_site(chunks: list[dict]) -> tuple[list[dict], list[dict]]:
     return kept, dropped
 
 
+# --- Rule 3: documents whose text layer is Preeti damage (017a) ---------------------------
+# 014b measured 4,426 chunks, 12.1% of the index, carrying words that open on a combining mark -
+# impossible in valid Devanagari, and the signature of Preeti bytes read as Unicode. That text
+# cannot answer anything: the worst single document (283 chunks, an OPMCM report) filled all five
+# slots of smoke question q08 at the lowest scores in the whole set, 0.46.
+#
+# THE UNIT IS THE DOCUMENT, not the chunk, for two reasons. Preeti damage is a property of one
+# PDF's text layer, so it is near-uniform across that document's chunks. And because the measure
+# only sees word-INITIAL corruption it undercounts (see processing/unicode_damage.py), so a
+# document measuring 10% is worse than 10% and its apparently clean chunks are not trustworthy
+# either. Judging each chunk alone would keep exactly those untrustworthy chunks.
+#
+# Developer decisions, 2026-10-21: cut at 10%, and hold service content for human review.
+# Measured at that cut: 102 documents / 2,900 chunks dropped, 13 documents / 90 chunks held.
+DAMAGE_THRESHOLD = 0.10
+
+# Below this many Devanagari words a share is noise: one bad word in eight reads as 12.5%.
+MIN_DAMAGE_WORDS = 50
+
+# Service content in CLAUDE.md's keep-list terms. A damaged document whose title or slug carries
+# one of these is NOT dropped automatically - it is kept and flagged, because silently deleting a
+# fee schedule or an application procedure costs a citizen a wasted trip to an office. The flag is
+# the point: the developer rules on a short list instead of a rule guessing on their behalf.
+SERVICE_SIGNALS = re.compile(
+    r"नागरिक बडापत्र|बडापत्र|सेवा|शुल्क|दस्तुर|प्रक्रिया|कार्यविधि|आवश्यक कागजात|निवेदन|फारम|"
+    # The English alternatives need word boundaries. Without them, IGNORECASE `form` matches
+    # "Information", "platform" and "performance", and `fee` matches "feedback", so English-titled
+    # damaged documents would be held back on a false signal and pad the list a human has to read.
+    # The Devanagari alternatives need no boundary: Devanagari is not word-delimited this way, and
+    # these words do not sit inside unrelated longer words in our corpus.
+    r"\b(?:citizen charter|service|fee|procedure|form|application|required document)s?\b",
+    re.IGNORECASE,
+)
+
+
+def document_damage(chunks: list[dict]) -> dict[str, float]:
+    """source_url -> share of its Devanagari words that open on an illegal combining mark.
+
+    A document with fewer than MIN_DAMAGE_WORDS Devanagari words is left OUT of the mapping
+    rather than given a 0.0, so "not judged" and "judged clean" stay different things.
+    """
+    totals: dict[str, list[int]] = defaultdict(lambda: [0, 0])
+    for chunk in chunks:
+        words, bad = mark_initial_counts(chunk.get("text"))
+        total = totals[chunk["source_url"]]
+        total[0] += words
+        total[1] += bad
+    return {
+        url: bad / words for url, (words, bad) in totals.items() if words >= MIN_DAMAGE_WORDS
+    }
+
+
+def has_service_signal(chunk: dict) -> bool:
+    """Does this chunk's title or decoded URL slug name service content?"""
+    haystack = f"{chunk.get('title') or ''}\n{decoded_slug(chunk.get('source_url') or '')}"
+    return bool(SERVICE_SIGNALS.search(haystack))
+
+
 def select(chunks: list[dict]) -> list[Decision]:
-    """Apply both rules. One Decision per input chunk, cross-site drops first, then the rest in
-    input order, so counts can be audited by rule and class."""
+    """Apply all three rules. One Decision per input chunk, cross-site drops first, then the rest
+    in input order, so counts can be audited by rule and class.
+
+    The damage share is computed over the chunks that survive rule 2, not over every chunk.
+    Be precise about what that buys, because the obvious claim is wrong: the share is keyed on
+    `source_url`, so one document can never affect another's arithmetic whatever the order.
+    And today every chunk of a document gets the SAME class verdict, because `classify_skip`
+    reads only the title and the URL slug, which are document-level (measured 2026-10-21: 0 of
+    10,179 documents carry more than one title or get more than one verdict). So on today's data
+    the order changes nothing at all.
+
+    It is written this way for the case that is coming, not the one we have: if a later chunker
+    ever titles chunks individually (012 cannot today), one PDF could have a tender-titled chunk
+    dropped while its siblings survive, and counting the dropped chunk's damage would then move
+    the surviving chunks' share. `test_damage_is_measured_only_on_chunks_that_survive_the_class_rule`
+    builds exactly that document, so the guard exists before the chunker does.
+    """
     survivors, cross_dropped = dedup_cross_site(chunks)
     decisions = [Decision(c, False, RULE_CROSS_SITE) for c in cross_dropped]
+
+    classes = {id(c): classify_skip(c) for c in survivors}
+    damage = document_damage([c for c in survivors if classes[id(c)] is None])
+
     for chunk in survivors:
-        cls = classify_skip(chunk)
-        if cls is None:
-            decisions.append(Decision(chunk, True))
-        else:
+        cls = classes[id(chunk)]
+        if cls is not None:
             decisions.append(Decision(chunk, False, RULE_CLASS, cls))
+            continue
+        # .get, not [...]: a document too short to judge is absent from the mapping and kept.
+        share = damage.get(chunk["source_url"], 0.0)
+        if share < DAMAGE_THRESHOLD:
+            decisions.append(Decision(chunk, True))
+        elif has_service_signal(chunk):
+            decisions.append(Decision(chunk, True, held_for_review=True))
+        else:
+            decisions.append(Decision(chunk, False, RULE_DAMAGE))
     return decisions
+
+
+def held_for_review(decisions: list[Decision]) -> list[dict]:
+    """The damaged service documents a human must rule on. One entry per document, not per chunk."""
+    seen: dict[str, dict] = {}
+    for d in decisions:
+        if not d.held_for_review:
+            continue
+        url = d.chunk["source_url"]
+        entry = seen.setdefault(
+            url, {"source_url": url, "title": d.chunk.get("title") or "", "chunks": 0}
+        )
+        entry["chunks"] += 1
+    return sorted(seen.values(), key=lambda e: -e["chunks"])
 
 
 def kept_chunks(decisions: list[Decision]) -> list[dict]:

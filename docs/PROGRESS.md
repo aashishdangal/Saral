@@ -21,15 +21,17 @@ Each step links to its learning note. The planner updates this file at the end o
 > `immigration` + `election` CA intermediates. The local Postgres `saral` database lived on `C:`
 > and survived — schema intact, `db.check_db` clean, 0 documents / 0 chunks, which is where it
 > already stood. **No longer empty since 2026-10-20:** 013b loaded it to 8,701 documents and
-> 36,644 chunks (308.6 MB).
+> 36,644 chunks (308.6 MB). **Reloaded by 017a on 2026-10-21: 8,515 documents / 31,397 chunks,
+> 368.2 MB** (423.8 MB before the cleanup).
 
 **Phase 1: 26 of 37 steps done. Step 015 is COMPLETE as of 2026-10-20 — all six sub-steps
 (015a keyword search, 015b-1 ranking cost, 015b-2 RRF fusion, 015b-3 the measurement, 015c-1 the
 alias table, 015c-2 the alias measurement). Retrieval now works and has been measured honestly.
 **016 is in progress:** 016a-1 (the query language classifier) is done as of 2026-10-21. The corpus
-cleanup — numbered **017a**, and long overdue a number — is being done next, out of sequence, at the
-developer's request; 016a-2 resumes after it. Then 017's 50+ question eval set, then the website.
-Phase 2: 0 of 8.**
+cleanup, numbered **017a**, is also done (2026-10-21, out of sequence at the developer's request):
+the index went 36,644 -> 31,397 chunks and it bought **no measured retrieval gain**. **13 damaged
+service documents (90 chunks) are waiting on the developer's verdict** — see 017a below. Next is
+016a-2, then 017's 50+ question eval set, then the website. Phase 2: 0 of 8.**
 
 **What 015 settled, in one place.** Vector search is the default retrieval path: hit@5 **9/20** on the
 smoke set. The vector+keyword hybrid was built, measured and **not shipped** (7/20 — worse). Alias
@@ -153,6 +155,77 @@ difficulty you have only assumed.
 **Also dropped: migration 003 (row level security).** It existed only because Supabase exposes
 `public` tables through a REST API that an anon key could write to. Neon exposes no such API, so the
 migration has no reason to exist. Choosing a host deleted a planned piece of work.
+
+## 017a is FINISHED, 2026-10-21 — the corpus is 14% smaller and retrieval did not move
+
+Two rules in `rag/selection.py`, which decides what is embedded and uploaded and **deletes
+nothing**: the widened `annual_report` pattern, and a new document-level Preeti-damage rule.
+Developer decisions, 2026-10-21: the damage cut is **10%**, and damaged documents naming service
+content are **held for human review** instead of dropped. Done out of sequence, during 016, at the
+developer's request.
+
+| | |
+|---|---|
+| index | 36,644 -> **31,397** kept chunks (-14.3%); 8,515 documents |
+| removed | 1,787 + 560 annual/progress-report chunks, **2,900** Preeti-damaged chunks = 5,247 |
+| held for review | **13 documents / 90 chunks** — awaiting the developer's verdict |
+| database | 423.8 -> **368.2 MB**; `db.load_chunks --yes` every check PASS; `db.check_db` no failures |
+| retrieval (vector) | hit@5 **9/20**, p@1 **5/20**, MRR **0.327** — *identical* to before. recall@5 100%, rank-1 20/20 unchanged |
+| concentration | questions with all 5 hits from ONE document: **2 -> 4, worse** |
+| tests | 50 in `tests/test_selection.py`; suite **1649 passed / 1 skipped**; `ruff` clean; 6 mutations measured, each fails a test |
+
+**The headline result is "no measured gain", and 014b's prediction was wrong.** 014b wrote that
+"cleaning the corpus may buy more than any ranking change in 015". On these 20 questions every
+number is unchanged. They are also a **floor**: 8 of 100 top-5 slots are now unjudged content,
+deliberately left unjudged, because a cleanup should not grade itself. See
+`eval/reports/017a-scores.md`.
+
+**What it did buy, stated narrowly.** The 2,900 damaged chunks genuinely cannot be read. The
+annual-report chunks are low-value rather than empty — some carry FAQ appendices, which is exactly
+how they reached q01's top 5. And the risk of serving garbled text is **reduced, not removed**: the
+90 held chunks are damaged service documents still in the index on purpose.
+
+**Concentration got worse, which makes the per-document cap more justified, not less.** Removing
+documents pushes the top-5 onto fewer survivors. 014b argued for the cap; 017a strengthens it.
+
+**A 560-chunk document escaped the first widening over one vowel.** Its slug reads वार्षिक प्रगती
+प्रतिवेदन with the long ी where every pattern used the short ि, and it was still holding two of
+q01's five slots *after* the counts had agreed with my prediction. It was found by reading q01's
+output, not by trusting the totals. **A pattern over Nepali text must allow for spelling variation
+a human reads straight past, and counts matching a prediction do not mean a rule is complete.**
+
+**Title rules are blind to a third of the index:** 12,446 kept chunks across 5,235 documents have
+no title at all, which is why URL-path matching is what caught both `Annual_20xx.pdf` files and the
+82-chunk डाउनलोड document that 014b called uncatchable.
+
+**Review found two real defects, both confirmed by mutation.** A test of the rule ordering was
+*vacuous* — it used two documents, and the share is keyed on `source_url`, so neither can affect
+the other in any order; it passed with the rule deliberately broken. Measurement then showed the
+docstring's claim was the vacuous part: 0 of 10,179 documents carry more than one title, so on
+today's data the ordering changes nothing, and the test is now built as a guard for a future
+chunker that titles chunks individually. And `SERVICE_SIGNALS`'s English alternatives matched
+inside longer words (`form` in "Information", `fee` in "feedback"); word boundaries added. No held
+document relied on the loose match, so the list is unchanged at 13 — a latent fix, not a behaviour
+change.
+
+**Carried:**
+- **The developer's verdict on the 13 held documents** (90 chunks). The four worth a look:
+  `निर्देशिका / कार्यविधि` (24ch), `NDRRMA_कार्यविधि` (21ch), `सापटी माग फारम` (6ch),
+  `अवकाश भुक्तानी फारम` (5ch). Eight of the thirteen are SSF vacancy syllabi that matched on सेवा
+  meaning "service group", not citizen service.
+- **`--mode hybrid` no longer runs.** The keyword plan guard fails because the planner now prefers
+  a sequential scan over `idx_chunks_text_search_tsv` on the smaller table (7,723 matching rows of
+  31,397). The index exists and `db.check_db` passes it. **Nothing was weakened to make the guard
+  pass.** To 017b, with the fusion re-measurement.
+- **Two unmeasured holes in the damage rule:** a long mostly-clean PDF with a damaged appendix
+  averages below 10% and is kept whole (the case where "damage is uniform across a text layer"
+  does not hold); and `MIN_DAMAGE_WORDS = 50` lets documents shorter than about one chunk escape
+  judgement, cost bounded but uncounted.
+- **The review list is printed, not persisted.** `held_for_review` lives on `Decision` and reaches
+  no file; a rerun is the only way to see it again.
+- The hosted DB is untouched and still on migration 003: it has never held this corpus at all.
+
+See [017a](learning/017a-corpus-cleanup.md).
 
 ## 016a-1 is FINISHED, 2026-10-21 — the answer's language, settled before the model sees the question
 
@@ -1363,7 +1436,12 @@ learning note.
   - [ ] **016b the CLI and the first live calls** — `python -m rag.ask`, plus the exponential backoff on `QUOTA_EXHAUSTED` that `rag/llm.py` still lacks despite CLAUDE.md requiring it; q21 must abstain
   - [ ] **016c measure answer quality separately from retrieval** — gate: **zero ungrounded claims**
   - [ ] built on plain `vector` retrieval, with `alias_vector` behind a flag (developer decision 2026-10-21): a 1-question gain must not become the default silently
-- [ ] **017a Corpus cleanup — IN PROGRESS 2026-10-21, out of sequence at the developer's request.** Finally numbered: this file called for it four separate times without ever giving it a number, which is how a step quietly does not happen. Tightens `rag/selection.py`'s `annual_report` rule and adds a document-level Preeti-damage rule at a **10%** cut, with service-signal documents **held back for developer review** rather than auto-dropped (developer decisions 2026-10-21)
+- [x] **017a Corpus cleanup. Done 2026-10-21** ([note](learning/017a-corpus-cleanup.md)) — out of sequence at the developer's request, and finally numbered: this file called for it four separate times without ever giving it a number, which is how a step quietly does not happen. 36,644 -> **31,397** chunks (-14.3%), 423.8 -> 368.2 MB, and **no measured retrieval gain** (hit@5 9/20, p@1 5/20, MRR 0.327, all identical; a floor, since 8 of 100 slots are unjudged). Concentration **worse**: 2 -> 4 single-document questions
+  - [x] `annual_report` widened: English "progress report" phrasings, a filename rule requiring a YEAR (so `annual_fee_schedule.pdf` survives), more Nepali phrasings, and both vowel spellings of प्रगति after a **560-chunk** document escaped over one vowel while sitting in two of q01's five slots
+  - [x] document-level Preeti damage at a 10% cut: `mark_initial_counts()` in `processing/unicode_damage.py`, 102 documents / 2,900 chunks dropped; the unit is the document because the measure undercounts, seeing only word-INITIAL corruption
+  - [ ] **carried: the developer's verdict on 13 held documents / 90 chunks** — damaged text still in the index on purpose
+  - [ ] **carried to 017b: `--mode hybrid` no longer runs** (keyword plan guard vs a seq scan on the smaller table); nothing was weakened to make it pass
+  - [ ] **carried: two unmeasured holes** — a damaged appendix inside a long clean PDF, and documents shorter than ~one chunk escaping `MIN_DAMAGE_WORDS`
 - [ ] 017 Eval set (50+ real questions, including Romanized Nepali) + eval script, scoring retrieval separately from answer quality
 - [ ] **017b Retrieval tuning pass — SCHEDULED AFTER the site is visible (019–022) and BEFORE 023 deploy.** Deliberately not now: at 20 questions judged by one model, a 2-point change cannot be resolved, so tuning today would fit noise. Needs 017's 50+ questions first, and the corpus cleanup before that. Then, in one pass and on evidence: the `RRF_K` / `FUSE_FETCH` sweep (**chosen on one question split and confirmed on a held-out split**), the per-document cap 014b argued for, Devanagari→English alias expansion, dropping `keyword:0` for non-Devanagari queries, and whether alias expansion becomes the default (measure the hosted embedding cost first — **batching the variant embeddings into one call is the first thing to try**, since three serial calls on a free tier is the real objection)
 

@@ -35,7 +35,15 @@ from datetime import datetime
 from pathlib import Path
 
 from rag.embeddings import DEFAULT_BATCH_SIZE, EMBEDDING_DIM, MODEL_REVISION
-from rag.selection import RULE_CLASS, RULE_CROSS_SITE, Decision, kept_chunks, select
+from rag.selection import (
+    RULE_CLASS,
+    RULE_CROSS_SITE,
+    RULE_DAMAGE,
+    Decision,
+    held_for_review,
+    kept_chunks,
+    select,
+)
 
 CACHE_PATH = Path(__file__).resolve().parent.parent / "data" / "embeddings" / "cache.sqlite"
 # A model that fails every batch (out of memory, say) would otherwise grind through all 36k
@@ -253,8 +261,22 @@ def _print_selection(total: int, decisions: list[Decision]) -> list[dict]:
     for name, n in sorted(by_class.items(), key=lambda kv: -kv[1]):
         print(f"dropped, class {name}: {n}")
     print(f"dropped by class, total:   {sum(by_class.values())}")
+    # 017a. Printed even when zero: a rule that drops thousands of chunks silently is how a
+    # corpus quietly loses content, and the subtotals above must add up to `kept`.
+    damage = sum(1 for d in decisions if d.rule == RULE_DAMAGE)
+    review = held_for_review(decisions)
+    print(f"dropped, Preeti damage:    {damage}")
     print(f"kept:                      {len(kept)}")
     print(f"tokens kept:               {sum(c.get('token_count') or 0 for c in kept)}")
+    if review:
+        held = sum(e["chunks"] for e in review)
+        print()
+        print(
+            f"HELD FOR REVIEW: {len(review)} damaged documents ({held} chunks) name "
+            "service content, so they were KEPT for a human to rule on:"
+        )
+        for entry in review:
+            print(f"  {entry['chunks']:>4}ch  {entry['title'][:52] or entry['source_url'][-52:]}")
     return kept
 
 

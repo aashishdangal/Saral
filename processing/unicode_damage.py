@@ -75,6 +75,39 @@ KNOWN_BAD_FORMS: tuple[str, ...] = (
     "ननयमहरू",  # = नियमहरू; राहदानी नियमावली २०८१, २०७७ and २०७७-१
 )
 
+# --- A DIFFERENT SIGNATURE: text that is not even valid-looking -------------------------------
+# Everything above detects valid-LOOKING Devanagari that is the wrong characters. This detects the
+# opposite, cruder failure: Preeti (legacy 8-bit) bytes reinterpreted as Unicode, which produces
+# words that OPEN on a combining mark. No Devanagari word can begin with a matra, a virama, an
+# anusvara or a visarga, so each occurrence is a certain artifact, not a probable one. That makes
+# this signal independent of the i/e ratio above and usable on short text, where the ratio is noise.
+#
+# Measured over the index on 2026-10-21: 4,456 of 36,644 kept chunks (12.2%) contain at least one
+# such word, reproducing 014b's recorded 4,426 (12.1%). 4,116 of those came from PDF TEXT LAYERS
+# (is_ocr=False), not from OCR, so this is an extraction failure and not an OCR one.
+#
+# A SHARE, not a boolean, because the boolean over-selects: a chunk with one broken word in 300 is
+# not the same object as one where every fifth word is broken. Callers choose the threshold.
+#
+# IT UNDERCOUNTS, and a caller must assume so. Only word-INITIAL corruption is visible here;
+# damage in the middle of a word is invisible to this test, so a document measuring 10% is more
+# damaged than 10%.
+WORD_INITIAL_MARKS = "ऀ-ःऺ-्॑-ॗॢॣ"
+_MARK_INITIAL_RE = re.compile(f"^[{WORD_INITIAL_MARKS}]")
+_ANY_DEVANAGARI_RE = re.compile("[ऀ-ॿ]")
+
+
+def mark_initial_counts(text: str | None) -> tuple[int, int]:
+    """(Devanagari-bearing words, how many of those open on a mark that cannot start a word).
+
+    A "word" is a whitespace-separated token, which is the definition 014b's 4,426 figure used.
+    Splitting on punctuation instead would treat "(ि..." as a word beginning with a matra and
+    inflate the count by roughly 10% (measured: 6,048 chunks against 5,509 on 2026-10-21).
+    """
+    words = [w for w in (text or "").split() if _ANY_DEVANAGARI_RE.search(w)]
+    return len(words), sum(1 for w in words if _MARK_INITIAL_RE.match(w))
+
+
 # The same consonant (U+0915..U+0939) twice in a row with no halant between: "नन" in "ननयमावली".
 _DOUBLED_CONSONANT_RE = re.compile("([क-ह])\\1")
 
