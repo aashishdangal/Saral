@@ -17,6 +17,7 @@ from pathlib import Path
 
 from rag.embed_run import VectorCache, cache_key
 from rag.embeddings import EMBEDDING_DIM, MODEL_NAME, MODEL_REVISION
+from rag.fuse import FUSE_FETCH, FusedHit, fuse
 from rag.normalise import extract_terms
 
 # A separate file from cache.sqlite: that one must keep meaning "cache rows == corpus".
@@ -209,6 +210,25 @@ def vector_search(conn, vec: list[float], k: int, *, exact: bool = False) -> lis
     return [_row_to_hit(r) for r in rows]
 
 
+def hybrid_search(
+    conn, query: str, k: int, *, vec: list[float], fetch: int = FUSE_FETCH,
+    combine: str = DEFAULT_COMBINE,
+) -> list[FusedHit]:
+    """Vector + keyword search fused by reciprocal rank (step 015b-2). `conn` should be read-only.
+
+    The query vector is passed in, not computed here, so embedding and querying can be timed
+    apart (as the eval does). Each leg fetches more than k because fusion can only reorder
+    what it is given; max(fetch, k) because fewer than k could never fill k results.
+    Legs are listed vector first so "vector" wins a best-rank tie."""
+    check_k(k)
+    n = max(fetch, k)
+    legs = {
+        "vector": vector_search(conn, vec, n),
+        "keyword": keyword_search(conn, query, n, combine=combine),
+    }
+    return fuse(legs, limit=k)
+
+
 def _connect(target: str):
     import psycopg
 
@@ -252,10 +272,19 @@ def _excerpt(text: str, chars: int) -> str:
     return one_line if len(one_line) <= chars else one_line[:chars].rstrip() + "..."
 
 
-def _print_hit(rank: int, h: Hit, chars: int) -> None:
+def _provenance(ranks: dict[str, int]) -> str:
+    """'vector 3, keyword 11' or 'keyword only': which legs found a fused chunk."""
+    text = ", ".join(f"{leg} {r}" for leg, r in ranks.items())
+    return f"{next(iter(ranks))} only" if len(ranks) == 1 else text
+
+
+def _print_hit(rank: int, h: Hit, chars: int, fused: FusedHit | None = None) -> None:
     # Label by office_name, not URL host: 19,014 chunks share the CDN host giwmscdnone.gov.np
     # across several publishers, so the host would mislead.
-    print(f"{rank}. [{h.score:.4f}] {h.office_name}")
+    if fused is None:
+        print(f"{rank}. [{h.score:.4f}] {h.office_name}")
+    else:  # h.score is one leg's raw score and is not shown: rrf_score is the ordering value
+        print(f"{rank}. [rrf {fused.rrf_score:.5f}; {_provenance(fused.ranks)}] {h.office_name}")
     print(f"   title: {h.title}")
     print(f"   source: {h.source_url}")
     if h.citation_urls:
@@ -274,6 +303,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("query")
     parser.add_argument("--k", type=int, default=5)
     parser.add_argument("--target", choices=["local", "hosted"], default="local")
+    # default stays "vector" so existing invocations behave exactly as before
+    parser.add_argument("--mode", choices=["vector", "keyword", "hybrid"], default="vector")
     parser.add_argument("--no-cache", action="store_true", help="skip the query-vector cache")
     parser.add_argument("--chars", type=int, default=300, help="excerpt length")
     args = parser.parse_args(argv)
@@ -286,25 +317,27 @@ def main(argv: list[str] | None = None) -> int:
     if args.chars < 1:  # a negative slice would silently chop the excerpt from the end
         parser.error(f"--chars must be a positive integer, got {args.chars}")
 
-    cache = None if args.no_cache else VectorCache(QUERY_CACHE_PATH)
-    try:
-        backend = None
-        t_load = 0.0
-        if _needs_backend(args.query, cache):
-            # Loading is lazy inside the backend; a throwaway embed forces it so the load is
-            # timed apart from the real embed (they differ by orders of magnitude).
-            from rag.embeddings import get_backend
+    vec: list[float] | None = None
+    t_load = t_embed = 0.0
+    if args.mode != "keyword":  # keyword search needs no query vector, so no model either
+        cache = None if args.no_cache else VectorCache(QUERY_CACHE_PATH)
+        try:
+            backend = None
+            if _needs_backend(args.query, cache):
+                # Loading is lazy inside the backend; a throwaway embed forces it so the load is
+                # timed apart from the real embed (they differ by orders of magnitude).
+                from rag.embeddings import get_backend
 
+                t0 = time.perf_counter()
+                backend = get_backend()
+                backend.embed(["warm-up"], batch_size=1)
+                t_load = time.perf_counter() - t0
             t0 = time.perf_counter()
-            backend = get_backend()
-            backend.embed(["warm-up"], batch_size=1)
-            t_load = time.perf_counter() - t0
-        t0 = time.perf_counter()
-        vec = embed_query(args.query, backend=backend, cache=cache)
-        t_embed = time.perf_counter() - t0
-    finally:
-        if cache is not None:
-            cache.close()
+            vec = embed_query(args.query, backend=backend, cache=cache)
+            t_embed = time.perf_counter() - t0
+        finally:
+            if cache is not None:
+                cache.close()
 
     # connect and query are timed separately: on the hosted database connect is dominated by
     # the ~78 ms round trip to Singapore while the indexed query is ~0.5 ms server-side, so
@@ -316,15 +349,26 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         t_connect = time.perf_counter() - t0
         t0 = time.perf_counter()
-        hits = vector_search(conn, vec, args.k)
+        fused: list[FusedHit | None]
+        if args.mode == "hybrid":
+            fused = hybrid_search(conn, args.query, args.k, vec=vec)
+            hits = [f.hit for f in fused]
+        elif args.mode == "keyword":
+            hits = keyword_search(conn, args.query, args.k)
+            fused = [None] * len(hits)
+        else:
+            hits = vector_search(conn, vec, args.k)
+            fused = [None] * len(hits)
         t_query = time.perf_counter() - t0
 
-    for rank, h in enumerate(hits, 1):
-        _print_hit(rank, h, args.chars)
-    print(
-        f"\nmodel load {t_load:.2f}s | embed {t_embed:.2f}s | "
-        f"connect {t_connect:.2f}s | query {t_query:.2f}s"
+    for rank, (h, f) in enumerate(zip(hits, fused), 1):
+        _print_hit(rank, h, args.chars, f)
+    embed_part = (
+        "model load skipped (keyword mode) | embed skipped"
+        if args.mode == "keyword"
+        else f"model load {t_load:.2f}s | embed {t_embed:.2f}s"
     )
+    print(f"\n{embed_part} | connect {t_connect:.2f}s | query {t_query:.2f}s")
     return 0
 
 

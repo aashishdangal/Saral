@@ -206,3 +206,22 @@ def test_devanagari_digit_query_matches_ascii_folded_text(ro_conn):
     a = s.keyword_search(ro_conn, "२०८१", 5)
     b = s.keyword_search(ro_conn, "2081", 5)
     assert a and [h.chunk_id for h in a] == [h.chunk_id for h in b]
+
+
+# --- hybrid search (step 015b-2) ---------------------------------------------------------
+def test_hybrid_search_smoke(ro_conn):
+    from rag.fuse import fusion_key
+
+    # Any real vector will do: this checks the plumbing, not relevance.
+    vec = [0.0] * EMBEDDING_DIM
+    vec[0] = 1.0
+    question = "राहदानी शुल्क"
+    fused = s.hybrid_search(ro_conn, question, 5, vec=vec)
+    assert 1 <= len(fused) <= 5
+    union = {fusion_key(h) for h in s.vector_search(ro_conn, vec, 30)} | {
+        fusion_key(h) for h in s.keyword_search(ro_conn, question, 30)
+    }
+    for f in fused:
+        assert isinstance(f, s.FusedHit)
+        assert f.ranks and set(f.ranks) <= {"vector", "keyword"}
+        assert fusion_key(f.hit) in union

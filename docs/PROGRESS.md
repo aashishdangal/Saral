@@ -23,9 +23,9 @@ Each step links to its learning note. The planner updates this file at the end o
 > already stood. **No longer empty since 2026-10-20:** 013b loaded it to 8,701 documents and
 > 36,644 chunks (308.6 MB).
 
-**Phase 1: 25 of 35 steps done — step 014 is complete, 015a (keyword search) landed 2026-10-20,
-and 015b-1 (the ranking cost) landed the same day. 015b-2 (RRF fusion), 015b-3 (the four numbers)
-and 015c (the trilingual alias table) remain. Phase 2: 0 of 8.** Phase 3 (753 local levels + 77 DAOs) is out of
+**Phase 1: 25 of 35 steps done — step 014 is complete; 015a (keyword search), 015b-1 (the ranking
+cost) and 015b-2 (RRF fusion) all landed 2026-10-20. 015b-3 (the four numbers) and 015c (the
+trilingual alias table) remain. Phase 2: 0 of 8.** Phase 3 (753 local levels + 77 DAOs) is out of
 scope this month by decision, not by oversight.
 
 ## 013a and 013b are FINISHED, 2026-10-20
@@ -138,6 +138,55 @@ difficulty you have only assumed.
 `public` tables through a REST API that an anon key could write to. Neon exposes no such API, so the
 migration has no reason to exist. Choosing a host deleted a planned piece of work.
 
+## 015b-2 is FINISHED, 2026-10-20 — fusion by position, and a test that could not fail
+
+`rag/fuse.py` fuses the vector and keyword lists by rank position: `1/(60 + rank)` summed over the
+legs that returned a chunk, keyed on `(source_url, chunk_index)`. `hybrid_search()` and a
+`--mode {vector,keyword,hybrid}` CLI sit on top. **No measurement here** — that is 015b-3.
+
+| | |
+|---|---|
+| suite | **1550 passed / 1 skipped** (1533 before 015b-1); `ruff check` clean on all four files touched |
+| ordering | `(-rrf_score, best rank, source_url, chunk_index)` — total, because the key pair is unique per chunk; `math.fsum` makes the sum independent of leg order |
+| degrade | the stop-words-only query `के कसरी गर्ने` selects no terms, so all 5 hits came back `vector only` in pure vector order |
+| provenance | every `FusedHit` carries `ranks` (leg name -> 1-based rank), which is what 015b-3 counts keyword-only contributions with |
+| deviation | `docs/PROGRESS.md` had specified a positional `list[Hit]`; **a named mapping of legs was used instead**, deliberately, because positional lists cannot carry the leg name |
+
+**The constants make this agreement-first, not rank-first — know that before reading 015b-3's
+numbers.** At `RRF_K=60` and `FUSE_FETCH=30` the best possible single-leg score is `1/61` =
+**0.016393** and the worst possible both-legs score is `2/90` = **0.022222**, so *every* chunk both
+legs returned outranks *every* chunk only one leg returned, whatever the positions; within a leg,
+rank moves the weight by only **1.48x**. This follows from the constants, not from RRF — at depth 100
+a both-legs pair at ranks 100/100 scores `2/160` and loses to a single-leg rank 1. Two real runs show
+it: one fused top-5 was led by hits at vector 11 / keyword 15 and 16 / 16, pushing each leg's own
+rank-1 hit to third and fourth; another had **all five** hits in both legs, including chunks at vector
+rank **30** and **24** displacing better-ranked vector hits purely by also appearing in the keyword
+list. **The constants were deliberately not tuned** — tuning before measuring just fits 21 questions.
+So the fused top-5 is mostly a statement about where the two legs agree, and if the keyword leg is
+noisy, noise landing in both top-30s outranks a good vector hit. 015b-3 measures exactly that.
+
+**A test that cannot fail is not evidence.** The first score-blindness test fed two legs with
+identical orderings and different score scales — but the scores fell in the *same order* as the
+ranks, so a function sorting by `score` produced the same answer. The reviewer proved it by mutation:
+it copied `rag/` to a scratchpad, wired `hit.score` into the sort key there, and all 15 tests still
+passed. The fix was two tests — scores that *disagree* with rank, and exactly-tied hits whose scores
+point *against* the documented tie-break — re-verified by mutation on a throwaway copy: 16 pass
+clean, `score` as a tie-break fails the exact-tie test, `score` as the primary key also fails the new
+anti-correlated test. To prove a function ignores a value, make that value disagree with the right
+answer and then watch the test fail.
+
+**Known gaps:** `_KEYWORD_SQL` breaks `ts_rank` ties with `ORDER BY rank DESC, id` and `chunks.id`
+renumbers on every reload, so keyword ranks — and therefore fused scores — can shift across a
+`load_chunks` reload; **fused runs must not be compared across a reload**, and this is the same class
+of bug the fusion key was designed to avoid, one layer down. `math.fsum` is exact but does not make
+mathematically equal sums from differently rounded terms compare equal, so a true tie could be
+decided by one ulp rather than by the documented chain (deterministic, rare, unfixed; `Fraction`
+would be exact). `FusedHit.ranks` is a mutable dict in a frozen dataclass, cosmetic. One hybrid run
+put three of five hits on `nepalpassport.gov.np`, which is the deferred per-document cap showing up
+again. Hybrid search is local-only until the hosted DB gets 003 + 004 and a reload.
+
+See [015b-2](learning/015b2-rrf-fusion.md).
+
 ## 015b-1 is FINISHED, 2026-10-20 — the ranking cost, paid once at write time
 
 Migration 004 stores the tsvector in a generated column, so `ts_rank` reads it instead of rebuilding
@@ -232,6 +281,11 @@ vector path and `ts_rank` on the keyword path — different scales with no share
 015a because nothing mixes them yet; **015b renames it to `score` in the same commit as the fusion**,
 and the fusion function must take `list[Hit]` and never read the score, with a test that feeds
 identical rankings carrying wildly different scores and demands an identical result.
+**Corrected by 015b-1/015b-2:** the rename landed in 015b-1, a step *before* the fusion; and `fuse()`
+takes a **named mapping** of legs, not a positional `list[Hit]`, because the leg name is what 015b-3
+counts keyword-only contributions with. The score-blindness test was also not enough as specified —
+identical rankings with different scales pass even for a function that sorts by score, so it needs
+scores that *disagree* with rank.
 
 **Python's `\w` cannot tokenise Devanagari** — it splits words at vowel signs (category M), so
 `नागरिकताको` becomes fragments. The tokenizer classifies by Unicode category L/M/N instead, and a
@@ -1048,7 +1102,12 @@ learning note.
   - [x] **015b-1 the ranking cost, and one name for the score. Done 2026-10-20** ([note](learning/015b1-ranking-cost.md)) — migration 004's stored generated `tsvector`; keyword time **5.492 s -> 0.579 s** over the 21 questions (worst 0.593 -> 0.098 s at 10,481 matching rows), **all 21 top-5 identical** including `ts_rank` to six decimals; 341 -> 423.8 MB; `Hit.similarity` -> `Hit.score`
     - [ ] **carried:** the worst case is 98 ms, not the planned 20 ms — the rest is reading ~23 MB of tsvectors for 10,481 candidates, and the only lever left (capping) was rejected
     - [ ] **carried to the hosted DB:** migrations 003 **and 004** plus a reload; until then `db.check_db --target hosted` fails on the renamed index by design, and Neon needs the DIRECT connection string for the table rewrite and the GIN build
-  - [ ] **015b-2** RRF fusion in a new `rag/fuse.py`: `1/(60 + rank)`, keyed on `(source_url, chunk_index)` and never `chunks.id`, over-fetching ~30 per leg, never reading `Hit.score`, degrading to vector-only when term selection yields nothing
+  - [x] **015b-2 RRF fusion. Done 2026-10-20** ([note](learning/015b2-rrf-fusion.md)) — `rag/fuse.py` with `RRF_K=60`, `FUSE_FETCH=30`, `fusion_key()` on `(source_url, chunk_index)`, frozen `FusedHit(hit, rrf_score, ranks)`; `hybrid_search()` and `--mode {vector,keyword,hybrid}`; suite **1550 passed / 1 skipped**; the degrade path verified at the CLI (stop-words-only query returns pure vector order, every hit `vector only`)
+    - [x] the score-blindness invariant is pinned by tests that **fail under mutation** — the first version passed even with `hit.score` as the sort key
+    - [x] a named mapping of legs instead of the positional `list[Hit]` this file first specified, so provenance survives into 015b-3
+    - [ ] **carried to 015b-3:** at these constants every both-legs chunk outranks every single-leg chunk (`2/90` > `1/61`), so fused hit@5 measures *agreement*; report per-question overlap size, and do not tune `RRF_K`/`FUSE_FETCH` before the numbers exist
+    - [ ] **carried to 015b-3:** `_KEYWORD_SQL`'s `ORDER BY rank DESC, id` tie-break is unstable across a reload (`chunks.id` renumbers), so fused runs are not comparable across one
+    - [ ] **still deferred:** the per-document cap — one hybrid run put 3 of 5 hits on one host, but adding a cap now would confound 015b-3
   - [ ] **015b-3** the four numbers: hit@5 for vector alone, keyword alone and fused over the same 21 questions against 014b's baseline (**9 of 20** with a relevant hit, precision@1 **5 of 20**), whether fusion regresses questions vector already answered, and how many fused top-5 chunks came **only** from the keyword leg — including whether a crude `ts_rank` poisons the fused list
   - [ ] **015c** the trilingual alias table (passport / राहदानी / rahadani) as extra fused query variants — the only thing that can rescue q08, which returns 0 hits from both vector and keyword search
 - [ ] 016 Answer generation with Gemini — citations with crawl dates, and "I don't know" when retrieval is weak or sources conflict
@@ -1108,6 +1167,7 @@ learning note.
 - [014b – The retrieval baseline: prove your 100% is not a tautology](learning/014b-retrieval-baseline.md)
 - [015a – Keyword search: normalise both sides, and time the ranking separately](learning/015a-keyword-search.md)
 - [015b-1 – The ranking cost: a stored tsvector, and proving the results did not change](learning/015b1-ranking-cost.md)
+- [015b-2 – RRF: fuse by position, and write a test that can fail](learning/015b2-rrf-fusion.md)
 
 (Also still missing from this index, noted earlier and not fixed yet: 011e, 011f and 011g, whose
 note files do exist in `docs/learning/`.)
