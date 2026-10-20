@@ -205,9 +205,58 @@ Found because q01's ranks 2-4 were OCR'd annual reports carrying FAQ appendices.
 ("Download") alone contributed 82 chunks. Fixing it means editing the rule, re-running selection and
 reloading both databases — its own step.
 
-**Known gaps:** **relevance is still unjudged** — every `hit@k` reads `unjudged` and all 105 verdict
-lines are blank, so 100% recall says only that the index matches exhaustive vector search, never that
-a hit answers the question; `--target hosted` has still never been run for either 014a or 014b; the
+**RELEVANCE, JUDGED 2026-10-20 (model-judged by the planner, NOT human-verified).** All 105 hits
+carry an `r`/`p`/`n` verdict in the worksheet: **15 r, 34 p, 56 n**. Over the 20 scored questions:
+
+| | |
+|---|---|
+| questions with **at least one** relevant hit in the top 5 | **9 of 20 (45%)** |
+| questions with **no** relevant hit at all | **11 of 20 (55%)** |
+| questions returning nothing even *partly* useful (0 r and 0 p) | **5** — q08, q09, q12, q18, q20 |
+| precision@1 | **5 of 20 (25%)** |
+| precision@5 | **15 of 100 hits (15%)** |
+| by language, questions with ≥1 relevant hit | **ne 5/9 (56%), rn 2/5 (40%), en 2/6 (33%)** |
+| q21, the true negative | **0 relevant hits — correct behaviour** |
+
+**So recall@5 is 100% and usefulness is 45%.** The index is perfect and the retrieval is not; those
+are different claims and only the second one matters to a citizen. English is the *worst* language,
+not the best, because the corpus is overwhelmingly Nepali and English queries drift to whatever
+English text exists (immigration visa pages, consular handbooks, IRD reform plans).
+
+**Diagnosed failures worth carrying into 015:**
+- **q12 (English, passport documents): 0 of 5.** It returned national-ID forms and visa requirement
+  tables — no passport-department content at all — even though the Passport Brochure's document list
+  *is* in the corpus; it is q07's hit 5 and q03's hit 1. A cross-language ranking failure on content
+  we already hold, which is exactly what keyword matching on "passport" should fix.
+- **q20 (office address and phone): 0 of 5, and a textbook false positive.** All five hits are
+  passport *application form* chunks whose field labels read Address / District / Phone No. / Email.
+  Semantically adjacent, entirely the wrong entity: the form asks the applicant for their address,
+  not the department's.
+- **q06 vs q10, same service, opposite outcomes.** The Nepali "how to get a PAN" collapsed onto five
+  *definition* chunks of `ird.gov.np/faq/`, while the Romanized "PAN number online kasari banaune"
+  surfaced the actual registration procedure from the same page. The answer was there and ranking
+  buried it — a per-document cap plus keyword matching should both help.
+- **q17: the right document, destroyed by OCR.** All five hits are the correct एकीकृत भन्सार महसुल
+  दरबन्दी २०८३।०८४, but the chunks are number soup. This vindicates 009b's rule that no fee is
+  auto-publishable.
+- **q19 is the best result in the whole set** (3 r, 0 n) — the question the planner had first
+  mislabelled as having no source. The correction was right.
+- **q15's only good hit comes from the Consular Handbook** (§9.13, Procedure of Obtaining Nepali
+  Driving Licence), not from यातायात व्यवस्था विभाग, whose chunks are the written-exam question bank.
+
+**SECOND CORPUS-QUALITY FINDING, larger than the annual reports: 4,426 chunks (12.1%) across 440
+documents contain a word beginning with a matra**, which is impossible in valid Devanagari and is the
+signature of Preeti bytes reinterpreted as Unicode — 008b's quarantine class. **4,116 of the 4,426
+are `is_ocr=False`**, so they came from PDF *text layers*, not OCR. The worst single document (283
+chunks, an OPMCM Supreme Court implementation report) filled all five slots of q08 at the lowest
+scores in the set, 0.46. Caveat: the test flags a chunk containing *any* such artifact, so the
+wholly-garbled documents are a subset. Together with the 1,935 annual-report chunks, roughly 17% of
+the index is material that arguably should not be searchable. **Cleaning the corpus may buy more
+than any ranking change in 015.**
+
+**Remaining gaps:** these verdicts are **model-judged and await the developer's own verification**,
+which Phase 1's gate requires; `expected_url_substrings` is deliberately still empty, because the
+regression gate should not be set by a model; `--target hosted` has still never been run for either 014a or 014b; the
 1,935 annual-report chunks are recorded, not removed; the 417 broader खानेपानी mentions were not
 judged one by one; and the cold-run timing wording is covered by a unit test rather than a real cold
 run.
