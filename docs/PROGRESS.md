@@ -23,10 +23,11 @@ Each step links to its learning note. The planner updates this file at the end o
 > already stood. **No longer empty since 2026-10-20:** 013b loaded it to 8,701 documents and
 > 36,644 chunks (308.6 MB).
 
-**Phase 1: 25 of 35 steps done — step 014 is complete, and all of 015b landed 2026-10-20 (015a
-keyword search, 015b-1 ranking cost, 015b-2 RRF fusion, 015b-3 the measurement). 015b-3's answer was
-no — the hybrid is not better than vector-only, so vector stays the default. 015c (the trilingual
-alias table) remains. Phase 2: 0 of 8.** Phase 3 (753 local levels + 77 DAOs) is out of
+**Phase 1: 25 of 35 steps done — step 014 is complete, and four of step 015's five sub-steps landed
+2026-10-20: 015a (keyword search), then all of 015b (015b-1 ranking cost, 015b-2 RRF fusion, 015b-3
+the measurement). 015b-3's answer was no — the hybrid is not better than vector-only, so vector stays
+the default. Only 015c (the trilingual alias table) is left, and step 015 is not done until it lands.
+Phase 2: 0 of 8.** Phase 3 (753 local levels + 77 DAOs) is out of
 scope this month by decision, not by oversight.
 
 ## 013a and 013b are FINISHED, 2026-10-20
@@ -984,7 +985,7 @@ target service for that site, on a host we never request.
 |---|---|---|
 | Setup (001–004) | 4 / 4 | — |
 | Crawling + processing (005–011) | 18 / 18 | — |
-| RAG (012–017) | 2 / 6 | 014–017 |
+| RAG (012–017) | 3 / 6 | 015 (015c only)–017 |
 | Website (018–024) | 0 / 7 | all |
 | Phase 2 (025–032) | 0 / 8 | all |
 
@@ -1158,7 +1159,7 @@ learning note.
     - [x] **a similarity score cannot detect "no source":** the true negative scored **0.5476** against an answerable question's **0.5401**, so 016's "I am not sure" rule must not be a threshold
     - [ ] **carried to 015:** the developer fills the 105 blank `- verdict:` lines and `expected_url_substrings`; that turns `eval/reports/014b-baseline.md` into the regression gate 015 must beat
     - [ ] **carried to its own step:** 1,935 chunks (5.3%) of annual/progress reports leaked past `rag/selection.py`'s `annual_report` rule
-- [ ] 015 Keyword search + hybrid with RRF — **015a done 2026-10-20**
+- [ ] 015 Keyword search + hybrid with RRF — **015a, 015b-1, 015b-2 and 015b-3 all done 2026-10-20; only 015c left.** 015b-3 measured the hybrid and it is **not** better than vector-only (hit@5 9/20 → 7/20), so vector stays the default retrieval path
   - [x] **015a keyword search + one shared normalisation. Done 2026-10-20** ([note](learning/015a-keyword-search.md)) — the `simple` config (Postgres has no Nepali stemmer); 009's joiner constraint finally honoured by one `normalise_for_search()` applied to documents *and* queries; OR default on coverage (20 of 21 questions vs AND's 9); `chunks.text` left byte-identical with a separate `text_search` column; 341.1 MB
     - [x] `pg_trgm` index still **not** created — nothing needs it yet, and the GIN index on the normalised column is what the measurements wanted
     - [x] ~~**carried to 015b:** the 0.24 s is `ts_rank` re-parsing `to_tsvector` per matching row~~ — **done in 015b-1** with a stored generated column; the capped candidate set was rejected (irreproducible top-k)
