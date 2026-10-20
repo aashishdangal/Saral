@@ -101,8 +101,25 @@ def _row_to_hit(row) -> Hit:
                office_en, title, dtype, ocr, lang, idx, tokens)
 
 
-def vector_search(conn, vec: list[float], k: int) -> list[Hit]:
-    """Top-k chunks by cosine similarity, best first. `conn` should be read-only."""
+def chunks_table_is_empty(conn) -> bool:
+    """True when there is nothing to search. Named so it can be tested on a throwaway DB."""
+    return conn.execute("SELECT EXISTS (SELECT 1 FROM chunks)").fetchone()[0] is False
+
+
+def set_exact_mode(conn) -> None:
+    """Forbid index scans for the current transaction so Postgres sorts every row.
+
+    One shared helper: the eval's EXPLAIN guard calls this too, so the guard always verifies
+    the very settings that produced the numbers rather than a hand-copied duplicate."""
+    conn.execute("SET LOCAL enable_indexscan = off")
+    conn.execute("SET LOCAL enable_bitmapscan = off")
+
+
+def vector_search(conn, vec: list[float], k: int, *, exact: bool = False) -> list[Hit]:
+    """Top-k chunks by cosine similarity, best first. `conn` should be read-only.
+
+    exact=True forbids the index so Postgres sorts every row: the true nearest neighbours,
+    used by the eval to measure how much the approximate HNSW index loses (recall)."""
     from pgvector import HalfVector
     from pgvector.psycopg import register_vector
 
@@ -113,6 +130,8 @@ def vector_search(conn, vec: list[float], k: int) -> list[Hit]:
         # than that, so LIMIT 100 would silently lose recall. Keep it >= k. Safe to
         # interpolate: SET takes no bound parameters and k was validated as an int above.
         conn.execute(f"SET LOCAL hnsw.ef_search = {max(40, 2 * k)}")
+        if exact:
+            set_exact_mode(conn)
         rows = conn.execute(SEARCH_SQL, (HalfVector(vec), k)).fetchall()
     return [_row_to_hit(r) for r in rows]
 
@@ -219,7 +238,7 @@ def main(argv: list[str] | None = None) -> int:
     # one combined number would report a network cost as a database cost.
     t0 = time.perf_counter()
     with _connect(args.target) as conn:  # the URL is never printed
-        if conn.execute("SELECT EXISTS (SELECT 1 FROM chunks)").fetchone()[0] is False:
+        if chunks_table_is_empty(conn):
             print("error: the chunks table is empty; nothing to search.", file=sys.stderr)
             return 1
         t_connect = time.perf_counter() - t0

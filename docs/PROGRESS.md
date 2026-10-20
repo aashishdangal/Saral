@@ -23,8 +23,8 @@ Each step links to its learning note. The planner updates this file at the end o
 > already stood. **No longer empty since 2026-10-20:** 013b loaded it to 8,701 documents and
 > 36,644 chunks (308.6 MB).
 
-**Phase 1: 24 of 35 steps done — step 013 is complete, and 014a (vector search) landed
-2026-10-20. 014b is next. Phase 2: 0 of 8.** Phase 3 (753 local levels + 77 DAOs) is out of
+**Phase 1: 25 of 35 steps done — step 014 is complete (014a and 014b both finished
+2026-10-20). Phase 2: 0 of 8.** Phase 3 (753 local levels + 77 DAOs) is out of
 scope this month by decision, not by oversight.
 
 ## 013a and 013b are FINISHED, 2026-10-20
@@ -136,6 +136,83 @@ difficulty you have only assumed.
 **Also dropped: migration 003 (row level security).** It existed only because Supabase exposes
 `public` tables through a REST API that an anon key could write to. Neon exposes no such API, so the
 migration has no reason to exist. Choosing a host deleted a planned piece of work.
+
+## 014b is FINISHED, 2026-10-20 — the index loses nothing, and a score cannot say "I don't know"
+
+21 questions **chosen by the developer** (from candidates grounded in measured corpus coverage) run
+through both the HNSW index and an exhaustive exact scan. `eval/run_retrieval.py` writes
+`eval/reports/014b-baseline.md`, a worksheet with a blank `- verdict:` line under all 105 hits.
+
+| | |
+|---|---|
+| question set | 21: **10 ne / 5 rn / 6 en**; 16 `answerable`, 4 `thin`, 1 `not-in-corpus` |
+| mean recall@5 | **100.0%** over the 20 scored questions; rank-1 agreement **20/20** |
+| per language | ne 9, en 6, rn 5 — 100% recall and full rank-1 agreement in all three |
+| approximate plan | `Index Scan using idx_chunks_embedding_hnsw (cost=818.61..77996.88 rows=36644)` |
+| exact plan | `Sort -> Seq Scan on chunks (cost=0.00..7690.05 rows=36644)` |
+| all 5 hits from ONE document | **2** — q17 customs (predicted: 428 chunks in 29 documents) and q06 PAN (not predicted) |
+| true negative q21 | top similarity **0.5476** |
+| timing | cold load 8.68 s, total 12.87 s; a fully cached run 4.08 s |
+| tests | 20 new; full suite **1,501 passed, 1 skipped** (verified by the planner's own run) |
+
+**A similarity score is not an "I don't know" detector. This is the step's main product finding.**
+q21 asks how to get a household drinking-water connection. The phrase धारा जडान appears in **0
+chunks** of the corpus, and its top hit still scored **0.5476** — *higher* than q07
+("passport kasari banaune"), an answerable question correctly served from राहदानी विभाग at
+**0.5401**. Any single global cutoff that rejects the water question also rejects the passport
+question. The reason: 360 of the 417 खानेपानी chunks are प्रधानमन्त्री तथा मन्त्रिपरिषद्को
+कार्यालय policy material (नीति परिक्षण प्रतिवेदन, the constitutional schedule 5-9 jurisdiction
+report, the economic survey) — topically adjacent policy prose, the hardest false positive to
+threshold away. **016's "I am not sure" rule cannot be a score threshold.**
+
+**A metric that can read 100% must be proven not to be tautological.** Both lists must demonstrably
+come from different code paths, and the proof is the query plan, not the flag you set. The first
+version guarded only the exact side, which left the symmetric failure wide open: drop
+`idx_chunks_embedding_hnsw` and **both** paths sequentially scan, the guard still passes, and recall
+reads 100% while measuring nothing. The reviewer found that hole. Now the approximate path must show
+the HNSW mark and the exact path must not, and both are checked on every run. A related fix: the
+EXPLAIN helper originally repeated the two `SET LOCAL` statements instead of sharing them, so the
+guard could have verified different settings from the query that produced the numbers — one shared
+`set_exact_mode(conn)` now serves both.
+
+**Document concentration matters more here than recall.** The index loses nothing at k=5 (confirmed
+by the reviewer at k=50 and k=200 with `ef_search` up to 400), so no index tuning is worth building.
+But 2 of 20 questions returned all five hits from a single document, and a single source cannot
+corroborate itself when CLAUDE.md requires citations and warns that sources conflict. **015 should
+weigh a per-document cap; keyword search alone will not deliver it.**
+
+**Two labelling errors, both the planner's, both corrected by measurement.** q19
+("मेरो नगरपालिकामा जन्मदर्ता कसरी गर्ने?") was first marked `not-in-corpus` on the *assumption*
+that a municipal framing put it out of scope; the corpus actually holds **636 chunks of व्यक्तिगत
+घटना दर्ता content, 620 from राष्ट्रिय परिचयपत्र तथा पञ्जीकरण विभाग**, so the federal framework is
+there and only the municipal counter is not. The developer relabelled it `answerable` and chose q21
+as the replacement true negative. q21's first note then claimed "1 chunk in the entire corpus", which
+overclaimed — the precise phrases are absent, but the broader word खानेपानी appears in 417 chunks.
+**Measure before you label, and record which phrase you measured.**
+
+**A tool whose output is annotated by hand must not clobber it.** The runner overwrote the worksheet
+on every run, silently destroying verdicts. It now refuses without `--force`, and refuses *before*
+loading the model or opening a connection.
+
+**`exact` has a limit, and the report says so:** both paths compare 16-bit `halfvec` distances, so
+the exact path is exhaustive over halfvec distances, not infinite-precision truth.
+
+**CORPUS-QUALITY FINDING, recorded not fixed: 83 documents / 1,935 chunks — 5.3% of the corpus —
+are annual or progress reports that `rag/selection.py`'s `annual_report` rule failed to catch.**
+Found because q01's ranks 2-4 were OCR'd annual reports carrying FAQ appendices. The rule matches
+`annual.{0,3}report` plus two Devanagari phrasings, so it misses English "progress report",
+"annual progress statement" and filenames like `Annual_2078_79.pdf`; one PDF titled डाउनलोड
+("Download") alone contributed 82 chunks. Fixing it means editing the rule, re-running selection and
+reloading both databases — its own step.
+
+**Known gaps:** **relevance is still unjudged** — every `hit@k` reads `unjudged` and all 105 verdict
+lines are blank, so 100% recall says only that the index matches exhaustive vector search, never that
+a hit answers the question; `--target hosted` has still never been run for either 014a or 014b; the
+1,935 annual-report chunks are recorded, not removed; the 417 broader खानेपानी mentions were not
+judged one by one; and the cold-run timing wording is covered by a unit test rather than a real cold
+run.
+
+See [014b](learning/014b-retrieval-baseline.md).
 
 ## 014a is FINISHED, 2026-10-20 — vector search, and a timing label that lied
 
@@ -796,9 +873,13 @@ learning note.
     - [x] ~~incremental upsert by `content_hash`, plus resume: ~300 MB over a home uplink is not one clean COPY~~ — **wrong prediction.** It was one clean COPY in 66.8 s. Still worth building for re-crawls, but it was not 013c's problem
     - [x] ~~migration 003: row level security~~ — **dropped.** It existed only because Supabase exposes `public` tables via REST. Neon does not, so there is nothing to lock down
     - [ ] **carried to 014:** hosted `maintenance_work_mem` is 512 MB by choice (the vector graph is ~75 MB); revisit only if the graph outgrows it
-- [ ] 014 Vector search (pgvector, cosine) — **014a done 2026-10-20**
+- [x] 014 Vector search (pgvector, cosine) — **DONE 2026-10-20, both 014a and 014b**
   - [x] **014a `rag/search.py`: query embedding + cosine top-k, index-backed and measured** ([note](learning/014a-vector-search.md)) — query **0.02 s**; `Index Scan using idx_chunks_embedding_hnsw` asserted by a test, not eyeballed; `hnsw.ef_search` held at `max(40, 2k)` so a large `--k` cannot quietly lose recall; read-only connection; query vectors cached separately from the document cache
-  - [ ] **014b** 10 hand-written smoke questions in `eval/` (including Romanized Nepali), a retrieval report, HNSW **recall@5 vs exact search**, and how often the top 5 collapses onto a single document
+  - [x] **014b the retrieval baseline. Done 2026-10-20** ([note](learning/014b-retrieval-baseline.md)) — 21 developer-chosen questions (10 ne / 5 rn / 6 en); mean recall@5 **100.0%**, rank-1 **20/20**, so the index loses nothing and needs no tuning; **2 questions returned all 5 hits from one document**, which is the argument for a per-document cap in 015
+    - [x] both sides of the recall comparison are plan-guarded: the approximate path must show `Index Scan using idx_chunks_embedding_hnsw`, the exact path must not — guarding only one side leaves 100% recall available as a tautology
+    - [x] **a similarity score cannot detect "no source":** the true negative scored **0.5476** against an answerable question's **0.5401**, so 016's "I am not sure" rule must not be a threshold
+    - [ ] **carried to 015:** the developer fills the 105 blank `- verdict:` lines and `expected_url_substrings`; that turns `eval/reports/014b-baseline.md` into the regression gate 015 must beat
+    - [ ] **carried to its own step:** 1,935 chunks (5.3%) of annual/progress reports leaked past `rag/selection.py`'s `annual_report` rule
 - [ ] 015 Keyword search + hybrid with RRF
   - [ ] the `simple` text search config and/or `pg_trgm` — PostgreSQL has no Nepali stemmer
   - [ ] apply 009's joiner/normalisation constraint (recorded under "Next task" below)
@@ -856,6 +937,7 @@ learning note.
 - [013b – Loading Postgres from the cache: verify first, one transaction, and name the half-finished state](learning/013b-loading-postgres.md)
 - [013c – Uploading to Neon: guard the target before you can wipe it](learning/013c-uploading-to-neon.md)
 - [014a – Vector search: match the operator to the index, and label your measurements](learning/014a-vector-search.md)
+- [014b – The retrieval baseline: prove your 100% is not a tautology](learning/014b-retrieval-baseline.md)
 
 (Also still missing from this index, noted earlier and not fixed yet: 011e, 011f and 011g, whose
 note files do exist in `docs/learning/`.)
@@ -867,7 +949,32 @@ note files do exist in `docs/learning/`.)
 This section is append-only: each round's notes are kept, and superseded plans are marked rather than
 deleted, so a wrong call stays visible next to the correction. The scannable checklist is at the top.
 
-**Recommended next (2026-10-20, after 014a landed): 014b, the smoke questions and the honest
+**Recommended next (2026-10-20, after 014b landed): fill in the verdicts, then 015.** Step 014 is
+complete end to end — see "014b is FINISHED" near the top. Two things are worth doing in this order.
+
+**First, a task only the developer can do:** `eval/reports/014b-baseline.md` has 105 blank
+`- verdict:` lines and every `hit@k` reads `unjudged`. Recall@5 of 100% proves only that the index
+matches exhaustive vector search; **nothing yet says any hit answers the question.** Judging those
+hits, then filling `expected_url_substrings` in `eval/questions/smoke.jsonl`, converts the worksheet
+into the regression gate 015 must beat. Rerunning the report requires `--force`, which exists
+precisely so a rerun cannot erase that work.
+
+**Then 015, keyword search + hybrid with RRF,** with three things 014b established:
+- **Do not tune the vector index.** Recall@5 is 100% and rank-1 agreement 20/20, confirmed at k=50
+  and k=200 with `ef_search` up to 400. There is no recall to recover there.
+- **Weigh a per-document cap** (for example at most 2 chunks per `source_url`). 2 of 20 questions
+  returned all five hits from one document, and a single source cannot corroborate itself when
+  citations are required and sources may conflict. Keyword search alone will not fix concentration.
+- **Keep the `simple` text search config and/or `pg_trgm`** (Postgres has no Nepali stemmer), and
+  apply 009's joiner/normalisation constraint recorded further down this section.
+
+**Also waiting, in rough priority order:** 016 needs an "I am not sure" rule that is **not** a score
+threshold (the true negative outscored an answerable question, 0.5476 to 0.5401). One step should fix
+`rag/selection.py`'s `annual_report` rule and reload — 1,935 chunks, 5.3% of the corpus, are annual
+or progress reports that are actively taking top-5 slots. And `--target hosted` has never been run
+for 014a or 014b, so hosted retrieval remains unverified end to end.
+
+**Superseded — Recommended next (2026-10-20, after 014a landed): 014b, the smoke questions and the honest
 baseline.** 014a can search; nothing yet says whether what comes back is *right*. `eval/` holds only
 `filter_labels.jsonl`, so there is no question set and no score to regress against. 014b writes 10
 questions (at least 4 Nepali, ~3 English, at least 2 Romanized Nepali, per CLAUDE.md's rule that
