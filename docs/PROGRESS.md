@@ -38,7 +38,9 @@ one-point claim on it means anything. **017c is COMPLETE as of 2026-10-21**, bot
 the safety floor, taking the index to **30,894 chunks** (-413) with **0 OCR chunks touched**.
 The index was **reloaded 2026-10-21** to 30,894 chunks / 363.5 MB, and the eval reads
 **9/20 hit@5, unchanged on all three measures** — so 017c, like 017a, bought no measured retrieval
-gain, on a set where 8 of 100 slots are unjudged and +/-1 question is noise. **Next is 016a-2.**
+gain, on a set where 8 of 100 slots are unjudged and +/-1 question is noise. **016a-2 is done too (2026-10-21): the answer contract and grounding validator, built offline at
+zero free-tier cost. Next is 016b — the CLI and the first live Gemini calls, the first time any of
+this meets a real model.**
 Then 017's 50+ question eval set, then the website. Phase 2: 0 of 8.**
 
 **The repair work is scheduled, not optional (developer's call, 2026-10-21).** 017a and 017a-2
@@ -349,9 +351,11 @@ measured pair that pins it: `राहदानी passport` is 0.467 (en) and `
   real crawl in a subprocess with a 120 s timeout, so it is timing-sensitive under CPU load, exactly
   as suspected here. It failed twice more during 017c-2 — the second time on a run that again took
   **107 s against the usual ~48 s**, with an `embed_run` dry-run competing for CPU — and passed
-  **46/46** in isolation both times. The suspicion in this note was right; `-rfE` was what captured
-  the name. **Worth a real fix before 023:** a test that cries wolf during a repair pass is how a
-  genuine failure gets waved through, and it has now cost three false alarms.
+  **46/46** in isolation every time. The suspicion in this note was right; `-rfE` was what captured
+  the name. **The correlation is now exact: 4 occurrences by the end of 016a-2, every single one on a
+  run of ~107 s, and never once on a ~48 s run.** **Worth a real fix before 023:** a test that cries
+  wolf during a repair pass is how a genuine failure gets waved through, and it has now cost four
+  false alarms.
 - `tests/test_ocr.py:735` skips without tesseract, so the suite reads **1624 / 1** on a machine with
   it and 1623 / 2 without. Not a regression — it explains a count mismatch between two runs.
 
@@ -1519,7 +1523,19 @@ learning note.
     - [ ] **carried to 017b:** variants are near-duplicates, so agreement between them is weak evidence; any constant sweep must account for that
 - [ ] 016 Answer generation with Gemini — citations with crawl dates, and "I don't know" when retrieval is weak or sources conflict
   - [x] **016a-1 the query language classifier. Done 2026-10-21** ([note](learning/016a1-query-language.md)) — `rag/language.py`, 21/21 on the smoke labels, mutation-tested from both sides of the 0.5 threshold; **developer decision: `rn` is answered in Devanagari Nepali**
-  - [ ] **016a-2 the prompt, the JSON contract and the grounding validator** — one call plus structural validation (developer decision 2026-10-21, to stay inside the free tier); the abstain rule must **not** be a score threshold (014b: true negative 0.5476 vs answerable 0.5401)
+  - [x] **016a-2 the prompt, the JSON contract and the grounding validator. Done 2026-10-21** ([note](learning/016a2-answer-contract.md)) — `rag/answer.py` + `rag/prompts/answer_v1.md`, **entirely offline: zero live LLM calls**, so the step cost nothing against the free tier and every rule is unit-tested. 80 tests in `tests/test_answer.py`, suite **1765 passed / 1 skipped**, `ruff check` clean, **32 hand mutations across two rounds all caught**, review **APPROVE** with no must-fix. Contract: `{abstained, language, claims[{text, source_ids, span}], abstain_reason}`. Validator rules: keys/types; abstain-claims consistency; every `source_ids` entry exists (ids 0 and negative rejected); **span must be a substring of a CITED chunk**; **every number in the claim must appear in a cited chunk**; `language` must equal the code-decided label. Then **any problem means abstain** — serving a failed answer is never correct. Developer decision 2026-10-21: **spans + digits**, office-name grounding deferred to 016c
+    - [x] **the abstain rule reads no score, and it is proven, not asserted.** `Hit.score` appears nowhere in `rag/answer.py`. A test forces every score to 0.0 then 1.0 and requires identical verdicts **and** identical problem lists; it is **non-vacuous** because the four verdicts are `[True, False, False, False]`. 014b's finding is why: q21 scored **0.5476**, *above* an answerable question's **0.5401**, so no threshold separates them — but a string check against cited text cannot be fooled that way
+    - [x] **a rule can be perfectly enforced and still demand nothing — the step's real lesson.** The span rule worked, had tests, and survived 21 mutations. Review then found that a span of **`।`** passed: the Devanagari danda ends almost every Nepali sentence, so it is a substring of nearly every chunk. Since only digits were otherwise checked, **a claim containing no numbers was checked by nothing at all.** The planner reproduced it (`।`, `प`, `रा`, `सेवा` all passed) and its closure. Fixed with `MIN_SPAN_TOKENS = 2` / `MIN_SPAN_CHARS = 8` and a `span_too_short` code. **Mutation testing proves a test can fail; it says nothing about the weakest input that satisfies the rule.** That is a different question, and it is the one to ask of every validation rule from here on
+    - [x] **Nepali groups numbers by lakh, and the first comma rule did not.** `१,००,०००` tokenised as `{'1','00000'}`, which would have caused false abstains on exactly the fee amounts this product exists to report. Now `१,००,०००`, `1,00,000`, `100000`, `१००,०००` and `100,000` all fold to one token; `150000` still correctly fails. Digits fold both directions (`१०००` == `1000`) reusing `rag/normalise.py`, and numbers match as **whole tokens** so `10` does not match inside `1000`
+    - [x] **a model copies its example.** The first prompt showed an **English** example for every language. A small model follows the example's language, and the `language` check cannot catch it because the model fills that field itself — it would return `"language": "ne"` with English prose. Now a per-language example block, plus an explicit line that the examples show only the SHAPE
+    - [x] **the prompt forbids numbering claims or steps**, because "Step 2 is ..." would be rejected by the number rule — and procedural steps are the most common shape of answer this product gives, so that would have abstained constantly on good answers. Steps go in separate ordered claims
+    - [x] **the model is never shown a URL.** It gets id, title, office, crawl_date and the OCR flag and cites by **id**; the app resolves `hits[id - 1]` to the real URL and crawl date. A model that copies URLs mangles them, and CLAUDE.md requires real links with crawl dates. The 1-based numbering is duplicated by convention between `build_prompt`'s `enumerate(start=1)` and the validator's `hits[sid - 1]`, so a test now pins that the prompt labels the second hit `id: 2`
+    - [x] **two guards the brief did not ask for, kept:** a **prompt-injection guard** (SOURCES and QUESTION are data, not instructions — every chunk is crawled from the open web) and an **OCR caution** (abstain rather than repeat a doubtful digit from an `is_ocr` source). The second is unenforceable by code but leans the safe way
+    - [ ] **carried to 016c: the span floor is a GUESS.** 2 tokens / 8 characters, untuned, with a visibly arbitrary cut — a bare `रू. ५००` is 7 characters and is **rejected** while `रु. १०००` is 8 and passes. There is no corpus of real model spans yet; 016c is the first chance to tune it, and the code comment says so
+    - [ ] **carried to 016c: the prompt promises more than the validator enforces.** Prompt rule 3 forbids inventing a fee, deadline, document name **or office name**, but only numbers and spans are machine-checked. Office-name grounding was deliberately deferred
+    - [ ] **carried to 016c: the validator cannot check that a claim's MEANING matches its span.** A real span attached to a wrong claim, with no numbers in it, passes. Only measurement catches that
+    - [ ] **carried: word-numbers are not detected** ("one thousand"), and a date like `2081` is treated as a number that must also appear in a cited source. A list written `5,10` folds to `510`. All conservative — they can only make a comparison stricter, never invent a match
+    - [ ] **carried to 016b: NO live-model behaviour is verified at all.** Whether Gemini obeys this contract, respects the span floor, or can copy verbatim Devanagari spans is unknown until a real call is made
   - [ ] **016b the CLI and the first live calls** — `python -m rag.ask`, plus the exponential backoff on `QUOTA_EXHAUSTED` that `rag/llm.py` still lacks despite CLAUDE.md requiring it; q21 must abstain
   - [ ] **016c measure answer quality separately from retrieval** — gate: **zero ungrounded claims**
   - [ ] built on plain `vector` retrieval, with `alias_vector` behind a flag (developer decision 2026-10-21): a 1-question gain must not become the default silently
