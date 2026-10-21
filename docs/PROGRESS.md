@@ -343,9 +343,15 @@ measured pair that pins it: `राहदानी passport` is 0.467 (en) and `
   Add `AliasTable.rn_spellings()` in 016a-2 if that step touches `aliases.py`.
 - `sulk` / `shulk` are `rn` spellings in `aliases.toml` and "sulk" is an English word — a latent
   false positive. A data issue in the TOML, not a code bug.
-- **An unidentified test failed once in 12 full-suite runs**, on a run taking 107 s against a normal
-  ~50 s. Five dedicated re-runs did not reproduce it and the FAILED line was not captured. Suspected
-  timing-sensitive under load. Next time: `pytest -q -rfE`, and capture the name.
+- ~~**An unidentified test failed once in 12 full-suite runs**, on a run taking 107 s against a normal
+  ~50 s.~~ **IDENTIFIED 2026-10-21 during 017c-2: it is
+  `tests/test_crawler_resume.py::test_a_killed_crawl_leaves_a_job_that_a_resume_refuses`.** It runs a
+  real crawl in a subprocess with a 120 s timeout, so it is timing-sensitive under CPU load, exactly
+  as suspected here. It failed twice more during 017c-2 — the second time on a run that again took
+  **107 s against the usual ~48 s**, with an `embed_run` dry-run competing for CPU — and passed
+  **46/46** in isolation both times. The suspicion in this note was right; `-rfE` was what captured
+  the name. **Worth a real fix before 023:** a test that cries wolf during a repair pass is how a
+  genuine failure gets waved through, and it has now cost three false alarms.
 - `tests/test_ocr.py:735` skips without tesseract, so the suite reads **1624 / 1** on a machine with
   it and 1623 / 2 without. Not a regression — it explains a count mismatch between two runs.
 
