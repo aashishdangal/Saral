@@ -39,6 +39,7 @@ from rag.selection import (
     RULE_CLASS,
     RULE_CROSS_SITE,
     RULE_DAMAGE,
+    RULE_RAW_PREETI,
     Decision,
     held_for_review,
     kept_chunks,
@@ -267,6 +268,9 @@ def _print_selection(total: int, decisions: list[Decision]) -> list[dict]:
     damage = sum(1 for d in decisions if d.rule == RULE_DAMAGE)
     review = held_for_review(decisions)
     print(f"dropped, Preeti damage:    {damage}")
+    # 017c-2. Same reason it is printed even when zero: omitting it left the subtotals 413 short.
+    raw_preeti = sum(1 for d in decisions if d.rule == RULE_RAW_PREETI)
+    print(f"dropped, raw Preeti:       {raw_preeti}")
     print(f"kept:                      {len(kept)}")
     print(f"tokens kept:               {sum(c.get('token_count') or 0 for c in kept)}")
     if review:

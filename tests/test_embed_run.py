@@ -176,3 +176,31 @@ def test_main_dry_run_and_exit_codes(tmp_path, capsys):
     args = ["--processed-root", str(root), "--cache", str(cache_path)]
     assert embed_run.main(args, backend=FakeBackend()) == 2
     assert embed_run.main(["--processed-root", str(tmp_path / "empty")]) == 1
+
+
+def test_selection_report_subtotals_add_up_to_kept(capsys):
+    """017c-2 added a drop rule without teaching the report about it, so the printed drops no
+    longer summed to `kept`. Built from every RULE_* constant, so a fifth rule that is not
+    printed fails here instead of silently."""
+    from rag import selection
+
+    rules = [v for k, v in vars(selection).items() if k.startswith("RULE_")]
+    assert len(rules) >= 4
+    decisions = [selection.Decision({"source_url": "u", "text": "t"}, True)]
+    for i, rule in enumerate(rules):
+        n = i + 2  # a different count per rule, so a swapped or missing line cannot cancel out
+        skip = "tender" if rule == selection.RULE_CLASS else None
+        decisions += [
+            selection.Decision({"source_url": f"u{i}", "text": "t"}, False, rule, skip)
+        ] * n
+
+    embed_run._print_selection(len(decisions), decisions)
+    lines = capsys.readouterr().out.splitlines()
+    # "dropped by class, total" already contains the per-class lines, which are not added again.
+    dropped = sum(
+        int(line.rsplit(":", 1)[1])
+        for line in lines
+        if line.startswith("dropped") and not line.startswith("dropped, class")
+    )
+    assert dropped + 1 == len(decisions)
+    assert any(line.startswith("kept:") and line.endswith(" 1") for line in lines)
