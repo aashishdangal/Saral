@@ -7,7 +7,9 @@ so switching provider (e.g. to Groq) means adding one class, not rewriting calle
 from __future__ import annotations
 
 import os
+import random
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
 from typing import Protocol
@@ -146,6 +148,75 @@ class GeminiProvider:
             response_tokens=getattr(usage, "candidates_token_count", None),
             latency_ms=int((time.perf_counter() - start) * 1000),
         )
+
+
+# --- retry on quota errors -------------------------------------------------------------
+# Retry tuning is not a secret and nobody needs to change it per machine, so these are
+# module constants rather than env vars. 4 attempts = 3 waits of ~2, 4, 8 s (about 14 s
+# worst case): long enough to ride out a per-minute burst limit, short enough that a
+# citizen is not left staring at a spinner. A daily quota will not clear in 14 s; that is
+# what the answer cache and the friendly message are for.
+RETRY_MAX_ATTEMPTS = 4
+RETRY_BASE_DELAY_S = 2.0
+RETRY_MAX_DELAY_S = 30.0
+# Jitter shrinks each wait to between (1 - RETRY_JITTER) and 1.0 of its ceiling, so many
+# clients that were rejected together do not all come back at the same instant.
+RETRY_JITTER = 0.5
+
+
+class RetryingProvider:
+    """Wrap ANY LLMProvider and retry it when it reports QUOTA_EXHAUSTED.
+
+    Why a wrapper and not code inside GeminiProvider: the rule is about rate limits, not
+    about Gemini, and a future Groq provider should get it for free.
+
+    Only QUOTA_EXHAUSTED is retried. INVALID_KEY / REGION_BLOCKED / MODEL_NOT_FOUND /
+    MISSING_CONFIG cannot be fixed by waiting, and re-sending a rejected key is behaviour
+    we do not want. UNKNOWN (which includes network blips) is deliberately NOT retried
+    either: CLAUDE.md names only 429 / RESOURCE_EXHAUSTED. Whether to retry UNKNOWN is an
+    open question carried forward.
+    """
+
+    def __init__(
+        self,
+        provider: LLMProvider,
+        max_attempts: int = RETRY_MAX_ATTEMPTS,
+        base_delay_s: float = RETRY_BASE_DELAY_S,
+        max_delay_s: float = RETRY_MAX_DELAY_S,
+        sleep: Callable[[float], None] = time.sleep,  # injectable so tests never wait
+        rand: Callable[[], float] = random.random,  # injectable so jitter is testable
+    ):
+        if max_attempts < 1:
+            raise ValueError("max_attempts must be at least 1")
+        self._provider = provider
+        self._max_attempts = max_attempts
+        self._base = base_delay_s
+        self._max = max_delay_s
+        self._sleep = sleep
+        self._rand = rand
+
+    def delay_for(self, retry_number: int) -> float:
+        """Wait before retry number `retry_number` (0 = the first retry): base * 2**n, capped,
+        then shrunk by jitter."""
+        ceiling = min(self._max, self._base * (2**retry_number))
+        return ceiling * (1.0 - RETRY_JITTER * (1.0 - self._rand()))
+
+    def generate(self, prompt: str) -> LLMResponse:
+        for attempt in range(self._max_attempts):
+            try:
+                return self._provider.generate(prompt)
+            except LLMError as exc:
+                if exc.kind is not ErrorKind.QUOTA_EXHAUSTED:
+                    raise  # waiting cannot help: surface it at once
+                if attempt < self._max_attempts - 1:
+                    self._sleep(self.delay_for(attempt))
+                    continue
+            # Out of attempts: the caller falls back to the answer cache. Raised OUTSIDE the
+            # except block and without `from`, so the provider's exception is NOT chained on:
+            # a raw SDK error can echo the request (question + retrieved chunks), and a
+            # traceback logged later would print that chain. The detail names only the count.
+            raise LLMError(ErrorKind.QUOTA_EXHAUSTED, f"Still rate-limited after {self._max_attempts} attempts.")
+        raise AssertionError("unreachable")  # the loop always returns or raises
 
 
 # Add new providers here (e.g. "groq": GroqProvider).
