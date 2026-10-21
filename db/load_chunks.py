@@ -106,8 +106,29 @@ def _strings(value) -> Iterator[str]:
             yield from _strings(item)
 
 
-def verify_chunks(kept: list[dict]) -> list[str]:
-    """Check everything Phase A can check without the cache. Returns problem descriptions."""
+def dropped_indices(decisions) -> dict[str, set[int]]:
+    """source_url -> chunk_index values a selection rule deliberately dropped.
+
+    Taken from the very select() call that produced `kept`. Rule 4 (raw Preeti) can drop single
+    chunks out of a document, so a kept document no longer has a contiguous 0..n-1. The indices
+    are NOT renumbered: (source_url, chunk_index) is chunk identity for search, fusion and the
+    eval verdicts, and a gap is simply true - that chunk was Preeti.
+    """
+    out: dict[str, set[int]] = defaultdict(set)
+    for d in decisions:
+        if not d.kept:
+            out[d.chunk["source_url"]].add(d.chunk["chunk_index"])
+    return out
+
+
+def verify_chunks(kept: list[dict], dropped: dict[str, set[int]] | None = None) -> list[str]:
+    """Check everything Phase A can check without the cache. Returns problem descriptions.
+
+    `dropped` is the deliberately-dropped indices per source_url (see dropped_indices). A gap in
+    a document's chunk_index is fine when a selection rule explains it; an UNEXPLAINED gap means
+    a chunk went missing between chunking and loading and stays fatal.
+    """
+    dropped = dropped or {}
     problems: list[str] = []
     groups = group_documents(kept)
 
@@ -133,7 +154,10 @@ def verify_chunks(kept: list[dict]) -> list[str]:
             if len({repr(c.get(field)) for c in chunks}) > 1:
                 disagree.append(f"{url} ({field})")
                 break
-        if sorted(c["chunk_index"] for c in chunks) != list(range(len(chunks))):
+        # Kept + deliberately dropped must tile 0..n-1 exactly. A kept index that is also in the
+        # dropped set (or repeated) breaks the tiling too, so it is caught as well.
+        explained = sorted([c["chunk_index"] for c in chunks] + sorted(dropped.get(url, ())))
+        if explained != list(range(len(explained))):
             gaps.append(url)
         try:
             datetime.fromisoformat(chunks[0]["crawl_date"])
@@ -145,8 +169,9 @@ def verify_chunks(kept: list[dict]) -> list[str]:
         problems.append(f"{len(disagree)} document(s) whose chunks disagree on a "
                         f"document-level field: {_examples(disagree)}")
     if gaps:
-        problems.append(f"{len(gaps)} document(s) whose chunk_index is not exactly 0..n-1: "
-                        + _examples(gaps))
+        problems.append(f"{len(gaps)} document(s) with an UNEXPLAINED chunk_index gap or repeat "
+                        "(kept + deliberately dropped chunks are not exactly 0..n-1, so a chunk "
+                        "went missing between chunking and loading): " + _examples(gaps))
     if bad_dates:
         problems.append(f"{len(bad_dates)} document(s) with an unparseable crawl_date: "
                         + _examples(bad_dates))
@@ -189,9 +214,11 @@ def check_cache(kept: list[dict], cache: VectorCache) -> list[str]:
     return problems
 
 
-def phase_a(kept: list[dict], cache: VectorCache) -> None:
+def phase_a(
+    kept: list[dict], cache: VectorCache, dropped: dict[str, set[int]] | None = None
+) -> None:
     """Raise LoadError listing every problem found. Writes nothing anywhere."""
-    problems = verify_chunks(kept) + check_cache(kept, cache)
+    problems = verify_chunks(kept, dropped) + check_cache(kept, cache)
     if problems:
         raise LoadError("\n".join(f"  - {p}" for p in problems))
 
@@ -446,14 +473,16 @@ def main(argv: list[str] | None = None) -> int:
     if not chunks:
         print(f"error: no chunks.jsonl files found under {processed}", file=sys.stderr)
         return 1
-    kept = kept_chunks(select(chunks))
+    decisions = select(chunks)
+    kept = kept_chunks(decisions)
+    dropped = dropped_indices(decisions)
     if not args.cache.exists():
         print(f"error: cache not found: {args.cache}", file=sys.stderr)
         return 1
     cache = VectorCache(args.cache)
     try:
         try:
-            phase_a(kept, cache)
+            phase_a(kept, cache, dropped)
         except LoadError as exc:
             print(f"Phase A FAILED, nothing was written:\n{exc}", file=sys.stderr)
             return 1

@@ -358,3 +358,41 @@ def test_text_search_is_normalised_and_text_is_byte_identical(throwaway_db_url, 
             "@@ plainto_tsquery('simple', '2081')"
         ).fetchone()[0] == 1
     cache.close()
+
+
+# --- Rule 4 leaves explained gaps in chunk_index (017c-3) ---------------------------------
+URL = "https://example.invalid/a"
+
+
+def test_contiguous_document_still_passes_with_nothing_dropped():
+    kept = [make_chunk(index=0), make_chunk(index=1), make_chunk(index=2)]
+    assert lc.verify_chunks(kept, {}) == []
+
+
+def test_a_gap_explained_by_a_deliberate_drop_is_not_a_problem():
+    # Chunk 1 was raw Preeti and removed by selection; the survivors keep their indices.
+    kept = [make_chunk(index=0), make_chunk(index=2)]
+    assert lc.verify_chunks(kept, {URL: {1}}) == []
+
+
+def test_a_gap_nobody_explains_still_fails():
+    kept = [make_chunk(index=0), make_chunk(index=3)]
+    # Chunk 1 was dropped on purpose, but chunk 2 simply vanished.
+    problems = lc.verify_chunks(kept, {URL: {1}})
+    assert any("UNEXPLAINED" in p and "0..n-1" in p for p in problems)
+
+
+def test_a_dropped_set_that_overlaps_a_kept_index_fails():
+    kept = [make_chunk(index=0), make_chunk(index=1)]
+    assert any("UNEXPLAINED" in p for p in lc.verify_chunks(kept, {URL: {1}}))
+
+
+def test_dropped_indices_come_from_selection_decisions():
+    from rag.selection import Decision
+
+    decisions = [
+        Decision(make_chunk(index=0), True),
+        Decision(make_chunk(index=1), False, "raw_preeti"),
+        Decision(make_chunk(url="https://example.invalid/b", index=0), False, "class", "tender"),
+    ]
+    assert lc.dropped_indices(decisions) == {URL: {1}, "https://example.invalid/b": {0}}
