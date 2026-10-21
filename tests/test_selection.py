@@ -6,12 +6,16 @@ from urllib.parse import quote
 
 import pytest
 
+from processing.legacy_text import detect_preeti
 from processing.unicode_damage import mark_initial_counts
 from rag.selection import (
     DAMAGE_VERDICTS_PATH,
+    MIN_PREETI_LINES,
+    RAW_PREETI_DENSE_SHARE,
     RULE_CLASS,
     RULE_CROSS_SITE,
     RULE_DAMAGE,
+    RULE_RAW_PREETI,
     SKIP_CLASS_PATTERNS,
     VERDICT_DROP,
     VERDICT_KEEP,
@@ -21,6 +25,7 @@ from rag.selection import (
     classify_skip,
     dedup_cross_site,
     document_damage,
+    document_raw_preeti,
     has_service_signal,
     held_for_review,
     load_damage_verdicts,
@@ -423,3 +428,137 @@ def test_the_shipped_verdict_file_is_valid():
     assert {v.verdict for v in shipped.values()} == {VERDICT_DROP, VERDICT_REOCR}
     assert all(v.reason.strip() and v.reviewed for v in shipped.values())
     assert all(url.startswith("https://") for url in shipped)
+
+
+# --- Rule 4: raw Preeti (017c-2) -----------------------------------------------------------
+# A real-looking Preeti line (Latin letters, many of Preeti's ; ] { keys, no English words).
+# The same glyph soup as the converter's own fixtures; it carries no government fact.
+PREETI_LINE = ";fdflhs ;'/Iff sf]if ;fdfGo k|zf;g tyf dfgj ;+;fwg Joj:yfkg"
+CLEAN_LINE = "यो सफा नेपाली वाक्य हो जसमा कुनै समस्या छैन र यो पर्याप्त लामो छ"
+
+
+def preeti_doc(url, *, hits, clean=3, ocr=False):
+    """One chunk per line: `hits` Preeti chunks followed by `clean` Unicode chunks."""
+    texts = [PREETI_LINE] * hits + [CLEAN_LINE] * clean
+    return [
+        chunk(url=url, h=url, idx=i, text=t, is_ocr=ocr, title="x") for i, t in enumerate(texts)
+    ]
+
+
+def test_the_fixture_line_really_is_preeti():
+    # Guards the tests below: if the detector changes, a pass would otherwise mean nothing.
+    assert detect_preeti(PREETI_LINE)["is_preeti"]
+    assert not detect_preeti(CLEAN_LINE)["is_preeti"]
+
+
+def test_raw_preeti_document_is_dropped_whole_including_clean_neighbours():
+    decisions = select(preeti_doc("https://a.gov.np/p", hits=MIN_PREETI_LINES), verdicts={})
+    assert not any(d.kept for d in decisions)
+    assert {d.rule for d in decisions} == {RULE_RAW_PREETI}
+
+
+def test_one_stray_preeti_looking_line_is_kept():
+    decisions = select(preeti_doc("https://a.gov.np/p", hits=1, clean=40), verdicts={})
+    assert all(d.kept for d in decisions)
+
+
+def test_just_under_the_line_count_is_kept_and_at_it_is_dropped():
+    under = select(preeti_doc("https://a.gov.np/u", hits=MIN_PREETI_LINES - 1), verdicts={})
+    at = select(preeti_doc("https://a.gov.np/a", hits=MIN_PREETI_LINES), verdicts={})
+    assert all(d.kept for d in under)
+    assert not any(d.kept for d in at)
+
+
+def test_ocr_document_with_preeti_looking_text_is_kept():
+    # Constraint 1: OCR output trips the detector on English tables and noise.
+    decisions = select(preeti_doc("https://a.gov.np/o", hits=50, ocr=True), verdicts={})
+    assert all(d.kept for d in decisions)
+
+
+def test_a_huge_document_with_a_thin_sprinkle_of_hits_is_kept():
+    # Enough hits for the count, far too few for the share: not a Preeti document.
+    doc = preeti_doc("https://a.gov.np/big", hits=MIN_PREETI_LINES, clean=10_000)
+    assert all(d.kept for d in select(doc, verdicts={}))
+
+
+def test_raw_preeti_overrides_a_keep_verdict_and_a_service_hold():
+    url = "https://a.gov.np/%E0%A4%B8%E0%A5%87%E0%A4%B5%E0%A4%BE"  # slug names "service"
+    decisions = select(
+        preeti_doc(url, hits=MIN_PREETI_LINES),
+        verdicts={url: DamageVerdict(url, VERDICT_KEEP, "2026-10-21", "test")},
+    )
+    assert {d.rule for d in decisions} == {RULE_RAW_PREETI}
+    assert not any(d.held_for_review for d in decisions)
+
+
+def test_document_raw_preeti_reports_counts_and_skips_short_lines():
+    chunks = preeti_doc("https://a.gov.np/p", hits=MIN_PREETI_LINES, clean=0)
+    chunks.append(chunk(url="https://a.gov.np/p", idx=99, text=";f ]k", is_ocr=False))
+    assert document_raw_preeti(chunks) == {
+        "https://a.gov.np/p": (MIN_PREETI_LINES, MIN_PREETI_LINES)
+    }
+
+
+# --- Rule 4, removal unit by density (017c-2 revision) -------------------------------------
+def test_dense_document_is_dropped_whole():
+    # 12 of 15 lines are Preeti (share 0.8): the document IS Preeti, its clean-looking chunks go too.
+    decisions = select(preeti_doc("https://a.gov.np/d", hits=12, clean=3), verdicts={})
+    assert [d.kept for d in decisions] == [False] * 15
+
+
+def test_sparse_document_loses_only_its_preeti_chunks():
+    # A Preeti title page in a long clean report: share ~0.09, well under the dense cut.
+    decisions = select(preeti_doc("https://a.gov.np/s", hits=10, clean=100), verdicts={})
+    dropped = [d for d in decisions if not d.kept]
+    kept = [d for d in decisions if d.kept]
+    assert len(dropped) == 10 and {d.rule for d in dropped} == {RULE_RAW_PREETI}
+    assert len(kept) == 100
+    assert not any(detect_preeti(d.chunk["text"])["is_preeti"] for d in kept)
+
+
+def test_a_sparse_chunk_mixing_a_preeti_line_with_clean_text_is_dropped():
+    doc = preeti_doc("https://a.gov.np/m", hits=9, clean=100)
+    mixed = chunk(
+        url="https://a.gov.np/m", h="m", idx=500, is_ocr=False,
+        text=f"{CLEAN_LINE}\n{PREETI_LINE}\n{CLEAN_LINE}",
+    )
+    decisions = select([*doc, mixed], verdicts={})
+    assert not next(d for d in decisions if d.chunk is mixed).kept
+
+
+def test_density_boundary():
+    assert RAW_PREETI_DENSE_SHARE == 0.20  # the fixtures below are built around this value
+    # 10 of 50 lines = 0.20 exactly: dense, everything goes.
+    at = select(preeti_doc("https://a.gov.np/at", hits=10, clean=40), verdicts={})
+    assert not any(d.kept for d in at)
+    # 10 of 51 lines = 0.196: sparse, the 41 clean chunks stay.
+    under = select(preeti_doc("https://a.gov.np/under", hits=10, clean=41), verdicts={})
+    assert sum(d.kept for d in under) == 41
+
+
+def test_sparse_rule_never_touches_ocr_chunks():
+    decisions = select(preeti_doc("https://a.gov.np/o2", hits=10, clean=100, ocr=True), verdicts={})
+    assert all(d.kept for d in decisions)
+
+
+def test_an_earlier_rule_keeps_its_reason_over_raw_preeti():
+    # A raw-Preeti document whose title names a skip class: rule 2 sees it first, so the audit
+    # must say RULE_CLASS. Per-rule counts only add up if each chunk has exactly one reason.
+    doc = [{**c, "title": "Tender notice"} for c in preeti_doc("https://a.gov.np/t", hits=12)]
+    decisions = select(doc, verdicts={})
+    assert {d.rule for d in decisions} == {RULE_CLASS}
+
+
+def test_ocr_chunks_of_a_mixed_document_are_neither_counted_nor_dropped():
+    url = "https://a.gov.np/mixed"
+    ocr = preeti_doc(url, hits=20, clean=0, ocr=True)
+    for i, c in enumerate(ocr):
+        c["chunk_index"] = 100 + i  # distinct from the non-OCR chunks' indexes
+    # Only 5 non-OCR Preeti lines: below the count of 10. If the 20 OCR lines leaked into the
+    # count the document would trigger, so this proves they are excluded.
+    below = select([*preeti_doc(url, hits=5, clean=3), *ocr], verdicts={})
+    assert all(d.kept for d in below)
+    # Now enough non-OCR hits to trigger: the non-OCR chunks go, the OCR chunks survive.
+    above = select([*preeti_doc(url, hits=12, clean=3), *ocr], verdicts={})
+    assert all(d.kept == d.chunk["is_ocr"] for d in above)
+    assert sum(d.kept for d in above) == 20

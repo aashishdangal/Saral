@@ -4,12 +4,13 @@ One data file is read: `damaged_reviewed.toml`, the developer's verdicts on dama
 (017a-2). Everything else here is pure logic over chunk dicts. `select()` takes a `verdicts`
 argument so a test never needs the file, and loading it is cached.
 
-Three independent rules, applied in this order (the order matters for the counts, because each
+Four independent rules, applied in this order (the order matters for the counts, because each
 rule is counted on what survives the one before it):
 
   1. `dedup_cross_site`  -- one canonical copy of a document that several sites publish.
   2. `classify_skip`     -- drop chunks whose title or URL slug names a skip-list class.
   3. `document_damage`   -- drop documents whose text layer is Preeti damage (step 017a).
+  4. `document_raw_preeti` -- drop non-OCR documents that are unconverted Preeti (step 017c-2).
 
 NOTHING IS DELETED. A dropped chunk stays in chunks.jsonl and can be embedded later by
 changing a rule here; this module only decides what goes into the (size-limited) hosted DB.
@@ -33,11 +34,13 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
+from processing.legacy_text import detect_preeti
 from processing.unicode_damage import mark_initial_counts
 
 RULE_CROSS_SITE = "cross_site"
 RULE_CLASS = "class"
 RULE_DAMAGE = "damage"
+RULE_RAW_PREETI = "raw_preeti"
 
 # --- Rule 2: skip-list classes ------------------------------------------------------------
 # CLAUDE.md's skip list names news, galleries, tenders, events and staff transfer notices;
@@ -82,7 +85,8 @@ class Decision:
 
     chunk: dict
     kept: bool
-    rule: str | None = None  # RULE_CROSS_SITE, RULE_CLASS or RULE_DAMAGE when dropped
+    # RULE_CROSS_SITE, RULE_CLASS, RULE_DAMAGE or RULE_RAW_PREETI when dropped
+    rule: str | None = None
     skip_class: str | None = None  # set only for RULE_CLASS
     # Kept, but only because a human has to look: the document is above DAMAGE_THRESHOLD and its
     # title or slug names service content, and no verdict for it exists yet. Never set on a
@@ -217,6 +221,96 @@ def document_damage(chunks: list[dict]) -> dict[str, float]:
     }
 
 
+# --- Rule 4: documents that are raw, unconverted Preeti (017c-2) ----------------------------
+# CLAUDE.md: "Never send unconverted Preeti text to embeddings." Step 017c-1 found ~11 documents
+# (~313 chunks) where it happens anyway: 008c's whole-document detect_preeti gate is diluted by
+# the Unicode part of a mixed document (or vetoed by accidental English "stopwords"), so the
+# raw text layer was routed `usable`. This rule is a SAFETY FLOOR, not a repair: it only stops the
+# gibberish reaching the index. Recovery (re-OCR) is step 017d.
+#
+# Four constraints, each from a measurement in 017c-1 / 017c-2:
+#  1. NON-OCR ONLY. 15 OCR documents (60 chunks) are detect_preeti false positives - English
+#     passport/name tables and Tesseract noise, which fire on `; [ ] |`. Dropping them loses
+#     real content, so OCR chunks never count and are never dropped by this rule.
+#  2. THE TRIGGER IS DOCUMENT-LEVEL, on a LINE-level count (like the damage rule). It
+#     deliberately does NOT reuse the whole-document detect_preeti gate; that is the gate that
+#     failed, because a Preeti run in a mostly-Unicode document dilutes it.
+#  3. A MINIMUM COUNT of Preeti lines, because lone false-positive lines exist (a price table,
+#     a docx quotation, a `{{ member.name }}` template).
+#  4. NO review escape hatch: raw Preeti is unusable as it stands.
+#
+# THE REMOVAL UNIT DEPENDS ON DENSITY (017c-2 revision). Whole-document removal over-reached: of
+# 826 chunks it first dropped, 499 contained no Preeti line at all (Report_hprat6w is an OPMCM
+# progress report with a Preeti TITLE PAGE and 181 clean Unicode chunks).
+#   dense  (share >= RAW_PREETI_DENSE_SHARE): the document IS Preeti; drop every chunk of it.
+#   sparse (share <  RAW_PREETI_DENSE_SHARE): a delimited run (title page, annex); drop only the
+#          chunks that contain a Preeti line. Clean neighbours stay, and no Preeti is embedded.
+#
+# MEASURED (31,307 kept chunks, non-OCR documents with at least MIN_PREETI_LINES Preeti lines,
+# Preeti-line share sorted):
+#   sparse: Report_hprat6w .004 | Standing-List .014 | Standing-List-Revised .015
+#           | Sanction_List(2) .046 | Drug_Users_Survey .058 | Sanction_List760506 .096
+#           | school-notice .145 | 1712154002_82 .146 | moha directory pair .149/.156
+#           <-- nothing measured between .156 and .244 -->
+#   dense:  ssf quarterly-2077 .244 | employer-reg .261 | jawan .322 | opmcm `2` .408
+#           | opmcm `11` .447 | HIV poster .520 | mowcsc .805
+# THE GAP, NOT THE VALUE, IS THE EVIDENCE: any cut in .156-.244 gives the same result today.
+# Sanction_List(2) is NOT Preeti (an English UN list whose columns interleaved); the rule's name
+# over-claims for it, but its flagged text is unusable either way, so it is not special-cased.
+RAW_PREETI_DENSE_SHARE = 0.20
+# 10, not 12: a sparse false positive now costs a few chunks, not a document, so the count can
+# be sensitive. Measured 12 -> 11 -> 10: 11 adds only junk (Sanction_List760506, school-notice);
+# 10 adds the ssf quarterly report (3 chunks, one holding real Preeti) and ONE chunk each of the
+# two moha directory pages - the chunk of unrendered `{{ member.name }}` template debris, a
+# designation list and the site footer. Judged junk, and not Preeti either way; the other 13
+# chunks of each directory page stay.
+MIN_PREETI_LINES = 10
+# Guard for a future huge document with a few stray hits among thousands of lines. The smallest
+# genuine share is Report_hprat6w at 0.0035, so 0.002 decides nothing measured today.
+MIN_PREETI_LINE_SHARE = 0.002
+# A line shorter than this is too short to judge: detect_preeti needs a few characters of text.
+MIN_LINE_CHARS = 20
+
+
+def _preeti_lines(text: str | None) -> tuple[int, int]:
+    """(preeti_lines, judged_lines) in one chunk's text."""
+    hits = judged = 0
+    for line in (text or "").splitlines():
+        if len("".join(line.split())) < MIN_LINE_CHARS:
+            continue
+        judged += 1
+        # detect_preeti returns a dict, which is always truthy: read the flag.
+        if detect_preeti(line)["is_preeti"]:
+            hits += 1
+    return hits, judged
+
+
+def document_raw_preeti(chunks: list[dict]) -> dict[str, tuple[int, int]]:
+    """source_url -> (preeti_lines, judged_lines) for documents that count as raw Preeti.
+
+    Only non-OCR chunks are read (constraint 1). A document below the line count or share is
+    left OUT of the mapping, as document_damage() leaves out a document too short to judge.
+    """
+    totals: dict[str, list[int]] = defaultdict(lambda: [0, 0])
+    for chunk in chunks:
+        if chunk.get("is_ocr"):
+            continue
+        hits, judged = _preeti_lines(chunk.get("text"))
+        total = totals[chunk["source_url"]]
+        total[0] += hits
+        total[1] += judged
+    return {
+        url: (hits, lines)
+        for url, (hits, lines) in totals.items()
+        if hits >= MIN_PREETI_LINES and hits / lines >= MIN_PREETI_LINE_SHARE
+    }
+
+
+def is_dense_preeti(hits: int, lines: int) -> bool:
+    """Is the whole document Preeti (drop all of it) rather than a Preeti run inside it?"""
+    return hits / lines >= RAW_PREETI_DENSE_SHARE
+
+
 def has_service_signal(chunk: dict) -> bool:
     """Does this chunk's title or decoded URL slug name service content?"""
     haystack = f"{chunk.get('title') or ''}\n{decoded_slug(chunk.get('source_url') or '')}"
@@ -297,7 +391,7 @@ def load_damage_verdicts(path: str | None = None) -> dict[str, DamageVerdict]:
 def select(
     chunks: list[dict], *, verdicts: dict[str, DamageVerdict] | None = None
 ) -> list[Decision]:
-    """Apply all three rules. One Decision per input chunk, cross-site drops first, then the rest
+    """Apply all four rules. One Decision per input chunk, cross-site drops first, then the rest
     in input order, so counts can be audited by rule and class.
 
     The damage share is computed over the chunks that survive rule 2, not over every chunk.
@@ -344,7 +438,26 @@ def select(
         else:
             # drop and reocr both leave the index; reocr additionally lands on the OCR worklist.
             decisions.append(Decision(chunk, False, RULE_DAMAGE, verdict=reviewed.verdict))
-    return decisions
+
+    # Rule 4 is a final pass over what rules 1-3 kept, and it overrides a hold or a "keep"
+    # verdict: those are rulings about DAMAGE, and raw Preeti has no escape hatch. Chunks the
+    # earlier rules already dropped keep their original reason so the per-rule counts add up.
+    # Measured on the chunks that survive rule 3, matching how rule 3 is measured on rule 2's.
+    kept_so_far = [d.chunk for d in decisions if d.kept]
+    preeti_docs = document_raw_preeti(kept_so_far)
+    out = []
+    for d in decisions:
+        stats = preeti_docs.get(d.chunk["source_url"])
+        # Dense: every chunk goes. Sparse: only a chunk holding a Preeti line goes.
+        if (
+            d.kept
+            and stats is not None
+            and not d.chunk.get("is_ocr")
+            and (is_dense_preeti(*stats) or _preeti_lines(d.chunk.get("text"))[0] > 0)
+        ):
+            d = Decision(d.chunk, False, RULE_RAW_PREETI)
+        out.append(d)
+    return out
 
 
 def reocr_queue(decisions: list[Decision]) -> list[dict]:
