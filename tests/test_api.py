@@ -264,3 +264,329 @@ def test_system_exit_from_misconfigured_url_leaks_nothing(monkeypatch, caplog):
     everything = health.text + search.text + caplog.text
     for part in ["secret-host", "pw", "postgresql"]:
         assert part not in everything
+
+
+# ================================================================ POST /ask (step 018b)
+# Offline: rag.ask.retrieve returns canned hits, the provider is a fake, the cache is a temp file.
+
+import functools
+import threading
+from concurrent.futures import ThreadPoolExecutor
+
+from rag import ask as rag_ask
+from rag.answer_cache import AnswerCache
+from rag.llm import FIXES, ErrorKind, LLMError, LLMResponse, RetryingProvider
+
+ASK_Q = "सेवा शुल्क कति लाग्छ?"
+ASK_CHUNK_1 = "सेवा शुल्क रु. १००० लाग्छ।\nआवेदन फारम बुझाउनुपर्छ।"
+ASK_CHUNK_2 = "आवश्यक कागजात: फोटो २ प्रति र परिचयपत्र।"
+FAKE_MODEL = "fake-model-xyz"
+
+
+def ask_hits() -> list[Hit]:
+    out = []
+    for n, text in ((1, ASK_CHUNK_1), (2, ASK_CHUNK_2)):
+        h = make_hit(n)
+        out.append(Hit(**{**h.__dict__, "text": text}))
+    return out
+
+
+def good_answer(abstained=False, reason=None) -> str:
+    if abstained:
+        body = {"abstained": True, "language": "ne", "claims": [], "abstain_reason": reason}
+    else:
+        claim = {"text": "सेवा शुल्क रु. १००० लाग्छ", "source_ids": [1], "span": "सेवा शुल्क रु. १००० लाग्छ"}
+        body = {"abstained": False, "language": "ne", "claims": [claim], "abstain_reason": None}
+    return json.dumps(body, ensure_ascii=False)
+
+
+class FakeProvider:
+    def __init__(self, text="", error=None, barrier=None):
+        self.text, self.error, self.barrier, self.calls = text, error, barrier, 0
+        self.threads: set[int] = set()
+
+    def generate(self, prompt):
+        self.calls += 1
+        self.threads.add(threading.get_ident())
+        if self.barrier is not None:
+            self.barrier.wait(timeout=10)  # both requests must be in flight at once
+        if self.error is not None:
+            raise self.error
+        return LLMResponse(text=self.text, model=FAKE_MODEL, prompt_tokens=None, response_tokens=None, latency_ms=5)
+
+
+@pytest.fixture
+def ask_env(monkeypatch, tmp_path):
+    """Returns a function installing a provider; wires hits, a temp cache and no retry sleeping."""
+    monkeypatch.setattr(rag_ask, "retrieve", lambda q, *, k=5, mode="vector", target="local": ask_hits())
+    monkeypatch.setattr(main, "ANSWER_CACHE_PATH", tmp_path / "answers.sqlite")
+    monkeypatch.setattr(rag_ask, "RetryingProvider", functools.partial(RetryingProvider, sleep=lambda s: None))
+
+    def install(provider):
+        monkeypatch.setattr(main, "_provider", lambda: provider)
+        return provider
+
+    return install
+
+
+def post_ask(body=None):
+    return client.post("/ask", json=body if body is not None else {"question": ASK_Q})
+
+
+def test_ask_answered(ask_env):
+    ask_env(FakeProvider(good_answer()))
+    r = post_ask()
+    assert r.status_code == 200
+    body = r.json()
+    assert body["status"] == "answered" and body["from_cache"] is False and body["reason"] == ""
+    assert body["claims"] == [{"text": "सेवा शुल्क रु. १००० लाग्छ", "source_ids": [1]}]
+    assert [s["source_url"] for s in body["sources"]] == ["https://example.invalid/1"]
+    assert body["sources"][0]["crawl_date"] == "2026-10-01"
+    assert body["help_links"] == []
+
+
+def test_ask_abstained_is_200_with_reason_and_no_answer(ask_env):
+    ask_env(FakeProvider(good_answer(abstained=True, reason="स्रोतहरूमा यसबारे जानकारी छैन")))
+    r = post_ask()
+    assert r.status_code == 200
+    body = r.json()
+    assert body["status"] == "abstained" and body["reason"]
+    assert body["claims"] == [] and body["sources"] == []
+    assert len(body["help_links"]) == 2  # somewhere to go (CLAUDE.md)
+
+
+def test_ask_validation_failure_hides_problems_and_rejected_text(ask_env):
+    # A reply that parses but cites a source that does not exist: rejected by the grounding checks.
+    rejected = json.dumps(
+        {"abstained": False, "language": "ne", "abstain_reason": None,
+         "claims": [{"text": "REJECTED-SECRET-TEXT", "source_ids": [9], "span": "x"}]}
+    )
+    prov = ask_env(FakeProvider(rejected))
+    r = post_ask()
+    assert prov.calls == 1 and r.status_code == 200
+    assert r.json()["status"] == "abstained" and r.json()["claims"] == []
+    assert "REJECTED-SECRET-TEXT" not in r.text
+    assert "problems" not in r.json()
+
+
+def test_ask_response_never_carries_raw_text(monkeypatch, ask_env):
+    # Prove raw_text IS set on the result, then that it is nowhere on the wire.
+    seen = {}
+    real = main.answer_question
+
+    def spy(*a, **k):
+        res = real(*a, **k)
+        seen["raw"] = res.raw_text
+        return res
+
+    monkeypatch.setattr(main, "answer_question", spy)
+    ask_env(FakeProvider(good_answer()))
+    r = post_ask()
+    assert seen["raw"]
+    assert "raw_text" not in r.text
+    assert '"span"' not in r.text  # a field of the model's reply that no wire model carries
+    assert FAKE_MODEL not in r.text  # the model name describes our setup
+
+
+def test_ask_cached_answer_skips_provider(ask_env):
+    first = ask_env(FakeProvider(good_answer()))
+    assert post_ask().json()["from_cache"] is False
+    assert first.calls == 1
+    second = ask_env(FakeProvider(error=AssertionError("provider must not be called")))
+    r = post_ask()
+    assert r.status_code == 200 and r.json()["from_cache"] is True
+    assert second.calls == 0
+
+
+def test_ask_cache_works_from_two_threads(ask_env):
+    # The barrier makes the two requests overlap, so FastAPI must serve them on two different
+    # threads. A single shared sqlite connection (check_same_thread=True) would raise
+    # sqlite3.ProgrammingError there and the request would come back 500.
+    prov = ask_env(FakeProvider(good_answer(), barrier=threading.Barrier(2)))
+    questions = [ASK_Q, ASK_Q + " दोस्रो"]  # different questions: both miss the cache
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda q: post_ask({"question": q}), questions))
+    assert [r.status_code for r in results] == [200, 200]
+    assert len(prov.threads) == 2
+    check = AnswerCache(main.ANSWER_CACHE_PATH)
+    try:
+        assert check.count() == 2  # both puts landed
+    finally:
+        check.close()
+
+
+PUBLIC_FORBIDDEN = [".env", "env ", "API key", "api key", "LLM_MODEL", "LLM_API_KEY", "LLM_PROVIDER",
+                    "AI Studio", "aistudio", FAKE_MODEL, "Traceback", "__cause__", "SECRET-CAUSE"]
+
+
+@pytest.mark.parametrize(
+    ("kind", "status"),
+    [
+        (ErrorKind.MISSING_CONFIG, 503),
+        (ErrorKind.INVALID_KEY, 503),
+        (ErrorKind.MODEL_NOT_FOUND, 503),
+        (ErrorKind.REGION_BLOCKED, 503),
+        (ErrorKind.UNKNOWN, 503),
+        (ErrorKind.QUOTA_EXHAUSTED, 429),
+    ],
+)
+def test_ask_llm_error_kinds_map_and_leak_nothing(ask_env, caplog, kind, status):
+    try:
+        raise RuntimeError("SECRET-CAUSE question echo")
+    except RuntimeError as cause:
+        err = LLMError(kind, "detail with SECRET-CAUSE")
+        err.__cause__ = cause
+    ask_env(FakeProvider(error=err))
+    with caplog.at_level(logging.DEBUG):
+        r = post_ask()
+    assert r.status_code == status
+    for fix in FIXES.values():
+        assert fix not in r.text
+    for bad in PUBLIC_FORBIDDEN:
+        assert bad not in r.text
+    assert "detail" in r.json()
+    assert "SECRET-CAUSE" not in caplog.text  # the cause chain is not logged either
+    if kind is ErrorKind.QUOTA_EXHAUSTED:
+        assert r.headers["Retry-After"] == str(main.RETRY_AFTER_SECONDS)
+        body = r.json()
+        assert body["retry_after_seconds"] == main.RETRY_AFTER_SECONDS
+        # Retrieval succeeded before the quota ran out, so the citizen gets pages to visit.
+        assert [h["source_url"] for h in body["help_links"]] == [
+            "https://example.invalid/1", "https://example.invalid/2"]
+    else:
+        assert "Retry-After" not in r.headers
+
+
+def test_ask_quota_error_escaping_answer_question_is_still_429(ask_env, monkeypatch):
+    # Defensive path: a quota LLMError that gets past answer_question is still a 429.
+    def boom(*a, **k):
+        raise LLMError(ErrorKind.QUOTA_EXHAUSTED)
+
+    monkeypatch.setattr(main, "answer_question", boom)
+    r = post_ask()
+    assert r.status_code == 429 and r.json()["help_links"] == []
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"question": ASK_Q, "mode": "bogus"},
+        {"question": ASK_Q, "k": 0},
+        {"question": ASK_Q, "k": 10_000},
+        {"question": "   "},
+    ],
+)
+def test_ask_input_validation_is_400(ask_env, body):
+    prov = ask_env(FakeProvider(good_answer()))
+    r = post_ask(body)
+    assert r.status_code == 400 and set(r.json()) == {"detail"}
+    assert prov.calls == 0
+
+
+def test_ask_validation_matches_search(fake_retrieve):
+    # Same 400 message as /search for the same bad input.
+    s = client.get("/search", params={"q": "x", "mode": "bogus"})
+    a = client.post("/ask", json={"question": "x", "mode": "bogus"})
+    assert s.status_code == a.status_code == 400
+    assert s.json() == a.json()
+
+
+def test_ask_missing_question_is_422():
+    assert client.post("/ask", json={}).status_code == 422
+
+
+def test_ask_db_and_corpus_errors(ask_env, monkeypatch):
+    import psycopg
+
+    ask_env(FakeProvider(good_answer()))
+
+    def down(*a, **k):
+        raise psycopg.OperationalError(f"could not connect {FAKE_DB_URL}")
+
+    monkeypatch.setattr(rag_ask, "retrieve", down)
+    r = post_ask()
+    assert r.status_code == 503
+    for part in SECRET_PARTS:
+        assert part not in r.text
+
+    def empty(*a, **k):
+        raise rag_ask.EmptyCorpusError("empty")
+
+    monkeypatch.setattr(rag_ask, "retrieve", empty)
+    r2 = post_ask()
+    assert r2.status_code == 503
+    assert r2.json() != r.json()  # tellable apart
+
+
+@pytest.mark.parametrize("exc", [RuntimeError("boom " + FAKE_DB_URL), SystemExit("exit " + FAKE_DB_URL)])
+def test_ask_unexpected_errors_are_generic_500(ask_env, monkeypatch, exc):
+    ask_env(FakeProvider(good_answer()))
+
+    def boom(*a, **k):
+        raise exc
+
+    monkeypatch.setattr(rag_ask, "retrieve", boom)
+    r = post_ask()
+    assert r.status_code == 500
+    assert r.json() == {"detail": main._GENERIC_500}
+    for bad in [*SECRET_PARTS, "boom", "exit", "Traceback", "__cause__"]:
+        assert bad not in r.text
+
+
+def test_ask_still_answers_when_cache_cannot_open(ask_env, monkeypatch):
+    prov = ask_env(FakeProvider(good_answer()))
+
+    def broken(path):
+        raise OSError("disk path /secret/dir")
+
+    monkeypatch.setattr(main, "AnswerCache", broken)
+    r = post_ask()
+    assert r.status_code == 200 and prov.calls == 1
+    assert "/secret/dir" not in r.text
+
+
+# ---------------------------------------------------------------- review fixes: fixed abstain text, length cap
+
+
+def test_ask_abstention_serves_fixed_message_never_model_reason(ask_env):
+    marker = "MODEL-AUTHORED-REASON"
+    ask_env(FakeProvider(good_answer(abstained=True, reason=marker)))
+    r = post_ask()
+    assert r.status_code == 200
+    assert marker not in r.text
+    assert r.json()["reason"] == main._ABSTAIN_MESSAGE[main.QueryLanguage.NE]
+
+
+@pytest.mark.parametrize(
+    ("question", "lang"),
+    [
+        (ASK_Q, main.QueryLanguage.NE),
+        ("passport kasari banaune", main.QueryLanguage.RN),
+        ("How much is the service fee?", main.QueryLanguage.EN),
+    ],
+)
+def test_ask_abstain_message_matches_language(ask_env, question, lang):
+    # Any abstention path gives the fixed message; here the model's reply is a rejected one.
+    ask_env(FakeProvider(good_answer(abstained=True, reason="MODEL-AUTHORED-REASON")))
+    r = post_ask({"question": question})
+    assert r.status_code == 200 and r.json()["status"] == "abstained"
+    assert r.json()["lang"] == lang.value
+    assert r.json()["reason"] == main._ABSTAIN_MESSAGE[lang]
+    assert "MODEL-AUTHORED-REASON" not in r.text
+    # rn answers in Devanagari, en in English
+    assert (r.json()["reason"].isascii()) == (lang is main.QueryLanguage.EN)
+
+
+def test_ask_overlong_question_refused_before_anything_is_spent(ask_env, monkeypatch):
+    prov = ask_env(FakeProvider(good_answer()))
+    retrievals = []
+
+    def spy(*a, **k):
+        retrievals.append(1)  # retrieval is where embedding happens
+        return ask_hits()
+
+    monkeypatch.setattr(rag_ask, "retrieve", spy)
+    r = post_ask({"question": "क" * 2001})
+    assert r.status_code == 422
+    assert prov.calls == 0 and retrievals == []
+    assert post_ask({"question": "क" * 2000}).status_code == 200  # the bound itself is allowed
