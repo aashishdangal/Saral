@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit",
+    "gen:api": "json2ts api-schema.json src/api/types.ts --bannerComment \"/* Generated from api/models.py. Do not edit: run npm run gen:api (see README). */\" --no-additionalProperties"
   },
   "dependencies": {
     "@fontsource/mukta": "^5.3.0",
@@ -30,6 +31,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.2",
     "jsdom": "^29.1.1",
+    "json-schema-to-typescript": "^16.0.0",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "^5.0.5"

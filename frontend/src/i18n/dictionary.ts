@@ -1,7 +1,7 @@
 /**
  * Every user-visible string lives here, in both languages.
  * Nepali is the default. A test fails if a key exists in one language and not the other.
- * (019b adds the language toggle and remembers the visitor's choice.)
+ * The language is part of the URL (/ne/..., /en/...); see proxy.ts and negotiate.ts.
  */
 const ne = {
   siteName: "सरल AI",
@@ -12,6 +12,7 @@ const ne = {
   strip: "सरल सरकारी वेबसाइट होइन · उत्तर आधिकारिक सरकारी स्रोतबाट मात्र",
   skipToContent: "मुख्य सामग्रीमा जानुहोस्",
   themeToggle: "थिम परिवर्तन गर्नुहोस्",
+  languageLabel: "भाषा",
   disclaimer:
     "सरल सरकारी निकाय होइन। यहाँको जानकारी सरकारी वेबसाइटबाट संकलन गरिएको हो र पुरानो हुन सक्छ — काम गर्नुअघि सम्बन्धित कार्यालयमा पुष्टि गर्नुहोस्।",
   markLabel: "सरल AI को डाँफे चिह्न",
@@ -29,6 +30,7 @@ const en: Dictionary = {
   strip: "Saral is not a government website · Answers come only from official government sources",
   skipToContent: "Skip to main content",
   themeToggle: "Switch theme",
+  languageLabel: "Language",
   disclaimer:
     "Saral is not a government body. Information is collected from government websites and may be out of date — confirm with the relevant office before you act.",
   markLabel: "Saral AI danphe mark",
@@ -39,3 +41,7 @@ export const dictionary: Record<Lang, Dictionary> = { ne, en };
 
 export const DEFAULT_LANG: Lang = "ne";
 export const LANGS: readonly Lang[] = ["ne", "en"];
+
+export function hasLang(value: unknown): value is Lang {
+  return typeof value === "string" && (LANGS as readonly string[]).includes(value);
+}

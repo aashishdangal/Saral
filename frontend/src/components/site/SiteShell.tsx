@@ -1,17 +1,19 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import type { Dictionary } from "@/i18n/dictionary";
+import type { Dictionary, Lang } from "@/i18n/dictionary";
+import { localizedPath } from "@/i18n/paths";
+import { LanguageToggle } from "./LanguageToggle";
 import { Mark } from "./Mark";
 import { ThemeToggle } from "./ThemeToggle";
 
-type ShellProps = { t: Dictionary; children: ReactNode };
+type ShellProps = { lang: Lang; t: Dictionary; children: ReactNode };
 
 /**
  * The frame every page sits in: the "not a government website" strip, a rounded panel with the
  * dhaka band, the header with the logo mark, and the footer disclaimer.
  * Rendered on the server; only the theme toggle is a client component.
  */
-export function SiteShell({ t, children }: ShellProps) {
+export function SiteShell({ lang, t, children }: ShellProps) {
   return (
     <>
       <a
@@ -24,7 +26,7 @@ export function SiteShell({ t, children }: ShellProps) {
       <div className="mx-6 mb-6 flex flex-1 flex-col overflow-hidden rounded-[28px] bg-panel">
         <div className="dhaka-band" aria-hidden="true" />
         <header className="flex flex-wrap items-center justify-between gap-3 px-10 py-[18px]">
-          <Link href="/" aria-label={t.siteName} className="flex items-center gap-2.5 text-ink no-underline">
+          <Link href={localizedPath(lang)} aria-label={t.siteName} className="flex items-center gap-2.5 text-ink no-underline">
             <Mark label={t.markLabel} size={40} />
             <span className="text-[26px] leading-none">
               <span className="font-display">सरल</span>
@@ -32,6 +34,7 @@ export function SiteShell({ t, children }: ShellProps) {
             </span>
           </Link>
           <nav className="flex flex-wrap items-center gap-2.5">
+            <LanguageToggle lang={lang} label={t.languageLabel} />
             <ThemeToggle label={t.themeToggle} />
           </nav>
         </header>

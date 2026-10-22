@@ -1888,7 +1888,9 @@ $125`). Planner ran `validate_grounding` against that real chunk and span: the t
     - [ ] **carried: the danphe in `Mark.tsx` is placeholder artwork.** The real mascot needs an image model (the `ip-as-logo` workflow) or supplied files
     - [ ] **carried: the shell has no Menu and no report link yet.** Both would be dead controls today; they arrive with the pages they point to (022 for the report link)
     - [ ] **carried: `npm audit` reports high-severity findings in development dependencies** after the scaffold; production dependencies report none. Review before 023
-  - [ ] 019b language toggle with a remembered choice, and TypeScript types generated from the API schema (`api/models.py` stays the source of truth)
+  - [x] **019b language in the URL, remembered choice, generated API types. DONE 2026-10-22** ([note](learning/019b-language-and-api-types.md)) — pages live under `/ne` and `/en`; `/` redirects by saved choice, then browser language, then Nepali; a two-link toggle switches language on the same page. `src/api/types.ts` is generated from `frontend/api-schema.json`, which `frontend/scripts/export_api_schema.py` writes from `api/models.py` (pydantic only). **38 tests, `tsc`, `eslint`, `next build` clean; verified in real Chromium.** **A real bug passed every unit test and was found only in the browser:** the proxy saved the language cookie on any request, and the English page's background prefetch of the `/ne` link overwrote it, so just reading `/en` changed the saved choice to Nepali. The proxy now only reads the cookie; a click on a language link saves it; a regression test pins it, and was confirmed to fail when the bug is put back
+    - [ ] **carried: the types file is only as fresh as `api-schema.json`.** `types.test.ts` catches a stale `types.ts` but cannot know the schema file was not re-exported after `api/models.py` changed. Re-run the export and `npm run gen:api` in the same commit as any model change
+    - [ ] **carried: no per-page `hreflang` yet.** Only Home declares its language alternates; each new page must declare its own
   - [ ] 019c Home page: ridge and greeting, photo box with the search pill inside, cycling placeholder, bottom pill on scroll, "How Saral works", "What Saral won't do"
 - [ ] 020 Service page template + the first curated services in `content/` (hand-written, human-verified before publishing)
 - [ ] 021 Ask box UI with sources, a cold-start loading state, and timeout handling
@@ -1953,6 +1955,7 @@ $125`). Planner ran `validate_grounding` against that real chunk and span: the t
 - [015b-3 – Measuring fusion: the step that proved the feature should not ship](learning/015b3-measuring-fusion.md)
 - [015c-1 – An alias table checked against the corpus, so it cannot drift into invention](learning/015c1-alias-table.md)
 - [019a – The frontend scaffold: tokens, themes, fonts, and the site shell](learning/019a-frontend-scaffold.md)
+- [019b – The language is part of the URL, and the API types are generated](learning/019b-language-and-api-types.md)
 
 (Also still missing from this index, noted earlier and not fixed yet: 011e, 011f and 011g, whose
 note files do exist in `docs/learning/`.)
