@@ -104,9 +104,13 @@ fresh: the four paths appear in **no** commit, the only `PA#######` tokens left 
 `a.k.a.:` hits anywhere. Path-scoped, never pattern-scoped: a `PA\d{7}` sweep would have scrubbed
 numbers while leaving names, and would have rewritten the synthetic fixtures in
 `tests/test_redact_reports.py` across all of history. Backups outside the repo: a mirror clone at
-`E:\Projects\_saral_mirror_prerewrite_20261022.git` and `saral-all-refs.bundle`. **The developer is
-filing a GitHub Support request to garbage-collect the unreachable objects** — a force-push only
-unlinks them; they stay fetchable by SHA until GitHub's own collection runs.
+`E:\Projects\_saral_mirror_prerewrite_20261022.git` and `saral-all-refs.bundle`. **GitHub Support
+ticket #4892028 was filed 2026-10-22, status Open**, asking for server-side garbage collection of
+the unreachable objects and removal of cached views — a force-push only unlinks them; they stay
+fetchable by SHA until GitHub's own collection runs. Support's own triage page confirmed the
+request is the documented path and that no fork or `refs/pull` copies apply here. **Until that
+ticket is actioned, the honest description is "removed from history, still recoverable by SHA",
+not "deleted".**
 
 > ### ⚠️ The four reports were NOT restored, because the redaction was too narrow
 >
