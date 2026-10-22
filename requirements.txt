@@ -32,6 +32,10 @@ sentence-transformers==6.1.0
 # Dev tooling: tests and lint (this step onward)
 pytest==9.1.1
 ruff==0.17.0
+# 018a: fastapi.testclient.TestClient needs httpx. It already arrived transitively via Starlette,
+# but a transitive dependency the test suite imports directly is one upstream change away from
+# breaking a fresh install, so it is pinned here explicitly.
+httpx==0.28.1
 
 # Step 007b: document extraction (decided 2026-10-12)
 # pdfplumber (MIT) exposes per-character font names, which step 008 needs to detect Preeti, and
