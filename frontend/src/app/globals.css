@@ -26,6 +26,10 @@
   --slip-mute: #4a5a72;
   --slip-mute-2: #2b384c;
   --slip-edge: #a9b6c8;
+  /* stand-ins for the three Home photos until real photographs exist */
+  --photo-1: #d6e2f1;
+  --photo-2: #e1eaf4;
+  --photo-3: #cfdcec;
 }
 
 [data-theme="dark"] {
@@ -45,6 +49,9 @@
   --slip-mute: #5c5648;
   --slip-mute-2: #3f3a30;
   --slip-edge: #b9b2a0;
+  --photo-1: #1f2530;
+  --photo-2: #1a2430;
+  --photo-3: #2a1e22;
 }
 
 :root {

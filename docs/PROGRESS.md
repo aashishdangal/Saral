@@ -24,7 +24,7 @@ Each step links to its learning note. The planner updates this file at the end o
 > 36,644 chunks (308.6 MB). **Reloaded by 017a on 2026-10-21: 8,515 documents / 31,397 chunks,
 > 368.2 MB** (423.8 MB before the cleanup).
 
-**Phase 1: 28 of 37 steps done** (27→28 because **018 is now COMPLETE**; 019 is in progress, 019a is done).
+**Phase 1: 29 of 37 steps done** (28→29 because **019 is now COMPLETE**: 019a, 019b and 019c are all done).
 
 > **The two step counts on this page measure different things — recounted and reconciled
 > 2026-10-22, having looked contradictory for weeks.** This headline counts the **main numbered
@@ -1511,7 +1511,7 @@ target service for that site, on a host we never request.
 | Setup (001–004) | 4 / 4 | — |
 | Crawling + processing (005–011) | 18 / 19 | 011c |
 | RAG (012–017f) | 8 / 13 | 017, 017b, **017d, 017e, 017f (repairs, all before deploy)** |
-| Website (018–024) | 1 / 7 | 019–024 |
+| Website (018–024) | 2 / 7 | 020–024 |
 | Phase 2 (025–032) | 0 / 8 | all |
 
 **This table counts repair sub-steps; the Phase 1 headline at the top does not.** Phase 1 here is
@@ -1858,7 +1858,7 @@ $125`). Planner ran `validate_grounding` against that real chunk and span: the t
 - [ ] **017b Retrieval tuning pass — SCHEDULED AFTER the site is visible (019–022) and BEFORE 023 deploy.** Deliberately not now: at 20 questions judged by one model, a 2-point change cannot be resolved, so tuning today would fit noise. Needs 017's 50+ questions first, and the corpus cleanup before that. Then, in one pass and on evidence: the `RRF_K` / `FUSE_FETCH` sweep (**chosen on one question split and confirmed on a held-out split**), the per-document cap 014b argued for, Devanagari→English alias expansion, dropping `keyword:0` for non-Devanagari queries, and whether alias expansion becomes the default (measure the hosted embedding cost first — **batching the variant embeddings into one call is the first thing to try**, since three serial calls on a free tier is the real objection)
   - [ ] **016c found a second, stronger reason to wait: the marks this sweep would be scored against are unreliable in BOTH directions.** q01's rank-1 chunk is marked `p` yet produced five grounded claims that fully answer the question; q02, q10 and q15 are marked `r` yet answer nothing. Their own provenance says they were judged from **"title + office_name + up to 300 characters"**, and the relevant content often sits deeper. So **hit@5 = 9/20 is an undercount of unknown size**, and sweeping `RRF_K`/`FUSE_FETCH` against these marks would fit noise in both directions. 017's 50+ questions must be judged from **full chunks**, not excerpts, or 017b inherits the same problem at a larger sample size
 
-### Website — 1 / 7 done (019 in progress)
+### Website — 2 / 7 done
 - [x] **018 FastAPI endpoints — JSON only. DONE 2026-10-22. SPLIT AND TRIMMED (developer's call): 018a `/search`, 018b `/ask`; `/service` and `/office` deferred for want of data.** Two of the four endpoints this line originally named have no data to serve, so they are deferred with a reason rather than stubbed:
   - [x] **018a app skeleton + `/health` + `/search`. DONE 2026-10-22** ([note](learning/018a-search-endpoint.md)) — `api/main.py`, `api/models.py`, 25 offline tests, suite **1929 passed / 1 skipped**, ruff clean, review APPROVE after two must-fixes. Verified live against a real uvicorn and the real database, not only under TestClient: `/health` 200 with 8,426 documents / 30,451 chunks, and `/search` returned hits **identical to `rag.ask`** for the same Nepali question (0.7649 / 0.7596 / 0.7497).
     - [x] **the review's two must-fixes were the same mistake in two costumes: `except Exception` is not a boundary.** (a) A branch returned `str(exc)` to the client as a 400 for a `ValueError` out of `retrieve` — but `q`, `k` and `mode` are already validated by then, so that error comes from the embedder, numpy, the cache or a pgvector adapter, and **its text is not written by our code**. (b) `SystemExit` is a `BaseException`, so `except Exception` never caught it, and **`db/migrate.py` calls `sys.exit()` in six places on the connection path** — env var unset, the `.neon.tech` check, the `-pooler` refusal, the local-vs-hosted mismatch, unknown target — several of whose messages carry the HOST. On a misconfigured Render deploy `/health` is the first thing hit. Both fixed; the planner then exercised the **real** guard (a `-pooler` URL with `target=local`) rather than a patched one: `/health` 503, `/search` 500, and **nothing leaked** — not the password, host, `pooler`, `neon.tech` or the scheme
@@ -1891,7 +1891,10 @@ $125`). Planner ran `validate_grounding` against that real chunk and span: the t
   - [x] **019b language in the URL, remembered choice, generated API types. DONE 2026-10-22** ([note](learning/019b-language-and-api-types.md)) — pages live under `/ne` and `/en`; `/` redirects by saved choice, then browser language, then Nepali; a two-link toggle switches language on the same page. `src/api/types.ts` is generated from `frontend/api-schema.json`, which `frontend/scripts/export_api_schema.py` writes from `api/models.py` (pydantic only). **38 tests, `tsc`, `eslint`, `next build` clean; verified in real Chromium.** **A real bug passed every unit test and was found only in the browser:** the proxy saved the language cookie on any request, and the English page's background prefetch of the `/ne` link overwrote it, so just reading `/en` changed the saved choice to Nepali. The proxy now only reads the cookie; a click on a language link saves it; a regression test pins it, and was confirmed to fail when the bug is put back
     - [ ] **carried: the types file is only as fresh as `api-schema.json`.** `types.test.ts` catches a stale `types.ts` but cannot know the schema file was not re-exported after `api/models.py` changed. Re-run the export and `npm run gen:api` in the same commit as any model change
     - [ ] **carried: no per-page `hreflang` yet.** Only Home declares its language alternates; each new page must declare its own
-  - [ ] 019c Home page: ridge and greeting, photo box with the search pill inside, cycling placeholder, bottom pill on scroll, "How Saral works", "What Saral won't do"
+  - [x] **019c Home page. DONE 2026-10-22** ([note](learning/019c-home-page.md)) — ridge and greeting, a photo box with the search pill inside it and a cycling placeholder that changes with the photo, a bottom pill that appears when the real search box scrolls out of view, "How Saral works", "What Saral won't do", the large wordmark. **69 tests, `eslint`, `next build` clean; axe-core found 0 violations** in `/ne` and `/en`, light and dark at 1280px, plus Nepali at 390px; no horizontal overflow at 1280 or 390. Mutation checks confirmed the new tests fail when the behaviour is broken (pill position, photo-change reset, reduced motion, trimming, Nepali numerals, logo link name, notice landmark). axe found two real problems that were fixed: the notice strip sat outside any landmark, and the logo link's accessible name did not contain its visible text
+    - [ ] carried: `/[lang]/ask` does not exist yet, so submitting the search 404s until 021
+    - [ ] carried: the three Home photos are CSS-colour stand-ins, the danphe mark is placeholder artwork, and there is no Menu or report link in the shell yet
+    - [ ] carried: the big wordmark sits above the shell footer (the mockup had it below the disclaimer); shadcn/ui is not initialised; `npm audit` reports dev-dependency findings to review before 023
 - [ ] 020 Service page template + the first curated services in `content/` (hand-written, human-verified before publishing)
 - [ ] 021 Ask box UI with sources, a cold-start loading state, and timeout handling
 - [ ] 022 Disclaimer on every page + report-wrong-info button on every page and answer
@@ -1956,6 +1959,7 @@ $125`). Planner ran `validate_grounding` against that real chunk and span: the t
 - [015c-1 – An alias table checked against the corpus, so it cannot drift into invention](learning/015c1-alias-table.md)
 - [019a – The frontend scaffold: tokens, themes, fonts, and the site shell](learning/019a-frontend-scaffold.md)
 - [019b – The language is part of the URL, and the API types are generated](learning/019b-language-and-api-types.md)
+- [019c – The Home page: photo search, bottom pill, and the trust sections](learning/019c-home-page.md)
 
 (Also still missing from this index, noted earlier and not fixed yet: 011e, 011f and 011g, whose
 note files do exist in `docs/learning/`.)

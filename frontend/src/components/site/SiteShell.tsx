@@ -22,11 +22,13 @@ export function SiteShell({ lang, t, children }: ShellProps) {
       >
         {t.skipToContent}
       </a>
-      <p className="px-4 py-2 text-center text-[13px] text-muted">{t.strip}</p>
+      <aside aria-label={t.stripLabel} className="px-4 py-2 text-center text-[13px] text-muted">
+        {t.strip}
+      </aside>
       <div className="mx-6 mb-6 flex flex-1 flex-col overflow-hidden rounded-[28px] bg-panel">
         <div className="dhaka-band" aria-hidden="true" />
         <header className="flex flex-wrap items-center justify-between gap-3 px-10 py-[18px]">
-          <Link href={localizedPath(lang)} aria-label={t.siteName} className="flex items-center gap-2.5 text-ink no-underline">
+          <Link href={localizedPath(lang)} aria-label={t.homeLink} className="flex items-center gap-2.5 text-ink no-underline">
             <Mark label={t.markLabel} size={40} />
             <span className="text-[26px] leading-none">
               <span className="font-display">सरल</span>
