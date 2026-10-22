@@ -24,14 +24,14 @@ Each step links to its learning note. The planner updates this file at the end o
 > 36,644 chunks (308.6 MB). **Reloaded by 017a on 2026-10-21: 8,515 documents / 31,397 chunks,
 > 368.2 MB** (423.8 MB before the cleanup).
 
-**Phase 1: 27 of 37 steps done** (26→27 because **016 is now COMPLETE**).
+**Phase 1: 28 of 37 steps done** (27→28 because **018 is now COMPLETE**; 019 is in progress, 019a is done).
 
 > **The two step counts on this page measure different things — recounted and reconciled
 > 2026-10-22, having looked contradictory for weeks.** This headline counts the **main numbered
 > steps only**, summing the four section headers below: Setup 4/4 + Crawling and processing 18/19
-> + RAG 5/7 + Website 0/7 = **27 of 37**. The RAG "/7" is 012, 013, 014, 015, 016, 017, 017b.
+> + RAG 5/7 + Website 1/7 = **28 of 37**. The RAG "/7" is 012, 013, 014, 015, 016, 017, 017b.
 > The area table further down **also counts the repair sub-steps** (017a, 017a-2, 017c, 017d,
-> 017e, 017f), which is why it reads **30 of 43**. Both are right; neither was ever labelled, so
+> 017e, 017f), which is why it reads **31 of 43**. Both are right; neither was ever labelled, so
 > adding a repair step moved one number and not the other and looked like an arithmetic bug.
 > **A new repair step does not change this headline's denominator** — 017f did not take it to 38.
 
@@ -1511,11 +1511,11 @@ target service for that site, on a host we never request.
 | Setup (001–004) | 4 / 4 | — |
 | Crawling + processing (005–011) | 18 / 19 | 011c |
 | RAG (012–017f) | 8 / 13 | 017, 017b, **017d, 017e, 017f (repairs, all before deploy)** |
-| Website (018–024) | 0 / 7 | all |
+| Website (018–024) | 1 / 7 | 019–024 |
 | Phase 2 (025–032) | 0 / 8 | all |
 
 **This table counts repair sub-steps; the Phase 1 headline at the top does not.** Phase 1 here is
-**30 of 43** (4+18+8+0 of 4+19+13+7), against **27 of 37** at the top, which counts main numbered
+**31 of 43** (4+18+8+1 of 4+19+13+7), against **28 of 37** at the top, which counts main numbered
 steps only. Both are right — see the note under that headline. Adding a repair step such as 017f
 moves this table and leaves the headline alone.
 
@@ -1858,7 +1858,7 @@ $125`). Planner ran `validate_grounding` against that real chunk and span: the t
 - [ ] **017b Retrieval tuning pass — SCHEDULED AFTER the site is visible (019–022) and BEFORE 023 deploy.** Deliberately not now: at 20 questions judged by one model, a 2-point change cannot be resolved, so tuning today would fit noise. Needs 017's 50+ questions first, and the corpus cleanup before that. Then, in one pass and on evidence: the `RRF_K` / `FUSE_FETCH` sweep (**chosen on one question split and confirmed on a held-out split**), the per-document cap 014b argued for, Devanagari→English alias expansion, dropping `keyword:0` for non-Devanagari queries, and whether alias expansion becomes the default (measure the hosted embedding cost first — **batching the variant embeddings into one call is the first thing to try**, since three serial calls on a free tier is the real objection)
   - [ ] **016c found a second, stronger reason to wait: the marks this sweep would be scored against are unreliable in BOTH directions.** q01's rank-1 chunk is marked `p` yet produced five grounded claims that fully answer the question; q02, q10 and q15 are marked `r` yet answer nothing. Their own provenance says they were judged from **"title + office_name + up to 300 characters"**, and the relevant content often sits deeper. So **hit@5 = 9/20 is an undercount of unknown size**, and sweeping `RRF_K`/`FUSE_FETCH` against these marks would fit noise in both directions. 017's 50+ questions must be judged from **full chunks**, not excerpts, or 017b inherits the same problem at a larger sample size
 
-### Website — 0 / 7 done
+### Website — 1 / 7 done (019 in progress)
 - [x] **018 FastAPI endpoints — JSON only. DONE 2026-10-22. SPLIT AND TRIMMED (developer's call): 018a `/search`, 018b `/ask`; `/service` and `/office` deferred for want of data.** Two of the four endpoints this line originally named have no data to serve, so they are deferred with a reason rather than stubbed:
   - [x] **018a app skeleton + `/health` + `/search`. DONE 2026-10-22** ([note](learning/018a-search-endpoint.md)) — `api/main.py`, `api/models.py`, 25 offline tests, suite **1929 passed / 1 skipped**, ruff clean, review APPROVE after two must-fixes. Verified live against a real uvicorn and the real database, not only under TestClient: `/health` 200 with 8,426 documents / 30,451 chunks, and `/search` returned hits **identical to `rag.ask`** for the same Nepali question (0.7649 / 0.7596 / 0.7497).
     - [x] **the review's two must-fixes were the same mistake in two costumes: `except Exception` is not a boundary.** (a) A branch returned `str(exc)` to the client as a 400 for a `ValueError` out of `retrieve` — but `q`, `k` and `mode` are already validated by then, so that error comes from the embedder, numpy, the cache or a pgvector adapter, and **its text is not written by our code**. (b) `SystemExit` is a `BaseException`, so `except Exception` never caught it, and **`db/migrate.py` calls `sys.exit()` in six places on the connection path** — env var unset, the `.neon.tech` check, the `-pooler` refusal, the local-vs-hosted mismatch, unknown target — several of whose messages carry the HOST. On a misconfigured Render deploy `/health` is the first thing hit. Both fixed; the planner then exercised the **real** guard (a `-pooler` URL with `target=local`) rather than a patched one: `/health` 503, `/search` 500, and **nothing leaked** — not the password, host, `pooler`, `neon.tech` or the scheme
@@ -1881,7 +1881,15 @@ $125`). Planner ran `validate_grounding` against that real chunk and span: the t
     - [x] **all four items 016b-1 and 016b-2 addressed to step 018 are now closed:** `sqlite3.connect`'s `check_same_thread=True` versus FastAPI's threadpool (fixed); lone surrogates at the endpoint boundary (resolved in 018a — they cannot arrive over HTTP, the server decodes bad bytes to U+FFFD first); `LLMError` with no exception chain (done, and narrowed further: the `fix` text is logged, never served); and a cached answer re-validated against the LIVE hits (already inside `answer_question`)
   - [ ] **DEFERRED, `/service`: nothing to serve.** Service pages are hand-curated files in `content/`, and `content/` holds only a README — that is step **020**. Defining the response shape first would be guesswork
   - [ ] **DEFERRED, `/office`: no office data worth serving.** There is no offices table; `documents.office_name` / `office_name_en` yields **16** offices with document counts, but CLAUDE.md's office page wants **contact info**, and no structured contact data exists anywhere in the corpus. Inventing one would break the "never invent government facts" rule
-- [ ] 019 Next.js setup, layout, Nepali/English toggle
+- [ ] **018c NEW: `POST /report`, the endpoint behind 022's "report wrong information".** The API has no way to receive a report. Open decisions: where reports are stored, what a report may contain, and what privacy promise the form can honestly make. Not started
+- [ ] **019 Next.js setup, layout, Nepali/English toggle. IN PROGRESS, SPLIT (2026-10-22):** the approved mockups (phone and desktop, both themes) are the design; they live only in a private claude.ai artifact, not in this repo
+  - [x] **019a scaffold, design tokens, light/dark themes, self-hosted fonts, site shell. DONE 2026-10-22** ([note](learning/019a-frontend-scaffold.md)) — `frontend/` on Next.js 16.4.2 (Cache Components on), TypeScript, Tailwind v4. **8 tests, `tsc`, `eslint` and `next build` all clean**, and the built site was loaded in real Chromium in both themes: the fonts load (Tiro Devanagari Hindi, Mukta), the toggle flips the theme and survives a reload, the first Tab stop is the skip link, no console errors. Three deliberate breakages were run against the tests (a missing English key, a toggle that always goes dark, a hard-coded colour); **the third was not caught at first** because jsdom rewrites hex colours to `rgb(...)`, so the test was widened. This step is larger than CLAUDE.md's ~5 file / ~200 line guide because a scaffold is. Light theme is "Himalayan blue and snow", dark is crimson and saffron
+    - [ ] **carried: shadcn/ui is not initialised.** Nothing in the shell needs it; add it when the first component does
+    - [ ] **carried: the danphe in `Mark.tsx` is placeholder artwork.** The real mascot needs an image model (the `ip-as-logo` workflow) or supplied files
+    - [ ] **carried: the shell has no Menu and no report link yet.** Both would be dead controls today; they arrive with the pages they point to (022 for the report link)
+    - [ ] **carried: `npm audit` reports high-severity findings in development dependencies** after the scaffold; production dependencies report none. Review before 023
+  - [ ] 019b language toggle with a remembered choice, and TypeScript types generated from the API schema (`api/models.py` stays the source of truth)
+  - [ ] 019c Home page: ridge and greeting, photo box with the search pill inside, cycling placeholder, bottom pill on scroll, "How Saral works", "What Saral won't do"
 - [ ] 020 Service page template + the first curated services in `content/` (hand-written, human-verified before publishing)
 - [ ] 021 Ask box UI with sources, a cold-start loading state, and timeout handling
 - [ ] 022 Disclaimer on every page + report-wrong-info button on every page and answer
@@ -1944,6 +1952,7 @@ $125`). Planner ran `validate_grounding` against that real chunk and span: the t
 - [015b-2 – RRF: fuse by position, and write a test that can fail](learning/015b2-rrf-fusion.md)
 - [015b-3 – Measuring fusion: the step that proved the feature should not ship](learning/015b3-measuring-fusion.md)
 - [015c-1 – An alias table checked against the corpus, so it cannot drift into invention](learning/015c1-alias-table.md)
+- [019a – The frontend scaffold: tokens, themes, fonts, and the site shell](learning/019a-frontend-scaffold.md)
 
 (Also still missing from this index, noted earlier and not fixed yet: 011e, 011f and 011g, whose
 note files do exist in `docs/learning/`.)

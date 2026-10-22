@@ -1,0 +1,118 @@
+@import "tailwindcss";
+
+/* Dark is chosen by next-themes setting data-theme on <html>. */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+/*
+ * Design tokens, taken from the approved mockups.
+ * Light theme = "Himalayan blue and snow". Dark theme = crimson and saffron.
+ * Text, borders and washes are the ink colour at different opacities, never a separate grey ramp.
+ */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --page: #e9eff7;
+  --panel: #fbfcfe;
+  --ink: #0f1b2d;
+  --surface: #f0f4fa;
+  --primary: #234a9b;
+  --accent: #234a9b;
+  --mark: #f0b84b;
+  --ok: #1f7a4d;
+  --chip-bg: #dce8f8;
+  --chip-fg: #1b3f7a;
+  --slip: #eaf0f8;
+  --slip-ink: #0f1b2d;
+  --slip-mute: #4a5a72;
+  --slip-mute-2: #2b384c;
+  --slip-edge: #a9b6c8;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #07090e;
+  --panel: #11141b;
+  --ink: #f2efe9;
+  --surface: #181c25;
+  --primary: #d1313f;
+  --accent: #f2a33a;
+  --mark: #f2a33a;
+  --ok: #7fd1a0;
+  --chip-bg: #1d2a44;
+  --chip-fg: #a9c4f5;
+  --slip: #f6f2e9;
+  --slip-ink: #1a1a1a;
+  --slip-mute: #5c5648;
+  --slip-mute-2: #3f3a30;
+  --slip-edge: #b9b2a0;
+}
+
+:root {
+  --muted: color-mix(in srgb, var(--ink) 64%, transparent);
+  --muted-2: color-mix(in srgb, var(--ink) 80%, transparent);
+  --line: color-mix(in srgb, var(--ink) 16%, transparent);
+  --wash: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-panel: var(--panel);
+  --color-ink: var(--ink);
+  --color-surface: var(--surface);
+  --color-primary: var(--primary);
+  --color-on-primary: #ffffff;
+  --color-accent: var(--accent);
+  --color-mark: var(--mark);
+  --color-ok: var(--ok);
+  --color-muted: var(--muted);
+  --color-muted-2: var(--muted-2);
+  --color-line: var(--line);
+  --color-wash: var(--wash);
+  --color-chip: var(--chip-bg);
+  --color-on-chip: var(--chip-fg);
+  --color-slip: var(--slip);
+  --color-slip-ink: var(--slip-ink);
+  --color-slip-mute: var(--slip-mute);
+  --color-slip-mute-2: var(--slip-mute-2);
+  --color-slip-edge: var(--slip-edge);
+
+  /* Fonts are self-hosted from Fontsource (imported in layout.tsx). */
+  --font-display: "Tiro Devanagari Hindi", "Noto Serif Devanagari", serif;
+  --font-sans: "Mukta", "Noto Sans Devanagari", system-ui, sans-serif;
+}
+
+body {
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The thin woven-pattern band at the top of the panel. */
+.dhaka-band {
+  height: 10px;
+  background-color: var(--panel);
+  background-image:
+    linear-gradient(135deg, var(--primary) 25%, transparent 25%),
+    linear-gradient(225deg, var(--primary) 25%, transparent 25%),
+    linear-gradient(315deg, var(--primary) 25%, transparent 25%),
+    linear-gradient(45deg, var(--primary) 25%, transparent 25%);
+  background-size: 10px 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
