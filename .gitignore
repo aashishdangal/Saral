@@ -84,3 +84,9 @@ processing-info-*.md
 
 # Claude tooling: skills are installed locally and never pushed
 skills-lock.json
+
+# 016c judging worksheet: carries the FULL text of every retrieved chunk, which includes
+# rosters of individuals (names, passport numbers, parents' names). Regenerate locally with
+# `python -m eval.judge_answers --worksheet`. The verdicts in eval/verdicts/ are the durable
+# artifact and carry no personal data. See step 017f.
+eval/reports/016c-worksheet.md

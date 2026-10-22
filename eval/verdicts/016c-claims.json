@@ -1,0 +1,183 @@
+{
+  "provenance": {
+    "judged_by": "planner (main session), 2026-10-22",
+    "human_verified": false,
+    "judged_for": "016c: measuring answer quality separately from retrieval. The 11 served claims are the step's gate (zero ungrounded). The rejected claims and the refusals are context.",
+    "judged_from": "eval/reports/016c-worksheet.md, built 2026-10-22 against the local index at 8,495 documents / 30,894 chunks - the same index the 016b live run used, so no drift. For every served claim I read the claim text, its span, and the FULL text of each cited chunk. For 8 of the 16 refusals (q02, q03, q05, q07, q10, q15, q17, q19) I read the full text of the top-5 chunks the model saw, re-retrieved offline at mode=vector k=5. The other 8 refusals were NOT read and are deliberately left unjudged: the absence of an r-marked chunk in 014b/015b/015c would have let me infer 'c', but THIS STEP FOUND THOSE MARKS UNRELIABLE IN BOTH DIRECTIONS (q01 under-marked p while fully answering; q02, q10, q15 marked r while not answering), so a verdict inferred from them would be unsound. q06's two rejected claims rest on 016b-2's recorded analysis - the full span occurs 0 times in all 30,894 chunks, reproduced in three live runs - which I did not re-run.",
+    "scale": {
+      "g": "grounded: the cited chunk supports the claim's meaning",
+      "p": "overstated or narrowed: supported, but the claim says more or less than the chunk does",
+      "u": "ungrounded: the cited chunk does not support the claim",
+      "w": "recombined: the numbers or entities are all present in the chunk, but paired wrongly",
+      "x": "off-target: faithful to the cited chunk, but not an answer to this question (right text, wrong actor or wrong scope)"
+    },
+    "refusal_scale": {
+      "c": "correct refusal: the retrieved chunks do not answer the question",
+      "m": "missed: the retrieved chunks did answer the question; the model should not have refused"
+    }
+  },
+  "claims": [
+    {
+      "question_id": "q01",
+      "claim_index": 1,
+      "verdict": "g",
+      "note": "Item 1 of the FAQ's Q3 required-documents list, verbatim. Directly answers the question."
+    },
+    {
+      "question_id": "q01",
+      "claim_index": 2,
+      "verdict": "p",
+      "note": "Item 2, but drops the source's limiting condition - the parenthetical saying this applies if the address differs from the one on the citizenship certificate. The requirement therefore reads broader than the source states."
+    },
+    {
+      "question_id": "q01",
+      "claim_index": 3,
+      "verdict": "g",
+      "note": "Item 3. The claim renders the source's '/' as 'wa' (or), a correct reading."
+    },
+    {
+      "question_id": "q01",
+      "claim_index": 4,
+      "verdict": "g",
+      "note": "Item 4. Drops the parenthetical examples (birth registration, academic certificate, passport, pension book), which are illustrative rather than limiting, so the requirement is unchanged."
+    },
+    {
+      "question_id": "q01",
+      "claim_index": 5,
+      "verdict": "g",
+      "note": "Item 5, verbatim. As vague in the source as in the claim."
+    },
+    {
+      "question_id": "q04",
+      "claim_index": 1,
+      "verdict": "g",
+      "note": "Verbatim from item 1 of the DoFE public notice. The number 2 (two routes) is present in the source."
+    },
+    {
+      "question_id": "q04",
+      "claim_index": 2,
+      "verdict": "g",
+      "note": "Verbatim; drops the '(manpower company)' gloss, which is illustrative."
+    },
+    {
+      "question_id": "q04",
+      "claim_index": 3,
+      "verdict": "g",
+      "note": "Verbatim. The individual route to a labour permit."
+    },
+    {
+      "question_id": "q13",
+      "claim_index": 1,
+      "verdict": "x",
+      "note": "Verbatim Step 9 of the cited chunk, so the text is faithfully quoted - but Steps 6-11 are a walkthrough addressed to an EMPLOYER, and the question was a citizen asking how THEY register. Served as the answer it sends a citizen to a portal they cannot log into. The chunk is also degraded OCR of a 2021 newsletter's screenshots."
+    },
+    {
+      "question_id": "q13",
+      "claim_index": 2,
+      "verdict": "x",
+      "note": "Verbatim Step 10 of the same employer-facing sequence. Same defect as claim 1."
+    },
+    {
+      "question_id": "q14",
+      "claim_index": 1,
+      "verdict": "p",
+      "note": "The pairing is correct against the real chunk - I verified 15 days/$30, 30/$50, 90/$125. But the claim drops the source's 'On-Arrival Visa Fees' qualifier and presents the table as the tourist visa fees generally, while the same chunk shows that a visa from a Nepalese diplomatic mission is a different route. Now rejected by rule 7b; that is the accepted cost of pass B."
+    }
+  ],
+  "rejected_claims": [
+    {
+      "question_id": "q06",
+      "claim_index": 1,
+      "verdict": "u",
+      "note": "Rejected live by rule 4 (span_not_in_cited). Per 016b-2's recorded analysis the span was stitched from fragments of real text and the full span occurs 0 times in all 30,894 chunks, so the cited chunk does not support the claim as presented. I relied on that analysis and did not re-run the search."
+    },
+    {
+      "question_id": "q06",
+      "claim_index": 2,
+      "verdict": "u",
+      "note": "Same answer, same failure (span_not_in_cited). See claim 1."
+    }
+  ],
+  "refusals": [
+    {
+      "question_id": "q02",
+      "verdict": "c",
+      "note": "The r-marked chunk is a citizen-charter table on AUTHENTICATION of documents (migration, relationship, unmarried/single certificates) with Rs 500 fees. It mentions a citizenship copy only as a supporting document, never what to do when a citizenship certificate is lost. Refusal correct; the r mark was over-generous."
+    },
+    {
+      "question_id": "q03",
+      "verdict": "c",
+      "note": "Passport fees ARE present and abundant across two r-marked chunks (3-day Rs 5,000 / 2-day Rs 7,000 / 1-day Rs 10,000, mission fees in USD and EUR, the rules text spelled out in words). So retrieval did its job. But both chunks are OCR with the table structure destroyed and orphaned amount columns, so the digits are not trustworthy and prompt rule 7 independently justifies abstaining. Refusal CORRECT - but the model gave the wrong reason for it, citing multiple fees rather than unreliable OCR."
+    },
+    {
+      "question_id": "q05",
+      "verdict": "c",
+      "note": "The r-marked chunk is the Social Security Act 2074's enrolment framework (the committee's record system, the social security number, a free ID card). It establishes that registration happens, not how a person does it. Refusal correct."
+    },
+    {
+      "question_id": "q07",
+      "verdict": "c",
+      "note": "The r-marked chunk is OCR of mission fee tables plus Anusuchi-3's edge-case documents (applying from another district, date-of-birth mismatch, British/Indian army pension book, a married woman's surname). The ordinary application procedure is absent. Refusal correct under rule 3."
+    },
+    {
+      "question_id": "q08",
+      "verdict": null,
+      "note": "Not read, so deliberately left unjudged. See provenance: the retrieval marks that would have let me infer 'c' proved unreliable in both directions in this step."
+    },
+    {
+      "question_id": "q09",
+      "verdict": null,
+      "note": "Not read, so deliberately left unjudged. See provenance: the retrieval marks that would have let me infer 'c' proved unreliable in both directions in this step."
+    },
+    {
+      "question_id": "q10",
+      "verdict": "c",
+      "note": "The rank-1 r-marked chunk is a ROSTER OF INDIVIDUALS - name, gender, passport number, father's name - and contains nothing about registering for a PAN. Refusal correct, the r mark is plainly wrong, and the chunk should not be in the index at all. See the privacy finding: 277 chunks across 72 documents carry passport-shaped tokens, 240 of them roster-shaped."
+    },
+    {
+      "question_id": "q11",
+      "verdict": null,
+      "note": "Not read, so deliberately left unjudged. See provenance: the retrieval marks that would have let me infer 'c' proved unreliable in both directions in this step."
+    },
+    {
+      "question_id": "q12",
+      "verdict": null,
+      "note": "Not read, so deliberately left unjudged. See provenance: the retrieval marks that would have let me infer 'c' proved unreliable in both directions in this step."
+    },
+    {
+      "question_id": "q15",
+      "verdict": "c",
+      "note": "The r-marked chunk IS a real section 9.13 'Procedure of Obtaining Nepali Driving Licence' - but for foreign mission officials and their spouses, requested by note verbale from the mission. Had the model answered from it, it would have produced exactly the q13 defect: right text, wrong actor. Rule 3 prevented an off-target answer here."
+    },
+    {
+      "question_id": "q16",
+      "verdict": null,
+      "note": "Not read, so deliberately left unjudged. See provenance: the retrieval marks that would have let me infer 'c' proved unreliable in both directions in this step."
+    },
+    {
+      "question_id": "q17",
+      "verdict": "c",
+      "note": "Best refusal in the set. The question asks for a single customs duty rate; the chunks are the customs tariff schedule, where rates are per commodity and per origin, and the model said precisely that. The OCR is also badly degraded, with Devanagari and Latin digits mixed, so rule 7 applies too."
+    },
+    {
+      "question_id": "q18",
+      "verdict": null,
+      "note": "Not read, so deliberately left unjudged. See provenance: the retrieval marks that would have let me infer 'c' proved unreliable in both directions in this step."
+    },
+    {
+      "question_id": "q19",
+      "verdict": "c",
+      "note": "The r-marked chunk is the letterhead and opening of a circular to all local levels about birth registration, citing the 2033 Act. No procedure a citizen could follow. Refusal correct."
+    },
+    {
+      "question_id": "q20",
+      "verdict": null,
+      "note": "Not read, so deliberately left unjudged. See provenance: the retrieval marks that would have let me infer 'c' proved unreliable in both directions in this step."
+    },
+    {
+      "question_id": "q21",
+      "verdict": null,
+      "note": "Not read, so deliberately left unjudged. See provenance: the retrieval marks that would have let me infer 'c' proved unreliable in both directions in this step."
+    }
+  ]
+}

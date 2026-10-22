@@ -45,7 +45,7 @@ def hits():
     ]
 
 
-def claim(ids=(1,), span="सेवा शुल्क रु. १००० लाग्छ", text="सेवा शुल्क लाग्छ"):
+def claim(ids=(1,), span="सेवा शुल्क रु. १००० लाग्छ", text="सेवा शुल्क रु. १००० लाग्छ"):  # asserts its span's number (016c rule 7a)
     return {"text": text, "source_ids": list(ids), "span": span}
 
 
@@ -102,7 +102,7 @@ def test_happy_path_answers_and_renders_sources(cache):
     assert res.model == "fake-model" and res.latency_ms == 7
     assert res.lang is QueryLanguage.NE
     text = render(res)
-    assert "सेवा शुल्क लाग्छ" in text
+    assert "सेवा शुल्क रु. १००० लाग्छ" in text
     assert "https://example.invalid/1" in text and "https://example.invalid/2" in text
     assert "https://example.invalid/3" not in text  # retrieved but never cited
     assert "2026-10-01" in text and "2026-09-15" in text
@@ -472,3 +472,19 @@ def test_zero_delay_never_sleeps(tmp_path, monkeypatch, cache):
 def test_dry_run_never_sleeps(tmp_path, monkeypatch, cache):
     waits, provider = _delay_run(tmp_path, monkeypatch, cache, [QUESTION, QUESTION + " २"], ["--delay", "5", "--dry-run"])
     assert provider.calls == 0 and waits == []
+
+
+def test_report_row_records_all_retrieved_hits_after_the_existing_keys(tmp_path, monkeypatch, cache):
+    """016c pass F: `retrieved` holds every hit in rank order, even when `sources` is empty."""
+    qfile, out = tmp_path / "q.jsonl", tmp_path / "out.jsonl"
+    write_questions(qfile, ids=("q01",))
+    monkeypatch.setattr(run_answers, "retrieve", lambda *a, **k: hits())
+    # Not JSON: the answer is rejected, so no source is cited and `sources` comes out empty.
+    run_answers.main(["--questions", str(qfile), "--out", str(out)],
+                     provider=FakeProvider("not json"), cache=cache)
+    rec = json.loads(out.read_text(encoding="utf-8").splitlines()[0])
+    assert rec["sources"] == []
+    assert [h["source_id"] for h in rec["retrieved"]] == [1, 2, 3]
+    assert rec["retrieved"][0]["source_url"] == "https://example.invalid/1"
+    keys = list(rec)
+    assert keys.index("sources") < keys.index("retrieved")

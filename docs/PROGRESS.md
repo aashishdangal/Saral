@@ -24,7 +24,14 @@ Each step links to its learning note. The planner updates this file at the end o
 > 36,644 chunks (308.6 MB). **Reloaded by 017a on 2026-10-21: 8,515 documents / 31,397 chunks,
 > 368.2 MB** (423.8 MB before the cleanup).
 
-**Phase 1: 26 of 37 steps done. Step 015 is COMPLETE as of 2026-10-20 — all six sub-steps
+**Phase 1: 27 of 38 steps done** (26→27 because **016 is now COMPLETE**; 37→38 for the new
+**017f**, the privacy step 016c turned up). **BOOKKEEPING WARNING, for the developer:** this
+headline and the area table below have never agreed — the table sums to 42 steps, and its "done"
+column to 28, against this line's 38/27. Neither number was recomputed here; one of them is
+wrong and the discrepancy predates this step. 017c's lesson was that three of its four defects
+were in bookkeeping, so this is flagged rather than quietly "fixed".
+
+**Step 015 is COMPLETE as of 2026-10-20 — all six sub-steps
 (015a keyword search, 015b-1 ranking cost, 015b-2 RRF fusion, 015b-3 the measurement, 015c-1 the
 alias table, 015c-2 the alias measurement). Retrieval now works and has been measured honestly.
 **016 is in progress:** 016a-1 (the query language classifier) is done as of 2026-10-21. The corpus
@@ -43,8 +50,17 @@ gain, on a set where 8 of 100 slots are unjudged and +/-1 question is noise. **0
 one failed grounding validation, and **that one failure was a fabricated verbatim span that a
 plain substring test caught**. The one-call grounded pass rate is **4/21**, and 12 of the 17
 abstentions say the sources do not cover the question at all, so **the bottleneck is retrieval,
-not generation**. Next is 016c — measuring answer quality.**
-Then 017's 50+ question eval set, then the website. Phase 2: 0 of 8.**
+not generation**. **016c confirmed that reading, on better evidence — see below.**
+
+**016c is COMPLETE as of 2026-10-22** ([note](learning/016c-answer-quality.md)) — all six passes
+as ONE step at the developer's request, **offline end to end: zero LLM calls and no prompt
+change**. The 11 served claims judged against their full cited chunks read **g=7, p=2, x=2,
+u=0, w=0**: the gate (zero ungrounded) passes, but that number alone would have misled, which is
+why a fifth verdict code exists. The step's two holes are closed (number pairing, the arbitrary
+span floor) and its deepest finding is one no automated rule we have can see: **a claim can be
+faithful to its chunk and still be the wrong answer.** It also turned up a **privacy exposure
+that is now step 017f** and a **measurement problem that undercuts 017b**. Next is 017's 50+
+question eval set, then the website. Phase 2: 0 of 8.**
 
 **The repair work is scheduled, not optional (developer's call, 2026-10-21).** 017a and 017a-2
 took 5,337 chunks out of the index because their text cannot answer anything; some of that is
@@ -68,6 +84,81 @@ four retrieval sub-steps bought about one question of measurable gain. Retrieval
 scheduled step (**017b**) that runs after the site is visible and **before 023 deploy**, when there
 will be a 50+ question eval set that can actually resolve a 2-point change. Phase 3 (753 local levels + 77 DAOs) is out of
 scope this month by decision, not by oversight.
+
+## 016c is FINISHED, 2026-10-22 — the gate passes, and the number that passes it is not enough
+
+**Scope:** all six passes of 016c's agenda as one step (developer's call, 2026-10-22), **offline
+end to end — zero LLM calls, and `rag/prompts/answer_v1.md` is untouched**, so the 016b report
+stays attributable to the same prompt version. Suite **1886 passed, 1 skipped**.
+
+**The 11 claims the live model served, judged against the FULL text of every cited chunk:**
+
+| | count |
+|---|---|
+| `g` grounded | **7** |
+| `p` overstated or narrowed | **2** |
+| `x` faithful to the chunk, wrong answer | **2** |
+| `u` ungrounded | **0** |
+| `w` recombined | **0** |
+
+**The gate was "zero ungrounded claims" and it passes — and on its own that number would have
+been misleading.** q13's two claims quote the cited chunk exactly ("By using Employer Portal you
+can register the contributor" is verbatim Step 9), so they are not ungrounded. But Steps 6–11 of
+that chunk address an **employer**, and the question was a citizen asking how *they* register:
+served as the answer it sends a citizen to a portal they cannot log into. Hence a fifth verdict
+code **`x`**, and a scorer line reading **"SHOULD NOT HAVE BEEN SERVED (u + x): 2"** so it cannot
+hide behind a clean `u`. **016a-2's validator and the original four-code scale both compare claim
+against chunk; neither can see question against answer.** That chunk is also degraded OCR of a
+2021 newsletter's screenshots, so our only English SSF answer rested on it.
+
+**Rule 3 was vindicated, against the planner's own argument.** The planner first cross-referenced
+the 16 refusals against the existing retrieval verdicts, found **7** had an `r`-marked chunk in
+the top 5, and argued on that basis for loosening rule 3. Reading the full chunks reversed it:
+**all 8 refusals judged are correct (`c`), 0 missed.** q15 is the clearest — its `r` chunk really
+is a section titled "Procedure of Obtaining Nepali Driving Licence", but for **foreign mission
+officials and their spouses**, by note verbale. Answering from it would have produced exactly the
+q13 defect. Rule 3 prevented an off-target answer. Recorded as a hypothesis the evidence killed.
+
+**Pass B: presence is not pairing.** Rule 4 proves a span is present; rule 5 only asks whether a
+number appears *somewhere* in a cited chunk, so a fee table satisfies it under any shuffle of its
+own values — verified live against the real `immigration.gov.np` chunk. Three rules now:
+**7a** span tightness (closes "$30 for 90 days", does **not** close the swap — a swapped claim
+asserts the same five numbers, so the span is equally tight), **7b** one pairing per claim (kills
+the swap), and **7c** ambiguous number reuse, which the reviewer found *after* 7a/7b shipped:
+`"30 days costs $30"` passed both and is false. Method worth keeping: the reviewer's proposed
+multiset fix was **tested and does not work** (claim and span are both `{30: 2}`), and two
+positional designs were rejected at planning for needing a constant fitted to one example. What
+worked was rejecting **by construction** — if a claim asserts the same number twice, label and
+value cannot be told apart, so abstain.
+
+**Pass C deleted a constant instead of tuning it.** 016b-2 carried "the span floor is a GUESS" as
+something to tune. All 13 real model spans measured: the shortest is **32 characters / 4 tokens**
+against a floor of 8, so **nothing had ever come within 24 characters of it** — the sample near
+the boundary was zero and tuning would have been fitting noise. Replaced by a structural rule
+(≥2 tokens, ≥1 carrying a letter or digit), which keeps the purpose and removes the cliff where
+`रू. ५००` was rejected while `रु. १०००` passed.
+
+**Pass D could not go where the carried note said.** The note proposed folding ब/व into `_norm`
+"as it already folds whitespace", but `_norm` calls `normalise_for_search`, which runs at **load
+time** to build `chunks.text_search`, with `chunks.text_search_tsv` a STORED generated column over
+it. Changing it would desynchronise **30,894 stored rows** and need a full reload, so the fold is
+local to `rag/answer.py`. Corpus evidence: `ब्यक्तिगत` 67 / `व्यक्तिगत` 971, `ब्यवसाय` 51 /
+`व्यवसाय` 1330, `बिदेश` 120 / `विदेश` 1869.
+
+**The measured cost, not presented as free.** Of the 11 served claims exactly **1** is now
+rejected — q14's, which was **correct**. The developer accepted that explicitly: the validator
+cannot verify a pairing, so abstaining is the safe direction. The other 10 are unaffected.
+
+> ### ⚠️ 017b's planned sweep rests on marks this step found unreliable
+>
+> The retrieval verdicts are wrong in **both** directions. q01's rank-1 chunk is marked `p` yet
+> produced five grounded claims that fully answer the question; q02, q10 and q15 are marked `r`
+> yet answer nothing. The cause is in those files' own provenance: they were judged from
+> **"title + office_name + up to 300 characters"**, and the relevant content often sits deeper.
+> **hit@5 = 9/20 is therefore an undercount of unknown size**, and 017b's `RRF_K` / `FUSE_FETCH`
+> sweep is scored against exactly these marks — so it would be fitting noise in both directions.
+> This is a stronger reason to wait for 017's 50+ questions than the sample-size argument already
+> recorded, and those questions must be judged from **full chunks**, not excerpts.
 
 ## 013a and 013b are FINISHED, 2026-10-20
 
@@ -1317,7 +1408,7 @@ target service for that site, on a host we never request.
 |---|---|---|
 | Setup (001–004) | 4 / 4 | — |
 | Crawling + processing (005–011) | 18 / 19 | 011c |
-| RAG (012–017e) | 6 / 12 | 016, 017, 017b, **017c, 017d, 017e (repairs, all before deploy)** |
+| RAG (012–017f) | 8 / 13 | 017, 017b, **017d, 017e, 017f (repairs, all before deploy)** |
 | Website (018–024) | 0 / 7 | all |
 | Phase 2 (025–032) | 0 / 8 | all |
 
@@ -1458,7 +1549,7 @@ learning note.
   - [x] `--dry-run` prints the plan and launches nothing; `--only` limits to named domains
   - [x] defaults to running **every** lane: with a smaller pool the unlucky lanes hold no slot and crawl nothing, and heaviest-first means those would be `moha` and `nepalpolice`
 
-### RAG — 4 / 7 done
+### RAG — 5 / 7 done
 - [x] 012 Chunking — the first consumer of **both** `dedup/plan.json` and `metadata/tags.json`. **Done 2026-10-19:** 49,392 chunks from all 17 sites ([note](learning/012-chunking.md))
   - [x] skip every record with `include_in_chunking: false`, and refuse to run if `counts.reasons` holds `ocr_missing`, `preeti_missing` or `route_unknown`
   - [x] strip each record's `strip_block_shas` by calling **`dedup.remove_lines`** — satisfied by reusing `metadata_run.authoritative_texts()` whole, which is the same call 010b measured language on, so 012 added no second implementation that could drift
@@ -1524,7 +1615,7 @@ learning note.
     - [x] the Devanagari guarantee is **mechanical**, not hoped for: all 10 single-variant questions match baseline exactly, and the JSON build raises if they ever do not
     - [ ] **carried to 017b:** the untested hypothesis that `keyword:0` (a Romanized query against a Devanagari corpus) is what costs `alias_hybrid` q02 — test by dropping it for non-Devanagari queries
     - [ ] **carried to 017b:** variants are near-duplicates, so agreement between them is weak evidence; any constant sweep must account for that
-- [ ] 016 Answer generation with Gemini — citations with crawl dates, and "I don't know" when retrieval is weak or sources conflict
+- [x] 016 Answer generation with Gemini — citations with crawl dates, and "I don't know" when retrieval is weak or sources conflict. **COMPLETE 2026-10-22** (016a-1, 016a-2, 016b-1, 016b-2, 016c)
   - [x] **016a-1 the query language classifier. Done 2026-10-21** ([note](learning/016a1-query-language.md)) — `rag/language.py`, 21/21 on the smoke labels, mutation-tested from both sides of the 0.5 threshold; **developer decision: `rn` is answered in Devanagari Nepali**
   - [x] **016a-2 the prompt, the JSON contract and the grounding validator. Done 2026-10-21** ([note](learning/016a2-answer-contract.md)) — `rag/answer.py` + `rag/prompts/answer_v1.md`, **entirely offline: zero live LLM calls**, so the step cost nothing against the free tier and every rule is unit-tested. 80 tests in `tests/test_answer.py`, suite **1765 passed / 1 skipped**, `ruff check` clean, **32 hand mutations across two rounds all caught**, review **APPROVE** with no must-fix. Contract: `{abstained, language, claims[{text, source_ids, span}], abstain_reason}`. Validator rules: keys/types; abstain-claims consistency; every `source_ids` entry exists (ids 0 and negative rejected); **span must be a substring of a CITED chunk**; **every number in the claim must appear in a cited chunk**; `language` must equal the code-decided label. Then **any problem means abstain** — serving a failed answer is never correct. Developer decision 2026-10-21: **spans + digits**, office-name grounding deferred to 016c
     - [x] **the abstain rule reads no score, and it is proven, not asserted.** `Hit.score` appears nowhere in `rag/answer.py`. A test forces every score to 0.0 then 1.0 and requires identical verdicts **and** identical problem lists; it is **non-vacuous** because the four verdicts are `[True, False, False, False]`. 014b's finding is why: q21 scored **0.5476**, *above* an answerable question's **0.5401**, so no threshold separates them — but a string check against cited text cannot be fooled that way
@@ -1577,7 +1668,20 @@ $125`). Planner ran `validate_grounding` against that real chunk and span: the t
       - [ ] **carried: `rag/answer.py`'s `_render_source` shows the model a full microsecond `crawl_date`.** Harmless (rendering takes the date from the live hits, and `rag/ask.py` now renders a plain day) but it is prompt noise. Note `Hit.crawl_date` is annotated `date` in `rag/search.py` and the database hands back a `datetime` — the annotation lies, and the fix was made at the rendering boundary rather than in the dataclass
       - [ ] **carried: `--mode alias` was never exercised live.** Offline-tested only; the flag path is unmeasured
       - [ ] **operational, not committed: `.env`'s `LLM_MODEL` moved from `gemini-flash-latest` to `gemini-flash-lite-latest`.** The former returned 503 "high demand" on 4 of 5 probe calls at a 46 s mean; the latter answered 5/5 at 722 ms. `gemini-2.5-flash` and `gemini-2.5-flash-lite` both MODEL_NOT_FOUND on this key. CLAUDE.md keeps the model name in `.env` alone, so nothing was committed
-  - [ ] **016c measure answer quality separately from retrieval** — gate: **zero ungrounded claims**. 016b-2 handed it a concrete agenda: the **misassembled-number** hole (a fee table's span grounds any pairing of its own numbers), whether prompt **rule 3** is too strict (4 of 21 refusals were partial-coverage), the **ब/व** normalisation question, and judging the 4 served answers claim by claim. Start from `eval/reports/016b-answers.jsonl`
+  - [x] **016c measure answer quality separately from retrieval. COMPLETE 2026-10-22** ([note](learning/016c-answer-quality.md)) — all six passes of 016b-2's agenda as ONE step at the developer's request, **offline end to end: zero LLM calls, and `answer_v1.md` untouched**, so 016b's report stays attributable to the same prompt version. Suite **1886 passed, 1 skipped**. Gate **passes: `u`=0** over the 11 served claims (`g`=7, `p`=2, **`x`=2**, `w`=0) — and the gate number alone was not enough, see below. New tooling: `eval/judge_answers.py` (`--worksheet` / `--template` / `--score`, database access injectable so tests need no Postgres) and the verdicts in `eval/verdicts/016c-claims.json`
+    - [x] **the finding of the step: a claim can be faithful to its chunk and still be the wrong answer.** q13's two claims quote Steps 9 and 10 verbatim, but that chunk addresses an **employer** while the question was a citizen asking how *they* register — it sends a citizen to a portal they cannot log into. Not `u` (the text is there) and `p` understated it, so a fifth code **`x`** was added and `--score` reports **"SHOULD NOT HAVE BEEN SERVED (u + x)"**. Neither 016a-2's validator nor the original scale can see question-against-answer; only reading could
+    - [x] **the misassembled-number hole is closed, in three rules.** **7a** span tightness (a span may not carry a number the claim does not assert) closes `$30 for 90 days` but **not** the swap; **7b** at most 2 distinct numbers per claim kills the swap; **7c** ambiguous number reuse, found by the reviewer *after* 7a/7b shipped, closes `"30 days costs $30"` — which passed both and is false. The reviewer's proposed multiset fix was **tested and does not work** (claim and span are both `{30: 2}`); two positional designs were rejected at planning for needing a constant fitted to one example. The fix rejects **by construction**: if a claim asserts the same number twice, label and value cannot be told apart, so abstain
+    - [x] **the span floor was DELETED, not tuned.** All 13 real model spans measured: shortest **32 chars / 4 tokens** against a floor of 8, so nothing had ever come within 24 characters and the sample near the boundary was **zero**. `MIN_SPAN_CHARS` is gone (a test pins its absence), replaced by a structural rule (≥2 tokens, ≥1 carrying a letter or digit), which kills the cliff where `रू. ५००` was rejected and `रु. १०००` passed
+    - [x] **ब/व folded in `rag/answer.py`'s `_norm` ONLY.** The carried note said to put it in `normalise_for_search`; that function runs at load time to build `chunks.text_search` with `text_search_tsv` a STORED generated column over it, so changing it would desynchronise **30,894 rows** and need a full reload. Corpus: `ब्यक्तिगत` 67 / `व्यक्तिगत` 971, `ब्यवसाय` 51 / `व्यवसाय` 1330, `बिदेश` 120 / `विदेश` 1869
+    - [x] **rule 3 stays (developer's decision), and the evidence vindicated it.** The planner cross-referenced the refusals, found 7 with an `r`-marked chunk in the top 5, and argued for loosening rule 3. Reading the full chunks reversed it: **all 8 refusals judged are `c` (correct), 0 missed.** q15's `r` chunk is a real "Procedure of Obtaining Nepali Driving Licence" — for **foreign mission officials and their spouses**; answering from it would have produced exactly the q13 defect. A planner hypothesis the evidence killed
+    - [x] **F: the report now records every retrieved hit**, not just cited ones, so a rejection is judgeable without re-running the model. `eval/reports/016b-answers.jsonl` was NOT backfilled and is unchanged — it is the record of a live run
+    - [x] **`eval/reports/016c-worksheet.md` is deliberately NOT committed** (gitignored). It carries the full text of every retrieved chunk, which includes q10's roster of individuals — **37 distinct passport numbers** alongside names and parents' names. Regenerate it locally with `--worksheet`; the verdicts in `eval/verdicts/016c-claims.json` are the durable artifact and carry no personal data. **This check also found the same data ALREADY COMMITTED in four older report files — see 017f**
+    - [ ] **carried: the measured cost is 1 of 11 served claims — q14's, which was CORRECT.** Accepted explicitly by the developer: the validator cannot verify a pairing, so abstaining is the safe direction. Not free, and not to be presented as free
+    - [ ] **carried: rule 7a's real false-abstain rate is unknown.** The reviewer suspects it rejects spans carrying list markers or section numbers (`१. आवेदन फारम`) the claim does not assert. Cost on the 11 served claims is **zero**, but Nepali government text is heavily numbered — watch the abstain rate in the next live run
+    - [ ] **carried: 8 of the 16 refusals are UNJUDGED and `--score` prints INCOMPLETE until they are not.** They were deliberately not inferred as `c` from the absence of an `r` mark, because this step is what proved those marks unreliable in both directions
+    - [ ] **carried: q03's refusal was right for the wrong reason.** Passport fees *are* in its retrieved chunks, abundantly — but as OCR with the table structure destroyed, so prompt rule 7 independently justifies abstaining. The model cited "multiple fees" instead. Relevant to 017d/017e triage: the customs tariff (q17) is the same shape
+    - [ ] **carried, process: this step touched ~8 code and test files against CLAUDE.md's ~5-file guideline**, a direct consequence of doing all six passes as one step rather than four. Recorded rather than hidden
+    - [ ] **the reviewer's teaching point, worth carrying past this step:** every number rule we have — 4, 5, 7a, 7b — compares **sets**, and sets forget both repetition and position. A guard against recombination must be tested against a deliberately false claim that *reuses a value*. That is the test nobody wrote, which is why 7c's hole survived a green suite and a passing acceptance table
   - [ ] built on plain `vector` retrieval, with `alias_vector` behind a flag (developer decision 2026-10-21): a 1-question gain must not become the default silently
 - [x] **017a Corpus cleanup. Done 2026-10-21** ([note](learning/017a-corpus-cleanup.md)) — out of sequence at the developer's request, and finally numbered: this file called for it four separate times without ever giving it a number, which is how a step quietly does not happen. 36,644 -> **31,397** chunks (-14.3%), 423.8 -> 368.2 MB, and **no measured retrieval gain** (hit@5 9/20, p@1 5/20, MRR 0.327, all identical; a floor, since 8 of 100 slots are unjudged). Concentration **worse**: 2 -> 4 single-document questions
   - [x] `annual_report` widened: English "progress report" phrasings, a filename rule requiring a YEAR (so `annual_fee_schedule.pdf` survives), more Nepali phrasings, and both vowel spellings of प्रगति after a **560-chunk** document escaped over one vowel while sitting in two of q01's five slots
@@ -1633,8 +1737,15 @@ $125`). Planner ran `validate_grounding` against that real chunk and span: the t
   - [ ] re-chunk, re-embed (the content-addressed cache makes only the changed documents cost anything), reload, and **verify the repaired text is readable before it is indexed** — an OCR pass that returns number soup must fail the step, not ship
   - [ ] the chunker must prefer the repaired record over the original, or a fixed document stays quarantined forever
 - [ ] **017e Triage the 102 damaged documents 017a dropped, then OCR the high-value subset. BEFORE 023.** 2,900 chunks left the index at the 10% damage cut, and 4,116 of 014b's 4,426 damaged chunks came from PDF **text layers**, so OCR can recover them in principle. **Not all 102**: CLAUDE.md says to OCR only high-value documents (forms, fee schedules, citizen charters), and 011g already built triage-before-OCR. So triage first against the keep-list, OCR that subset, and record what was deliberately left behind rather than letting it look like an oversight
+
+- [ ] **017f Get third-party PERSONAL DATA out of the index. BEFORE 023 (found by 016c, scheduled by the developer 2026-10-22).** 016c's judging of q10 turned up that its **rank-1** retrieved chunk is a roster of individuals — name, gender, passport number, father's name. Measured across the index: **277 chunks in 72 documents** carry a `PA#######` token and **240 of those carry three or more**, i.e. they are rosters, not prose that happens to mention a passport number. Why this is urgent rather than tidy-up: CLAUDE.md says **"never send personal data to the LLM, only the question and retrieved public chunks"** and cites Nepal's Individual Privacy Act, 2075 — and **the 016b live run already sent one of these chunks to Gemini's free tier**, a provider CLAUDE.md itself notes may use inputs to improve its models. Every `ask` can retrieve another
+  - [ ] **the same data is ALREADY IN COMMITTED GIT HISTORY, and `main` has been pushed.** Found 2026-10-22 while checking what 016c could safely commit: `eval/reports/015b-hybrid.json` (35 distinct passport numbers), `eval/reports/015c-alias.json` (35), `eval/reports/015c-alias.md` (9), `eval/reports/015b-hybrid.md` (7) — all present in `HEAD`. These are retrieval reports that store chunk excerpts, so they captured roster chunks as search results. Scrubbing them means **rewriting pushed history** (`git filter-repo` or BFG) and a **force-push**, which CLAUDE.md forbids without asking first — so this is the developer's decision, not the planner's. Until it is taken, treat the exposure as live
+  - [ ] the detector must be **wider than `PA#######`**: citizenship numbers, phone numbers, and name+date-of-birth rosters are the same hazard in different shapes. Size each pattern before deciding, the way 017c-1 sized raw Preeti
+  - [ ] a roster cannot answer a service question, so quarantining these costs **nothing** in retrieval quality — unlike 017a, there is no accuracy/coverage trade to weigh. 017a's 14% cut did not catch them, which is worth understanding: its test was damage, not content type
+  - [ ] expect the 017c lesson to apply — this step changes **what is in the index** rather than how it is searched, and three of 017c's four defects were in BOOKKEEPING, not logic, all passing a green suite. Check that the numbers add up
 - [ ] 017 Eval set (50+ real questions, including Romanized Nepali) + eval script, scoring retrieval separately from answer quality
 - [ ] **017b Retrieval tuning pass — SCHEDULED AFTER the site is visible (019–022) and BEFORE 023 deploy.** Deliberately not now: at 20 questions judged by one model, a 2-point change cannot be resolved, so tuning today would fit noise. Needs 017's 50+ questions first, and the corpus cleanup before that. Then, in one pass and on evidence: the `RRF_K` / `FUSE_FETCH` sweep (**chosen on one question split and confirmed on a held-out split**), the per-document cap 014b argued for, Devanagari→English alias expansion, dropping `keyword:0` for non-Devanagari queries, and whether alias expansion becomes the default (measure the hosted embedding cost first — **batching the variant embeddings into one call is the first thing to try**, since three serial calls on a free tier is the real objection)
+  - [ ] **016c found a second, stronger reason to wait: the marks this sweep would be scored against are unreliable in BOTH directions.** q01's rank-1 chunk is marked `p` yet produced five grounded claims that fully answer the question; q02, q10 and q15 are marked `r` yet answer nothing. Their own provenance says they were judged from **"title + office_name + up to 300 characters"**, and the relevant content often sits deeper. So **hit@5 = 9/20 is an undercount of unknown size**, and sweeping `RRF_K`/`FUSE_FETCH` against these marks would fit noise in both directions. 017's 50+ questions must be judged from **full chunks**, not excerpts, or 017b inherits the same problem at a larger sample size
 
 ### Website — 0 / 7 done
 - [ ] 018 FastAPI endpoints (search, ask, service, office) — JSON only

@@ -54,7 +54,9 @@ HITS = [
 ]
 
 
-def claim(text="सेवा शुल्क लाग्छ", ids=(1,), span="सेवा शुल्क रु. १००० लाग्छ"):
+# The default claim asserts the number its span contains: since 016c rule 7a a span may not
+# carry numbers the claim does not assert.
+def claim(text="सेवा शुल्क रु. १००० लाग्छ", ids=(1,), span="सेवा शुल्क रु. १००० लाग्छ"):
     return {"text": text, "source_ids": list(ids), "span": span}
 
 
@@ -177,20 +179,34 @@ def test_empty_span_fails():
     assert "span_too_short" in rules(check(good(claims=[claim(span="   ")])))
 
 
-@pytest.mark.parametrize("span", ["।", "प", "फा", "सेवा", "रु. १"])
+@pytest.mark.parametrize("span", ["।", "प", "फा", "सेवा"])
 def test_trivial_span_that_is_a_real_substring_is_rejected(span):
     # Each of these IS a substring of chunk 1, so before the floor they proved nothing yet passed.
     assert _norm_in_chunk(span)
     assert "span_too_short" in rules(check(good(claims=[claim(span=span)])))
 
 
-def test_span_floor_needs_both_tokens_and_characters():
-    # 2 tokens but only 5 characters; and 1 long token. Each fails one half of the floor.
-    assert "span_too_short" in rules(check(good(claims=[claim(span="रु. १")])))
+def test_span_floor_is_structural_not_a_character_count():
+    # 016c replaced MIN_SPAN_CHARS: 2+ tokens with at least one letter/digit is enough, however
+    # short in characters. "रु. १" (2 tokens, 5 chars) used to be rejected by the char cliff.
+    assert not hasattr(answer_mod, "MIN_SPAN_CHARS")
+    assert check(good(claims=[claim(text="रु. १", span="रु. १")]), [make_hit(1, "रु. १ लाग्छ")]) == []
+    assert check(good(claims=[claim(text="x", span="ab cd")]), [make_hit(1, "ab cd ef")]) == []
+    # The 7-char "रू. ५००" vs 8-char "रु. १०००" cliff is gone: both are judged the same way.
+    hits = [make_hit(1, "शुल्क रू. ५०० र रु. १००० हो")]
+    for text, span in [("रू. ५००", "रू. ५००"), ("रु. १०००", "रु. १०००")]:
+        assert check(good(claims=[claim(text=text, span=span)]), hits) == []
+
+
+def test_span_floor_still_needs_two_tokens():
+    # One long token is still one token: it is a single word, not evidence of a sentence.
     assert "span_too_short" in rules(check(good(claims=[claim(span="आवेदनफारमबुझाउनुपर्छ")])))
-    # Exactly at the floor passes: 2 tokens, 8 characters.
-    hits = [make_hit(1, "ab cdefg hij")]
-    assert check(good(claims=[claim(text="x", span="ab cdefg")]), hits) == []
+
+
+@pytest.mark.parametrize("span", ["। ।", "- -", "... ।", ", ."])
+def test_span_of_pure_punctuation_is_rejected_even_with_two_tokens(span):
+    hits = [make_hit(1, "क ख । । ग - - घ ... । ङ , . च")]
+    assert "span_too_short" in rules(check(good(claims=[claim(text="x", span=span)]), hits))
 
 
 def _norm_in_chunk(span):
@@ -233,7 +249,9 @@ def test_number_must_come_from_a_cited_chunk_not_any_chunk():
     # "2 प्रति" is in source 2 only; the claim cites source 1.
     ans = good(claims=[claim(text="फोटो 2 प्रति चाहिन्छ", ids=(1,))])
     assert "number_not_in_cited" in rules(check(ans))
-    ans = good(claims=[claim(text="फोटो 2 प्रति चाहिन्छ", ids=(1, 2))])
+    # Citing source 2 makes the number legitimate; the span must now come from it too (rule 7a
+    # would reject source 1's span, which carries 1000, a number this claim does not assert).
+    ans = good(claims=[claim(text="फोटो 2 प्रति चाहिन्छ", ids=(1, 2), span="फोटो २ प्रति र परिचयपत्र")])
     assert check(ans) == []
 
 
@@ -261,6 +279,122 @@ def test_lakh_grouped_number_still_detects_a_different_amount():
 
 def test_normalised_lakh_numbers_are_one_token():
     assert answer_mod._numbers("१,००,०००") == answer_mod._numbers("100000") == {"100000"}
+
+
+# ---------------------------------------------------------------- rule 7: pairing (016c pass B)
+
+# Real crawled text from https://immigration.gov.np/visa-information (chunk_index 1), copied
+# exactly: a fee table is the case rules 4 and 5 cannot judge, because it contains every number.
+VISA_TABLE_CHUNK = (
+    "If you obtained a visa from a Nepalese Diplomatic Mission, you must enter Nepal within six "
+    "months of the visa issue date. Your total stay is counted from the day you enter Nepal.\n"
+    "On-Arrival Visa Fees\n15 Days\n$30\nUSD\n30 Days\n$50\n90 Days\n$125\n"
+    "3-Step On-Arrival Process"
+)
+TABLE_SPAN = "15 Days\n$30\nUSD\n30 Days\n$50\n90 Days\n$125"
+VISA_HITS = [make_hit(1, VISA_TABLE_CHUNK)]
+
+
+def check_visa(text, span=TABLE_SPAN):
+    return check(good(claims=[claim(text=text, ids=(1,), span=span)]), VISA_HITS, "ne")
+
+
+def test_visa_fixture_table_is_inside_the_chunk():
+    assert answer_mod._norm(TABLE_SPAN) in answer_mod._norm(VISA_TABLE_CHUNK)
+
+
+def test_true_three_pairing_claim_is_now_rejected_as_unverifiable():
+    # Deliberate cost (developer, 2026-10-21): this claim is TRUE and used to be served (q14).
+    # Three numbers means several pairings this validator cannot verify, so it abstains.
+    got = rules(check_visa("$30 for 15 days, $50 for 30 days, and $125 for 90 days"))
+    assert "too_many_numbers" in got
+
+
+def test_swapped_table_claim_is_rejected():
+    assert rules(check_visa("$125 for 15 days, $50 for 30 days, and $30 for 90 days"))
+
+
+def test_wrong_pairing_of_two_real_numbers_is_rejected_by_span_tightness():
+    got = rules(check_visa("The tourist visa fee is $30 for 90 days"))
+    assert "span_has_unasserted_numbers" in got
+
+
+def test_invented_number_is_still_rejected():
+    assert "number_not_in_cited" in rules(check_visa("The tourist visa fee is $47 for 15 days"))
+
+
+def test_split_claim_with_tight_span_is_accepted():
+    assert check_visa("15 days costs $30", span="15 Days\n$30") == []
+
+
+def test_split_claim_with_wrong_value_is_rejected():
+    got = rules(check_visa("15 days costs $125", span="15 Days\n$30"))
+    assert "span_has_unasserted_numbers" in got
+
+
+def test_wrong_value_with_whole_table_span_is_rejected():
+    got = rules(check_visa("15 days costs $125"))
+    assert "span_has_unasserted_numbers" in got
+
+
+def test_two_numbers_in_one_claim_are_allowed():
+    # 3 or more distinct numbers are rejected, so at most 2 are allowed: one pairing is fine.
+    assert check_visa("15 days costs $30", span="15 Days\n$30") == []
+    assert "too_many_numbers" not in rules(check_visa("15 days costs $30"))
+
+
+def test_numbers_helper_does_not_double_count_a_repeat():
+    # Original intent, pinned on the helper: the SET of numbers has one 50, not two.
+    assert answer_mod._numbers("Fee 50 for 50 days") == {"50"}
+    assert answer_mod._number_list("Fee 50 for 50 days") == ["50", "50"]
+
+
+def test_repeating_a_number_in_a_claim_is_rejected_as_ambiguous():
+    hits = [make_hit(1, "Fee 50 for 50 days only")]
+    ans = good(claims=[claim(text="Fee 50 for 50 days", span="Fee 50 for 50 days")])
+    assert "ambiguous_number_reuse" in rules(check(ans, hits))
+
+
+def test_label_reused_as_value_is_rejected_rule_7c():
+    # The evasion: "30 days costs $30" has the same numbers as the span, yet the real table
+    # says 30 days costs $50 and 15 days costs $30.
+    got = rules(check_visa("30 days costs $30", span="$30\nUSD\n30 Days"))
+    assert "ambiguous_number_reuse" in got
+
+
+# ---------------------------------------------------------------- ब/व orthography (016c pass D)
+
+
+def test_ba_va_fold_lives_in_norm_not_in_the_shared_normaliser():
+    from rag.normalise import normalise_for_search
+
+    # Stored text_search rows were built without the fold; changing this would desync them.
+    assert normalise_for_search("ब्यक्तिगत") == "ब्यक्तिगत"
+    assert answer_mod._norm("ब्यक्तिगत") == answer_mod._norm("व्यक्तिगत")
+
+
+def test_span_with_standard_spelling_matches_chunk_with_variant_spelling():
+    hits = [make_hit(1, "ब्यक्तिगत विवरण रु. १०० बुझाउनुपर्छ")]
+    ans = good(claims=[claim(text="रु. 100", span="व्यक्तिगत विवरण रु. 100")])
+    assert check(ans, hits) == []
+
+
+def test_span_with_variant_spelling_matches_chunk_with_standard_spelling():
+    hits = [make_hit(1, "व्यक्तिगत विवरण रु. १०० बुझाउनुपर्छ")]
+    ans = good(claims=[claim(text="रु. 100", span="ब्यक्तिगत विवरण रु. 100")])
+    assert check(ans, hits) == []
+
+
+def test_ba_va_fold_does_not_weaken_the_number_rules():
+    hits = [make_hit(1, "ब्यक्तिगत विवरण रु. १०० बुझाउनुपर्छ")]
+    ans = good(claims=[claim(text="रु. 500", span="व्यक्तिगत विवरण रु. 100")])
+    assert {"number_not_in_cited", "span_has_unasserted_numbers"} <= rules(check(ans, hits))
+    assert answer_mod._numbers("बन १००") == answer_mod._numbers("वन 100") == {"100"}
+
+
+def test_ba_va_fold_is_deliberately_permissive():
+    # The documented trade-off: बन and वन ("forest") become the same string.
+    assert answer_mod._norm("बन") == answer_mod._norm("वन")
 
 
 # ---------------------------------------------------------------- rule 6: language
@@ -409,7 +543,7 @@ def test_example_spans_satisfy_the_span_floor():
     # An example that its own validator would reject would teach the model to fail.
     for text in ("वडा कार्यालयमा बुझाउनुपर्छ", "submitted at the ward office"):
         n = answer_mod._norm(text)
-        assert len(n.split()) >= answer_mod.MIN_SPAN_TOKENS and len(n) >= answer_mod.MIN_SPAN_CHARS
+        assert len(n.split()) >= answer_mod.MIN_SPAN_TOKENS and any(c.isalnum() for c in n)
 
 
 @pytest.mark.parametrize(

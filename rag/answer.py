@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -124,8 +125,22 @@ class Problem:
 def _norm(text: str) -> str:
     """Comparison form: NFC, joiners stripped, Devanagari digits -> ASCII (the shared
     rag.normalise function, so answers and sources are folded the way search folds them),
-    then runs of whitespace collapsed because chunks keep their line breaks."""
-    return " ".join(normalise_for_search(text).split())
+    then runs of whitespace collapsed because chunks keep their line breaks, then ब/व folded.
+
+    The ब/व fold lives HERE and not in rag.normalise on purpose: normalise_for_search builds
+    chunks.text_search at load time, and chunks.text_search_tsv is a STORED generated column
+    over it (db/migrations/004_text_search_tsv.sql). Changing that shared function would
+    desynchronise the stored rows from query-time normalisation until a full reload.
+
+    Why fold at all: government text mixes spellings of the same word (ब्यक्तिगत in 67 chunks,
+    व्यक्तिगत in 971). A model told to copy a span verbatim tends to "correct" the rare spelling,
+    and rule 4's exact substring test would then reject a legitimate span.
+
+    Trade-off, stated plainly: the fold makes matching MORE permissive. बन and वन ("forest")
+    become identical, so this moves safety in the loosening direction. It is accepted because both
+    spellings genuinely occur in the corpus for the same words. Rule 7a/7b and number checks
+    are unaffected: digits are not touched."""
+    return " ".join(normalise_for_search(text).split()).replace("ब", "व")
 
 
 # "1,000", "1,00,000" (Nepali lakh grouping) and "100000" are the same amount. A comma between
@@ -135,20 +150,30 @@ def _norm(text: str) -> str:
 # 510; that errs toward comparing a bigger number on both sides, never toward inventing a match.
 _THOUSANDS = re.compile(r"(?<=[0-9]),(?=[0-9]{2,3}(?![0-9]))")
 
-# Minimum evidence for rule 4. UNTUNED: there is no corpus of real model spans yet, so these
-# are a starting floor chosen to stop trivial spans, not a measured value; 016c is the first
-# chance to tune them against real Nepali spans. Why a floor at all: "।" (the danda that ends
-# nearly every Nepali sentence) or "रा" is a substring of almost any chunk, so without it a
-# claim with no numbers would be checked by nothing. False-abstain cost: a legitimately short
-# span such as a bare "रू. ५००" (2 tokens, 7 chars) is rejected.
+# Minimum evidence for rule 4 is STRUCTURAL, not a character count: at least MIN_SPAN_TOKENS
+# whitespace-separated tokens, and at least one token containing a letter or digit. Why a floor
+# at all: "।" (the danda that ends nearly every Nepali sentence) or pure punctuation is a
+# substring of almost any chunk, so without it a claim with no numbers would be checked by
+# nothing. There used to be a MIN_SPAN_CHARS = 8 as well; it was an untuned guess with an
+# arbitrary cliff ("रू. ५००", 7 chars, rejected; "रु. १०००", 8 chars, passed). 016c measured all
+# 13 real model spans from the 016b run: the shortest is 32 characters / 4 tokens, so nothing
+# real came within 24 characters of it. It was inert, so it was deleted rather than retuned.
 MIN_SPAN_TOKENS = 2
-MIN_SPAN_CHARS = 8
+# Rule 7b: a claim asserting this many distinct numbers pairs several of them (or relates them)
+# and this validator cannot check pairings, only presence. It is a structural limit (one
+# pairing per claim means at most two numbers), not a tuned threshold.
+MAX_CLAIM_NUMBERS = 2
 _NUMBER = re.compile(r"[0-9]+(?:\.[0-9]+)?")
+
+
+def _number_list(text: str) -> list[str]:
+    # Every number occurrence in order, repeats kept. Rule 7c needs the repeats.
+    return _NUMBER.findall(_THOUSANDS.sub("", _norm(text)))
 
 
 def _numbers(text: str) -> set[str]:
     # Whole tokens, compared as sets: "10" must not be "found" inside "1000".
-    return set(_NUMBER.findall(_THOUSANDS.sub("", _norm(text))))
+    return set(_number_list(text))
 
 
 def _is_int(value: Any) -> bool:
@@ -237,7 +262,8 @@ def validate_grounding(answer: Any, hits: Sequence[Hit], lang: QueryLanguage | s
         # Rule 4: the span must be inside a CITED chunk. Being in some other chunk does not
         # help: the claim would then point a citizen at a page that does not say it.
         span = _norm(claim["span"])
-        if len(span.split()) < MIN_SPAN_TOKENS or len(span) < MIN_SPAN_CHARS:
+        tokens = span.split()
+        if len(tokens) < MIN_SPAN_TOKENS or not any(c.isalnum() for t in tokens for c in t):
             problems.append(Problem("span_too_short", f"claim {i}: span is too short to prove anything"))
         elif not any(span in t for t in cited_text):
             problems.append(Problem("span_not_in_cited", f"claim {i}: span not found in cited sources"))
@@ -247,8 +273,28 @@ def validate_grounding(answer: Any, hits: Sequence[Hit], lang: QueryLanguage | s
         available: set[str] = set()
         for h in cited:
             available |= _numbers(h.text)
-        for number in sorted(_numbers(claim["text"]) - available):
+        claim_numbers = _numbers(claim["text"])
+        for number in sorted(claim_numbers - available):
             problems.append(Problem("number_not_in_cited", f"claim {i}: number {number} not in cited sources"))
+
+        # Rules 4 and 5 prove presence, not pairing: a fee table contains every number, so any
+        # shuffle of its values passes both. Two rules close that.
+        # Rule 7a, span tightness: the span may not carry a number the claim does not assert.
+        # That is all it proves. It does NOT prove the claim pairs its numbers the way the span
+        # does: if a claim reuses one number as both label and value ("30 days costs $30"),
+        # its numbers equal the span's whatever the pairing. Rule 7c covers that limit.
+        for number in sorted(_numbers(claim["span"]) - claim_numbers):
+            problems.append(Problem("span_has_unasserted_numbers", f"claim {i}: span contains number {number} the claim does not assert"))
+        # Rule 7b, one pairing per claim: 7a alone cannot stop a swapped table, because the
+        # swapped claim asserts the same numbers as the true one and so is equally "tight".
+        if len(claim_numbers) > MAX_CLAIM_NUMBERS:
+            problems.append(Problem("too_many_numbers", f"claim {i}: asserts {len(claim_numbers)} numbers; split into one pairing per claim"))
+        # Rule 7c, ambiguous number reuse: if the claim states the same number twice, the
+        # validator cannot tell which occurrence is the label and which the value, so the
+        # pairing is unverifiable. Needs no row structure, which the validator does not have.
+        counts = Counter(_number_list(claim["text"]))
+        for number in sorted(n for n, c in counts.items() if c > 1):
+            problems.append(Problem("ambiguous_number_reuse", f"claim {i}: number {number} is asserted more than once, so its pairing cannot be verified"))
     return problems
 
 

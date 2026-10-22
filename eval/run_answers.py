@@ -111,6 +111,10 @@ def run_one(q: dict, *, k: int, mode: str, target: str, provider, cache) -> dict
         latency_ms=res.latency_ms,
         claims=[{"text": c["text"], "source_ids": c["source_ids"], "span": c["span"]} for c in claims],
         sources=[source_dict(i, h) for i, h in cited_sources(res)],
+        # ALL k hits in retrieval rank order (source_id = rank). `sources` is empty for a rejected
+        # answer, so without this a rejection could not be judged without re-running the model
+        # (016c). A new key at the end: existing keys and their order are untouched.
+        retrieved=[source_dict(i, h) for i, h in enumerate(res.hits, start=1)],
     )
     # Only for a validation failure (non-empty problems); a clean model abstention would just
     # duplicate `reason`. This is model output about PUBLIC chunks for PUBLIC eval questions, so
