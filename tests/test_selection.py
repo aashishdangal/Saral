@@ -15,6 +15,7 @@ from rag.selection import (
     RULE_CLASS,
     RULE_CROSS_SITE,
     RULE_DAMAGE,
+    RULE_PERSONAL_DATA,
     RULE_RAW_PREETI,
     SKIP_CLASS_PATTERNS,
     VERDICT_DROP,
@@ -26,6 +27,7 @@ from rag.selection import (
     dedup_cross_site,
     document_damage,
     document_raw_preeti,
+    document_roster,
     has_service_signal,
     held_for_review,
     load_damage_verdicts,
@@ -562,3 +564,130 @@ def test_ocr_chunks_of_a_mixed_document_are_neither_counted_nor_dropped():
     above = select([*preeti_doc(url, hits=12, clean=3), *ocr], verdicts={})
     assert all(d.kept == d.chunk["is_ocr"] for d in above)
     assert sum(d.kept for d in above) == 20
+
+
+# --- Rule 5: third-party personal data (017f) ----------------------------------------------
+# Fake passport-shaped tokens: the pattern is PA + 7 digits, and these belong to nobody.
+ROSTER_URL = "https://a.gov.np/roster"
+PA_THREE = "PA0000001 PA0000002 PA0000003"
+
+
+def pd_chunk(text, idx=0, url=ROSTER_URL, **extra):
+    return chunk(url=url, h=url, idx=idx, text=text, **extra)
+
+
+def test_roster_chunk_with_three_distinct_tokens_is_dropped():
+    (d,) = select([pd_chunk(PA_THREE)], verdicts={})
+    assert d.kept is False and d.rule == RULE_PERSONAL_DATA
+
+
+def test_sibling_chunk_without_any_token_is_dropped_too():
+    """The by-URL point, and the test that matters most.
+
+    A different slice of a roster carries names and parents' names with no visible passport
+    number. It is the same hazard, so the unit is the document, not the matching chunk.
+    """
+    roster = pd_chunk(PA_THREE, idx=0)
+    sibling = pd_chunk("Name of applicant and father's name, no number here", idx=1)
+    other = pd_chunk("ordinary page", url="https://a.gov.np/other")
+    decisions = {d.chunk["chunk_index"]: d for d in select([roster, sibling], verdicts={})}
+    assert decisions[1].kept is False and decisions[1].rule == RULE_PERSONAL_DATA
+    # A document with no roster chunk is untouched.
+    assert select([other], verdicts={})[0].kept
+
+
+def test_document_with_two_distinct_tokens_is_kept():
+    """RECORDED DEVELOPER DECISION (2026-10-22), not an accident: the 8 documents carrying only
+    1-2 passport-shaped tokens and no roster chunk are deliberately NOT dropped. The 3-token
+    threshold is what spares them. Do not "fix" this by lowering MIN_ROSTER_TOKENS."""
+    decisions = select([pd_chunk("PA0000001 and PA0000002"), pd_chunk("PA0000009", idx=1)],
+                       verdicts={})
+    assert all(d.kept for d in decisions)
+
+
+def test_same_passport_number_three_times_is_not_a_roster():
+    """Distinct tokens, not occurrences: one person mentioned thrice is not a list."""
+    (d,) = select([pd_chunk("PA0000001 PA0000001 PA0000001")], verdicts={})
+    assert d.kept
+
+
+def test_tokens_split_across_chunks_do_not_add_up():
+    """The threshold is per chunk (a roster page holds many in one place), not per document."""
+    decisions = select([pd_chunk("PA0000001 PA0000002", idx=0), pd_chunk("PA0000003", idx=1)],
+                       verdicts={})
+    assert all(d.kept for d in decisions)
+
+
+def test_dob_and_pob_in_one_chunk_drops_the_document():
+    sanctions = pd_chunk("Name: X DOB: 1 Jan 1970 POB: Somewhere", url="https://a.gov.np/s", idx=0)
+    sibling = pd_chunk("more entries without markers", url="https://a.gov.np/s", idx=1)
+    decisions = select([sanctions, sibling], verdicts={})
+    assert [d.rule for d in decisions] == [RULE_PERSONAL_DATA] * 2
+
+
+def test_lowercase_dob_pob_does_not_match():
+    """Case-sensitivity is load-bearing: the loose variant over-matched ordinary prose."""
+    (d,) = select([pd_chunk("dob: 1970 pob: somewhere, a.k.a. someone")], verdicts={})
+    assert d.kept
+
+
+def test_dob_without_pob_does_not_match():
+    (d,) = select([pd_chunk("Name: X DOB: 1 Jan 1970")], verdicts={})
+    assert d.kept
+
+
+def test_personal_data_overrides_a_keep_damage_verdict():
+    """Like rule 4: a "keep" verdict is a ruling about damage, not about privacy."""
+    url = "https://a.gov.np/damaged-roster"
+    text = f"{damaged_text(20, 30)} {PA_THREE}"
+    decisions = select(
+        [pd_chunk(text, url=url, title="plain")],
+        verdicts={url: DamageVerdict(url, VERDICT_KEEP, "2026-10-21", "test")},
+    )
+    assert decisions[0].kept is False and decisions[0].rule == RULE_PERSONAL_DATA
+
+
+def test_personal_data_overrides_a_service_hold():
+    """The rule's comment claims it beats a hold too, so pin it: above the damage cut, no
+    verdict, and a service signal in the title, which rules 1-3 turn into held_for_review."""
+    text = f"{damaged_text(20, 30)} {PA_THREE}"
+    held_chunk = pd_chunk(text, title=SERVICE_TITLE)
+    # Precondition: without the roster tokens this would really be held, not just kept.
+    (before,) = select([pd_chunk(damaged_text(20, 30), title=SERVICE_TITLE)], verdicts={})
+    assert before.kept and before.held_for_review
+    (d,) = select([held_chunk], verdicts={})
+    assert d.kept is False and d.rule == RULE_PERSONAL_DATA
+    assert d.held_for_review is False
+
+
+def test_a_roster_does_not_take_unrelated_documents_with_it():
+    """Both documents go through ONE select() call. Selecting them separately would not catch a
+    bug that drops every chunk whenever any roster exists anywhere in the input, because each
+    call would see only its own document."""
+    other_url = "https://a.gov.np/ordinary"
+    roster = [pd_chunk(PA_THREE, idx=0), pd_chunk("names only", idx=1)]
+    ordinary = [pd_chunk(f"ordinary page {i}", idx=i, url=other_url) for i in range(3)]
+    decisions = select([*roster, *ordinary], verdicts={})
+    by_url = {}
+    for d in decisions:
+        by_url.setdefault(d.chunk["source_url"], []).append(d)
+    assert not any(d.kept for d in by_url[ROSTER_URL]) and len(by_url[ROSTER_URL]) == 2
+    assert all(d.kept for d in by_url[other_url]) and len(by_url[other_url]) == 3
+
+
+def test_a_longer_digit_run_still_matches_its_first_seven_digits():
+    """Pins a considered quirk, not a goal: PA\\d{7} has no trailing boundary, so the eight-digit
+    PA12345678 counts as the token PA1234567. Eight-digit numbers sharing their first seven
+    digits therefore collapse into ONE distinct token and are not a roster, while ones differing
+    within the first seven are distinct tokens as usual. The regex was left alone."""
+    assert document_roster([pd_chunk("PA12345678 PA12345679 PA12345670")]) == set()
+    assert document_roster([pd_chunk("PA11111118 PA22222228 PA33333338")]) == {ROSTER_URL}
+    (d,) = select([pd_chunk("PA12345678")], verdicts={})
+    assert d.kept
+
+
+def test_a_chunk_dropped_by_an_earlier_rule_keeps_that_reason():
+    # The title names a skip class, so rule 2 drops it first; per-rule counts only add up if
+    # each chunk has exactly one reason.
+    (d,) = select([pd_chunk(PA_THREE, title="Tender notice")], verdicts={})
+    assert d.kept is False and d.rule == RULE_CLASS

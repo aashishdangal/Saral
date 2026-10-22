@@ -39,6 +39,7 @@ from rag.selection import (
     RULE_CLASS,
     RULE_CROSS_SITE,
     RULE_DAMAGE,
+    RULE_PERSONAL_DATA,
     RULE_RAW_PREETI,
     Decision,
     held_for_review,
@@ -271,6 +272,10 @@ def _print_selection(total: int, decisions: list[Decision]) -> list[dict]:
     # 017c-2. Same reason it is printed even when zero: omitting it left the subtotals 413 short.
     raw_preeti = sum(1 for d in decisions if d.rule == RULE_RAW_PREETI)
     print(f"dropped, raw Preeti:       {raw_preeti}")
+    # 017f. Same omission a third time: rule 5 was first added to selection.py without a line
+    # here, and test_selection_report_subtotals_add_up_to_kept caught it. Every new rule needs one.
+    personal = sum(1 for d in decisions if d.rule == RULE_PERSONAL_DATA)
+    print(f"dropped, personal data:    {personal}")
     print(f"kept:                      {len(kept)}")
     print(f"tokens kept:               {sum(c.get('token_count') or 0 for c in kept)}")
     if review:

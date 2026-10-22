@@ -4,13 +4,14 @@ One data file is read: `damaged_reviewed.toml`, the developer's verdicts on dama
 (017a-2). Everything else here is pure logic over chunk dicts. `select()` takes a `verdicts`
 argument so a test never needs the file, and loading it is cached.
 
-Four independent rules, applied in this order (the order matters for the counts, because each
+Five independent rules, applied in this order (the order matters for the counts, because each
 rule is counted on what survives the one before it):
 
   1. `dedup_cross_site`  -- one canonical copy of a document that several sites publish.
   2. `classify_skip`     -- drop chunks whose title or URL slug names a skip-list class.
   3. `document_damage`   -- drop documents whose text layer is Preeti damage (step 017a).
   4. `document_raw_preeti` -- drop non-OCR documents that are unconverted Preeti (step 017c-2).
+  5. `document_personal_data` -- drop documents that are rosters or sanctions lists (step 017f).
 
 NOTHING IS DELETED. A dropped chunk stays in chunks.jsonl and can be embedded later by
 changing a rule here; this module only decides what goes into the (size-limited) hosted DB.
@@ -41,6 +42,7 @@ RULE_CROSS_SITE = "cross_site"
 RULE_CLASS = "class"
 RULE_DAMAGE = "damage"
 RULE_RAW_PREETI = "raw_preeti"
+RULE_PERSONAL_DATA = "personal_data"
 
 # --- Rule 2: skip-list classes ------------------------------------------------------------
 # CLAUDE.md's skip list names news, galleries, tenders, events and staff transfer notices;
@@ -85,7 +87,7 @@ class Decision:
 
     chunk: dict
     kept: bool
-    # RULE_CROSS_SITE, RULE_CLASS, RULE_DAMAGE or RULE_RAW_PREETI when dropped
+    # RULE_CROSS_SITE, RULE_CLASS, RULE_DAMAGE, RULE_RAW_PREETI or RULE_PERSONAL_DATA when dropped
     rule: str | None = None
     skip_class: str | None = None  # set only for RULE_CLASS
     # Kept, but only because a human has to look: the document is above DAMAGE_THRESHOLD and its
@@ -311,6 +313,59 @@ def is_dense_preeti(hits: int, lines: int) -> bool:
     return hits / lines >= RAW_PREETI_DENSE_SHARE
 
 
+# --- Rule 5: documents that publish third-party personal data (017f) ------------------------
+# The index is public and answers are shown to strangers, so a document that is a list of named
+# people (with passport numbers or dates of birth) must not be searchable at all. Two shapes were
+# measured in the corpus (2026-10-22): rosters carrying passport numbers, and sanctions lists.
+#
+# THE UNIT IS THE DOCUMENT, applied by source_url. Every chunk of a matching document goes, not
+# only the chunks that match the pattern: a different slice of the same roster carries names and
+# parents' names with no visible passport number, and is the same hazard. Judging chunk by chunk
+# would keep exactly those slices.
+#
+# Like rule 4 there is NO review escape hatch: a hold or a "keep" damage verdict is a ruling about
+# damage, not about privacy, so this rule overrides both.
+PASSPORT_TOKEN = re.compile(r"PA\d{7}")
+
+# 3 DISTINCT tokens in one chunk. Distinct, not a count: one passport number repeated three times
+# is a person mentioned thrice, not a list. DEVELOPER DECISION, 2026-10-22: the 8 documents that
+# carry only 1-2 tokens and have no roster chunk are deliberately NOT dropped; this threshold is
+# what spares them. Measured today: 64 documents are rosters.
+MIN_ROSTER_TOKENS = 3
+
+# Sanctions lists ("Date of birth / Place of birth" entries). The SHIPPED rule is `DOB:` AND
+# `POB:`, case-sensitive, both required. `a.k.a.` is NOT a marker this rule uses.
+# Measured 2026-10-22 on the 30,894-chunk index: this rule matched 36 chunks in 5 documents,
+# which reproduces the figure docs/PROGRESS.md already recorded.
+# A looser variant that ALSO accepted `a.k.a.` and matched case-insensitively hit 190 chunks in
+# 14 documents, over-matching ordinary prose that happens to contain "a.k.a." - that is why the
+# rule is case-sensitive and does not use it. Do not add re.IGNORECASE.
+SANCTIONS_MARKERS = ("DOB:", "POB:")
+
+
+def document_roster(chunks: list[dict]) -> set[str]:
+    """source_urls where ANY single chunk holds MIN_ROSTER_TOKENS or more distinct passport numbers."""
+    return {
+        c["source_url"]
+        for c in chunks
+        if len(set(PASSPORT_TOKEN.findall(c.get("text") or ""))) >= MIN_ROSTER_TOKENS
+    }
+
+
+def document_sanctions(chunks: list[dict]) -> set[str]:
+    """source_urls where ANY single chunk contains both `DOB:` and `POB:` (case-sensitive)."""
+    return {
+        c["source_url"]
+        for c in chunks
+        if all(marker in (c.get("text") or "") for marker in SANCTIONS_MARKERS)
+    }
+
+
+def document_personal_data(chunks: list[dict]) -> set[str]:
+    """source_urls of every document that rule 5 removes whole (rosters and sanctions lists)."""
+    return document_roster(chunks) | document_sanctions(chunks)
+
+
 def has_service_signal(chunk: dict) -> bool:
     """Does this chunk's title or decoded URL slug name service content?"""
     haystack = f"{chunk.get('title') or ''}\n{decoded_slug(chunk.get('source_url') or '')}"
@@ -391,7 +446,7 @@ def load_damage_verdicts(path: str | None = None) -> dict[str, DamageVerdict]:
 def select(
     chunks: list[dict], *, verdicts: dict[str, DamageVerdict] | None = None
 ) -> list[Decision]:
-    """Apply all four rules. One Decision per input chunk, cross-site drops first, then the rest
+    """Apply all five rules. One Decision per input chunk, cross-site drops first, then the rest
     in input order, so counts can be audited by rule and class.
 
     The damage share is computed over the chunks that survive rule 2, not over every chunk.
@@ -457,7 +512,18 @@ def select(
         ):
             d = Decision(d.chunk, False, RULE_RAW_PREETI)
         out.append(d)
-    return out
+
+    # Rule 5 is the last pass, by source_url, over what rules 1-4 kept. The detectors read only
+    # surviving chunks (as rule 4 does), and every surviving chunk of a matching document goes,
+    # including siblings with no pattern of their own. Overrides a hold or "keep" verdict; chunks
+    # already dropped keep their original reason.
+    personal_docs = document_personal_data([d.chunk for d in out if d.kept])
+    return [
+        Decision(d.chunk, False, RULE_PERSONAL_DATA)
+        if d.kept and d.chunk["source_url"] in personal_docs
+        else d
+        for d in out
+    ]
 
 
 def reocr_queue(decisions: list[Decision]) -> list[dict]:
