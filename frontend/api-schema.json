@@ -1,0 +1,410 @@
+{
+  "$defs": {
+    "AskRequest": {
+      "properties": {
+        "k": {
+          "default": 5,
+          "title": "K",
+          "type": "integer"
+        },
+        "mode": {
+          "default": "vector",
+          "title": "Mode",
+          "type": "string"
+        },
+        "question": {
+          "maxLength": 2000,
+          "title": "Question",
+          "type": "string"
+        }
+      },
+      "required": [
+        "question"
+      ],
+      "title": "AskRequest",
+      "type": "object"
+    },
+    "AskResponse": {
+      "description": "Built field by field from AskResult. Deliberately absent: raw_text (a rejected model reply\nmust never reach a citizen), problems (diagnostic, can quote model output), model and\nlatency_ms (describe our setup, not the citizen's answer).",
+      "properties": {
+        "claims": {
+          "items": {
+            "$ref": "#/$defs/Claim"
+          },
+          "title": "Claims",
+          "type": "array"
+        },
+        "from_cache": {
+          "title": "From Cache",
+          "type": "boolean"
+        },
+        "help_links": {
+          "items": {
+            "$ref": "#/$defs/Source"
+          },
+          "title": "Help Links",
+          "type": "array"
+        },
+        "lang": {
+          "title": "Lang",
+          "type": "string"
+        },
+        "question": {
+          "title": "Question",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/Source"
+          },
+          "title": "Sources",
+          "type": "array"
+        },
+        "status": {
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "question",
+        "lang",
+        "status",
+        "from_cache",
+        "reason",
+        "claims",
+        "sources",
+        "help_links"
+      ],
+      "title": "AskResponse",
+      "type": "object"
+    },
+    "AskUnavailable": {
+      "description": "429 body. Same `detail` key as ErrorResponse so clients handle every error one way.",
+      "properties": {
+        "detail": {
+          "title": "Detail",
+          "type": "string"
+        },
+        "help_links": {
+          "items": {
+            "$ref": "#/$defs/Source"
+          },
+          "title": "Help Links",
+          "type": "array"
+        },
+        "retry_after_seconds": {
+          "title": "Retry After Seconds",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "detail",
+        "retry_after_seconds",
+        "help_links"
+      ],
+      "title": "AskUnavailable",
+      "type": "object"
+    },
+    "Claim": {
+      "properties": {
+        "source_ids": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Source Ids",
+          "type": "array"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "source_ids"
+      ],
+      "title": "Claim",
+      "type": "object"
+    },
+    "ErrorResponse": {
+      "description": "Every non-2xx body we produce ourselves: a short, safe, human message and nothing else.",
+      "properties": {
+        "detail": {
+          "title": "Detail",
+          "type": "string"
+        }
+      },
+      "required": [
+        "detail"
+      ],
+      "title": "ErrorResponse",
+      "type": "object"
+    },
+    "HealthResponse": {
+      "properties": {
+        "chunks": {
+          "title": "Chunks",
+          "type": "integer"
+        },
+        "database": {
+          "title": "Database",
+          "type": "string"
+        },
+        "documents": {
+          "title": "Documents",
+          "type": "integer"
+        },
+        "status": {
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "database",
+        "documents",
+        "chunks"
+      ],
+      "title": "HealthResponse",
+      "type": "object"
+    },
+    "SearchHit": {
+      "description": "One ranked chunk. Deliberately omits Hit.token_count: an internal number a reader or the\nfrontend has no use for. Adding or dropping a field here is a wire change, so a test pins it.",
+      "properties": {
+        "chunk_id": {
+          "title": "Chunk Id",
+          "type": "integer"
+        },
+        "chunk_index": {
+          "title": "Chunk Index",
+          "type": "integer"
+        },
+        "citation_urls": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Citation Urls"
+        },
+        "crawl_date": {
+          "title": "Crawl Date",
+          "type": "string"
+        },
+        "document_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Document Type"
+        },
+        "is_ocr": {
+          "title": "Is Ocr",
+          "type": "boolean"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Language"
+        },
+        "office_name": {
+          "title": "Office Name",
+          "type": "string"
+        },
+        "office_name_en": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Office Name En"
+        },
+        "score": {
+          "title": "Score",
+          "type": "number"
+        },
+        "source_url": {
+          "title": "Source Url",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Title"
+        }
+      },
+      "required": [
+        "chunk_id",
+        "score",
+        "text",
+        "source_url",
+        "citation_urls",
+        "crawl_date",
+        "office_name",
+        "office_name_en",
+        "title",
+        "document_type",
+        "is_ocr",
+        "language",
+        "chunk_index"
+      ],
+      "title": "SearchHit",
+      "type": "object"
+    },
+    "SearchResponse": {
+      "properties": {
+        "hits": {
+          "items": {
+            "$ref": "#/$defs/SearchHit"
+          },
+          "title": "Hits",
+          "type": "array"
+        },
+        "k": {
+          "title": "K",
+          "type": "integer"
+        },
+        "mode": {
+          "title": "Mode",
+          "type": "string"
+        },
+        "query": {
+          "title": "Query",
+          "type": "string"
+        }
+      },
+      "required": [
+        "query",
+        "mode",
+        "k",
+        "hits"
+      ],
+      "title": "SearchResponse",
+      "type": "object"
+    },
+    "Source": {
+      "description": "A page the answer cites, or (for a non-answer) a page that may help. Chunk text is left\nout: it is bulky and already public at source_url.",
+      "properties": {
+        "chunk_index": {
+          "title": "Chunk Index",
+          "type": "integer"
+        },
+        "crawl_date": {
+          "title": "Crawl Date",
+          "type": "string"
+        },
+        "office_name": {
+          "title": "Office Name",
+          "type": "string"
+        },
+        "source_id": {
+          "title": "Source Id",
+          "type": "integer"
+        },
+        "source_url": {
+          "title": "Source Url",
+          "type": "string"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Title"
+        }
+      },
+      "required": [
+        "source_id",
+        "source_url",
+        "office_name",
+        "title",
+        "chunk_index",
+        "crawl_date"
+      ],
+      "title": "Source",
+      "type": "object"
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "description": "Generated from api/models.py by frontend/scripts/export_api_schema.py. Do not edit.",
+  "properties": {
+    "AskRequest": {
+      "$ref": "#/$defs/AskRequest"
+    },
+    "AskResponse": {
+      "$ref": "#/$defs/AskResponse"
+    },
+    "AskUnavailable": {
+      "$ref": "#/$defs/AskUnavailable"
+    },
+    "Claim": {
+      "$ref": "#/$defs/Claim"
+    },
+    "ErrorResponse": {
+      "$ref": "#/$defs/ErrorResponse"
+    },
+    "HealthResponse": {
+      "$ref": "#/$defs/HealthResponse"
+    },
+    "SearchHit": {
+      "$ref": "#/$defs/SearchHit"
+    },
+    "SearchResponse": {
+      "$ref": "#/$defs/SearchResponse"
+    },
+    "Source": {
+      "$ref": "#/$defs/Source"
+    }
+  },
+  "required": [
+    "HealthResponse",
+    "ErrorResponse",
+    "SearchHit",
+    "SearchResponse",
+    "AskRequest",
+    "Source",
+    "Claim",
+    "AskResponse",
+    "AskUnavailable"
+  ],
+  "title": "SaralApi",
+  "type": "object"
+}
