@@ -90,10 +90,42 @@ scheduled step (**017b**) that runs after the site is visible and **before 023 d
 will be a 50+ question eval set that can actually resolve a 2-point change. Phase 3 (753 local levels + 77 DAOs) is out of
 scope this month by decision, not by oversight.
 
-## 017f: the INDEX half is FINISHED, 2026-10-22 — the history half is not
+## 017f is FINISHED, 2026-10-22 — index and git history both
 
 **Scope:** done as ONE step at the developer's request, exceeding CLAUDE.md's ~5 file / ~200 line
 guidance, as 016c also did. [Learning note](learning/017f-personal-data.md).
+
+**The history half is done too (2026-10-22, developer's explicit go-ahead).** `git filter-repo
+--invert-paths` over the four report paths removed **every historical version** of
+`eval/reports/015b-hybrid.{json,md}` and `015c-alias.{json,md}`, then `git push --force origin main`
+(`0aec66f` -> `fc501b2`, all SHAs from `c4a4aec` onward rewritten). Verified by cloning the remote
+fresh: the four paths appear in **no** commit, the only `PA#######` tokens left in any blob are the
+11 synthetic test fixtures, and there are **no** `Passport no:` / `National identification no:` /
+`a.k.a.:` hits anywhere. Path-scoped, never pattern-scoped: a `PA\d{7}` sweep would have scrubbed
+numbers while leaving names, and would have rewritten the synthetic fixtures in
+`tests/test_redact_reports.py` across all of history. Backups outside the repo: a mirror clone at
+`E:\Projects\_saral_mirror_prerewrite_20261022.git` and `saral-all-refs.bundle`. **The developer is
+filing a GitHub Support request to garbage-collect the unreachable objects** — a force-push only
+unlinks them; they stay fetchable by SHA until GitHub's own collection runs.
+
+> ### ⚠️ The four reports were NOT restored, because the redaction was too narrow
+>
+> The plan was to re-commit the redacted copies after the rewrite. Checking them first showed that
+> **`scripts/redact_reports.py` had missed the sanctions documents entirely.** It redacts by ROSTER
+> membership — the 64 documents with 3+ `PA#######` tokens — so the **5 UN sanctions documents were
+> never in its set**, and their excerpts survived intact: names, aliases, nationalities, dates and
+> **passport numbers in a different format** (a `Passport no:` label followed by nine digits) that
+> `PA\d{7}` cannot see. 50 records in `015b-hybrid.json` alone referenced a rule-5 document.
+> **"0 `PA#######` tokens" was never the same claim as "no personal data"**, and 017f's own
+> working-tree redaction (`d7d13a6`) rested on exactly that conflation. The four files are therefore
+> **deleted outright** rather than restored. They are regenerable eval reports, not source.
+>
+> - [ ] **carried: `scripts/redact_reports.py` still redacts by roster membership only.** Before it
+>   is used again it must take the full rule-5 document set (roster + sanctions, 69 documents) and
+>   match more than one passport format. Until then its output must not be treated as clean.
+> - [x] **`eval/reports/016c-worksheet.md` deleted 2026-10-22** (developer's call). Gitignored and
+>   never committed, so never exposed; it held the full roster text with 37 passport numbers. It was
+>   the ONLY file on disk still containing a rule-5 document URL. Regenerable with `--worksheet`.
 
 **What shipped.** Rule 5, `personal_data`, in `rag/selection.py`, applied after rule 4 and keyed on
 `source_url`: a **roster** is a document any of whose chunks carries **3 or more DISTINCT
@@ -1809,9 +1841,9 @@ $125`). Planner ran `validate_grounding` against that real chunk and span: the t
   - [ ] the chunker must prefer the repaired record over the original, or a fixed document stays quarantined forever
 - [ ] **017e Triage the 102 damaged documents 017a dropped, then OCR the high-value subset. BEFORE 023.** 2,900 chunks left the index at the 10% damage cut, and 4,116 of 014b's 4,426 damaged chunks came from PDF **text layers**, so OCR can recover them in principle. **Not all 102**: CLAUDE.md says to OCR only high-value documents (forms, fee schedules, citizen charters), and 011g already built triage-before-OCR. So triage first against the keep-list, OCR that subset, and record what was deliberately left behind rather than letting it look like an oversight
 
-- [ ] **017f Get third-party PERSONAL DATA out of the index. BEFORE 023 (found by 016c, scheduled by the developer 2026-10-22).** **INDEX HALF DONE 2026-10-22** — rule 5 shipped, 69 documents / 443 chunks quarantined, index 30,894 -> 30,451, 0 rosters left, zero retrieval cost ([note](learning/017f-personal-data.md)). **The git-history half is NOT done and the exposure on GitHub is still live.** 016c's judging of q10 turned up that its **rank-1** retrieved chunk is a roster of individuals — name, gender, passport number, father's name. Measured across the index: **277 chunks in 72 documents** carry a `PA#######` token and **240 of those carry three or more**, i.e. they are rosters, not prose that happens to mention a passport number. Why this is urgent rather than tidy-up: CLAUDE.md says **"never send personal data to the LLM, only the question and retrieved public chunks"** and cites Nepal's Individual Privacy Act, 2075 — and **the 016b live run already sent one of these chunks to Gemini's free tier**, a provider CLAUDE.md itself notes may use inputs to improve its models. Every `ask` can retrieve another
-  - [ ] **the same data is ALREADY IN COMMITTED GIT HISTORY, and `main` has been pushed.** Found 2026-10-22 while checking what 016c could safely commit: `eval/reports/015b-hybrid.json` (35 distinct passport numbers), `eval/reports/015c-alias.json` (35), `eval/reports/015c-alias.md` (9), `eval/reports/015b-hybrid.md` (7) — all present in `HEAD`. These are retrieval reports that store chunk excerpts, so they captured roster chunks as search results. Scrubbing them means **rewriting pushed history** (`git filter-repo` or BFG) and a **force-push**, which CLAUDE.md forbids without asking first — so this is the developer's decision, not the planner's. Until it is taken, treat the exposure as live
-  - [x] **the working-tree reports are redacted (2026-10-22), history is NOT.** `scripts/redact_reports.py` finds roster documents from the database (≥3 `PA#######` tokens in one chunk → 64 documents) and redacts report excerpts **by source_url membership**, not by pattern match, because a different slice of the same roster document is the same hazard with names but no visible passport number. 39 + 36 excerpts in the two JSON reports, 3 + 4 lines in the two Markdown ones, **0 `PA#######` tokens left in any tracked file**, and `eval.score` output byte-identical before and after — which is the proof it touched only fields nothing reads
+- [x] **017f Get third-party PERSONAL DATA out of the index. DONE 2026-10-22 (found by 016c, scheduled and decided by the developer 2026-10-22).** Rule 5 shipped, 69 documents / 443 chunks quarantined, index 30,894 -> 30,451, 0 rosters left, zero retrieval cost ([note](learning/017f-personal-data.md)). **The git history was rewritten and force-pushed the same day (`0aec66f` -> `fc501b2`), verified clean against a fresh clone of the remote.** 016c's judging of q10 turned up that its **rank-1** retrieved chunk is a roster of individuals — name, gender, passport number, father's name. Measured across the index: **277 chunks in 72 documents** carry a `PA#######` token and **240 of those carry three or more**, i.e. they are rosters, not prose that happens to mention a passport number. Why this is urgent rather than tidy-up: CLAUDE.md says **"never send personal data to the LLM, only the question and retrieved public chunks"** and cites Nepal's Individual Privacy Act, 2075 — and **the 016b live run already sent one of these chunks to Gemini's free tier**, a provider CLAUDE.md itself notes may use inputs to improve its models. Every `ask` can retrieve another
+  - [x] **DONE 2026-10-22. The same data WAS in committed git history, and `main` had been pushed.** Found 2026-10-22 while checking what 016c could safely commit: `eval/reports/015b-hybrid.json` (35 distinct passport numbers), `eval/reports/015c-alias.json` (35), `eval/reports/015c-alias.md` (9), `eval/reports/015b-hybrid.md` (7) — all present in `HEAD`. These are retrieval reports that store chunk excerpts, so they captured roster chunks as search results. Scrubbing them means **rewriting pushed history** (`git filter-repo` or BFG) and a **force-push**, which CLAUDE.md forbids without asking first — so this is the developer's decision, not the planner's. Until it is taken, treat the exposure as live
+  - [x] **the working-tree reports are redacted (2026-10-22), history is NOT.** `scripts/redact_reports.py` finds roster documents from the database (≥3 `PA#######` tokens in one chunk → 64 documents) and redacts report excerpts **by source_url membership**, not by pattern match, because a different slice of the same roster document is the same hazard with names but no visible passport number. 39 + 36 excerpts in the two JSON reports, 3 + 4 lines in the two Markdown ones, **0 `PA#######` tokens left in any tracked file**, and `eval.score` output byte-identical before and after — which is the proof it touched only fields nothing reads. **CORRECTED 2026-10-22: that redaction was NOT sufficient.** It matched roster documents only, so the 5 UN sanctions documents were never in its set and their excerpts survived with names, aliases and nine-digit `Passport no:` values the `PA#######` pattern cannot see. The four reports were deleted outright rather than restored after the history rewrite — see the 017f section above
   - [x] **the detector was too narrow, proven twice while building it — the two sized cases are now settled, the unsized ones are carried:**
     - [x] **DONE 2026-10-22. UN sanctions lists: 36 chunks across 5 MoHA documents** carry `DOB:` + `POB:` + `a.k.a.` — named individuals with dates and places of birth and aliases, and **no `PA#######` token at all**, so the roster detector cannot see them. Found only because a wider grep caught one in `015b-hybrid.json`. These are deliberately-published lists, so the privacy calculus differs from a citizen roster — but they are still named individuals, and they cannot answer a service question, so the "cannot answer anything" rule retires them regardless
     - [x] **DECIDED 2026-10-22: KEPT, developer's call against the planner's recommendation. 8 documents carry 1–2 `PA#######` tokens** and so have no "roster" chunk; they were left out of the by-URL redaction. One or two passport numbers can still be one real person's record. Decide them individually
