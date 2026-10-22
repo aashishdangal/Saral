@@ -24,14 +24,18 @@ Each step links to its learning note. The planner updates this file at the end o
 > 36,644 chunks (308.6 MB). **Reloaded by 017a on 2026-10-21: 8,515 documents / 31,397 chunks,
 > 368.2 MB** (423.8 MB before the cleanup).
 
-**Phase 1: 27 of 38 steps done** (26→27 because **016 is now COMPLETE**; 37→38 for the new
-**017f**, the privacy step 016c turned up). **BOOKKEEPING WARNING, for the developer:** this
-headline and the area table below have never agreed — the table sums to 42 steps, and its "done"
-column to 28, against this line's 38/27. Neither number was recomputed here; one of them is
-wrong and the discrepancy predates this step. 017c's lesson was that three of its four defects
-were in bookkeeping, so this is flagged rather than quietly "fixed".
+**Phase 1: 27 of 37 steps done** (26→27 because **016 is now COMPLETE**).
 
-**Step 015 is COMPLETE as of 2026-10-20 — all six sub-steps
+> **The two step counts on this page measure different things — recounted and reconciled
+> 2026-10-22, having looked contradictory for weeks.** This headline counts the **main numbered
+> steps only**, summing the four section headers below: Setup 4/4 + Crawling and processing 18/19
+> + RAG 5/7 + Website 0/7 = **27 of 37**. The RAG "/7" is 012, 013, 014, 015, 016, 017, 017b.
+> The area table further down **also counts the repair sub-steps** (017a, 017a-2, 017c, 017d,
+> 017e, 017f), which is why it reads **30 of 43**. Both are right; neither was ever labelled, so
+> adding a repair step moved one number and not the other and looked like an arithmetic bug.
+> **A new repair step does not change this headline's denominator** — 017f did not take it to 38.
+
+Step 015 is COMPLETE as of 2026-10-20 — all six sub-steps
 (015a keyword search, 015b-1 ranking cost, 015b-2 RRF fusion, 015b-3 the measurement, 015c-1 the
 alias table, 015c-2 the alias measurement). Retrieval now works and has been measured honestly.
 **016 is in progress:** 016a-1 (the query language classifier) is done as of 2026-10-21. The corpus
@@ -60,7 +64,7 @@ why a fifth verdict code exists. The step's two holes are closed (number pairing
 span floor) and its deepest finding is one no automated rule we have can see: **a claim can be
 faithful to its chunk and still be the wrong answer.** It also turned up a **privacy exposure
 that is now step 017f** and a **measurement problem that undercuts 017b**. Next is 017's 50+
-question eval set, then the website. Phase 2: 0 of 8.**
+question eval set, then the website. Phase 2: 0 of 8.
 
 **The repair work is scheduled, not optional (developer's call, 2026-10-21).** 017a and 017a-2
 took 5,337 chunks out of the index because their text cannot answer anything; some of that is
@@ -1412,6 +1416,11 @@ target service for that site, on a host we never request.
 | Website (018–024) | 0 / 7 | all |
 | Phase 2 (025–032) | 0 / 8 | all |
 
+**This table counts repair sub-steps; the Phase 1 headline at the top does not.** Phase 1 here is
+**30 of 43** (4+18+8+0 of 4+19+13+7), against **27 of 37** at the top, which counts main numbered
+steps only. Both are right — see the note under that headline. Adding a repair step such as 017f
+moves this table and leaves the headline alone.
+
 **No site is processed end to end any more.** `nepalpassport.gov.np` had been (119 records, 118
 cleared for chunking and tagged, 5,878,631 characters reduced to 371,312 after dedup) — that output
 was in `data/processed` and is gone.
@@ -1740,7 +1749,11 @@ $125`). Planner ran `validate_grounding` against that real chunk and span: the t
 
 - [ ] **017f Get third-party PERSONAL DATA out of the index. BEFORE 023 (found by 016c, scheduled by the developer 2026-10-22).** 016c's judging of q10 turned up that its **rank-1** retrieved chunk is a roster of individuals — name, gender, passport number, father's name. Measured across the index: **277 chunks in 72 documents** carry a `PA#######` token and **240 of those carry three or more**, i.e. they are rosters, not prose that happens to mention a passport number. Why this is urgent rather than tidy-up: CLAUDE.md says **"never send personal data to the LLM, only the question and retrieved public chunks"** and cites Nepal's Individual Privacy Act, 2075 — and **the 016b live run already sent one of these chunks to Gemini's free tier**, a provider CLAUDE.md itself notes may use inputs to improve its models. Every `ask` can retrieve another
   - [ ] **the same data is ALREADY IN COMMITTED GIT HISTORY, and `main` has been pushed.** Found 2026-10-22 while checking what 016c could safely commit: `eval/reports/015b-hybrid.json` (35 distinct passport numbers), `eval/reports/015c-alias.json` (35), `eval/reports/015c-alias.md` (9), `eval/reports/015b-hybrid.md` (7) — all present in `HEAD`. These are retrieval reports that store chunk excerpts, so they captured roster chunks as search results. Scrubbing them means **rewriting pushed history** (`git filter-repo` or BFG) and a **force-push**, which CLAUDE.md forbids without asking first — so this is the developer's decision, not the planner's. Until it is taken, treat the exposure as live
-  - [ ] the detector must be **wider than `PA#######`**: citizenship numbers, phone numbers, and name+date-of-birth rosters are the same hazard in different shapes. Size each pattern before deciding, the way 017c-1 sized raw Preeti
+  - [x] **the working-tree reports are redacted (2026-10-22), history is NOT.** `scripts/redact_reports.py` finds roster documents from the database (≥3 `PA#######` tokens in one chunk → 64 documents) and redacts report excerpts **by source_url membership**, not by pattern match, because a different slice of the same roster document is the same hazard with names but no visible passport number. 39 + 36 excerpts in the two JSON reports, 3 + 4 lines in the two Markdown ones, **0 `PA#######` tokens left in any tracked file**, and `eval.score` output byte-identical before and after — which is the proof it touched only fields nothing reads
+  - [ ] **the detector is still too narrow, proven twice while building it:**
+    - [ ] **UN sanctions lists: 36 chunks across 5 MoHA documents** carry `DOB:` + `POB:` + `a.k.a.` — named individuals with dates and places of birth and aliases, and **no `PA#######` token at all**, so the roster detector cannot see them. Found only because a wider grep caught one in `015b-hybrid.json`. These are deliberately-published lists, so the privacy calculus differs from a citizen roster — but they are still named individuals, and they cannot answer a service question, so the "cannot answer anything" rule retires them regardless
+    - [ ] **8 documents carry 1–2 `PA#######` tokens** and so have no "roster" chunk; they were left out of the by-URL redaction. One or two passport numbers can still be one real person's record. Decide them individually
+    - [ ] still unsized: citizenship numbers, phone numbers, and name+date-of-birth tables without the `DOB:` marker. Size each pattern before deciding, the way 017c-1 sized raw Preeti
   - [ ] a roster cannot answer a service question, so quarantining these costs **nothing** in retrieval quality — unlike 017a, there is no accuracy/coverage trade to weigh. 017a's 14% cut did not catch them, which is worth understanding: its test was damage, not content type
   - [ ] expect the 017c lesson to apply — this step changes **what is in the index** rather than how it is searched, and three of 017c's four defects were in BOOKKEEPING, not logic, all passing a green suite. Check that the numbers add up
 - [ ] 017 Eval set (50+ real questions, including Romanized Nepali) + eval script, scoring retrieval separately from answer quality
