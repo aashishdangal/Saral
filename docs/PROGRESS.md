@@ -24,7 +24,7 @@ Each step links to its learning note. The planner updates this file at the end o
 > 36,644 chunks (308.6 MB). **Reloaded by 017a on 2026-10-21: 8,515 documents / 31,397 chunks,
 > 368.2 MB** (423.8 MB before the cleanup).
 
-**Phase 1: 29 of 37 steps done** (28→29 because **019 is now COMPLETE**: 019a, 019b and 019c are all done).
+**Phase 1: 30 of 37 steps done** (29→30 because **021 is now COMPLETE**; 019 finished earlier the same day; 020 and 022 remain).
 
 > **The two step counts on this page measure different things — recounted and reconciled
 > 2026-10-22, having looked contradictory for weeks.** This headline counts the **main numbered
@@ -1511,7 +1511,7 @@ target service for that site, on a host we never request.
 | Setup (001–004) | 4 / 4 | — |
 | Crawling + processing (005–011) | 18 / 19 | 011c |
 | RAG (012–017f) | 8 / 13 | 017, 017b, **017d, 017e, 017f (repairs, all before deploy)** |
-| Website (018–024) | 2 / 7 | 020–024 |
+| Website (018–024) | 3 / 7 | 020, 022–024 |
 | Phase 2 (025–032) | 0 / 8 | all |
 
 **This table counts repair sub-steps; the Phase 1 headline at the top does not.** Phase 1 here is
@@ -1858,7 +1858,7 @@ $125`). Planner ran `validate_grounding` against that real chunk and span: the t
 - [ ] **017b Retrieval tuning pass — SCHEDULED AFTER the site is visible (019–022) and BEFORE 023 deploy.** Deliberately not now: at 20 questions judged by one model, a 2-point change cannot be resolved, so tuning today would fit noise. Needs 017's 50+ questions first, and the corpus cleanup before that. Then, in one pass and on evidence: the `RRF_K` / `FUSE_FETCH` sweep (**chosen on one question split and confirmed on a held-out split**), the per-document cap 014b argued for, Devanagari→English alias expansion, dropping `keyword:0` for non-Devanagari queries, and whether alias expansion becomes the default (measure the hosted embedding cost first — **batching the variant embeddings into one call is the first thing to try**, since three serial calls on a free tier is the real objection)
   - [ ] **016c found a second, stronger reason to wait: the marks this sweep would be scored against are unreliable in BOTH directions.** q01's rank-1 chunk is marked `p` yet produced five grounded claims that fully answer the question; q02, q10 and q15 are marked `r` yet answer nothing. Their own provenance says they were judged from **"title + office_name + up to 300 characters"**, and the relevant content often sits deeper. So **hit@5 = 9/20 is an undercount of unknown size**, and sweeping `RRF_K`/`FUSE_FETCH` against these marks would fit noise in both directions. 017's 50+ questions must be judged from **full chunks**, not excerpts, or 017b inherits the same problem at a larger sample size
 
-### Website — 2 / 7 done
+### Website — 3 / 7 done
 - [x] **018 FastAPI endpoints — JSON only. DONE 2026-10-22. SPLIT AND TRIMMED (developer's call): 018a `/search`, 018b `/ask`; `/service` and `/office` deferred for want of data.** Two of the four endpoints this line originally named have no data to serve, so they are deferred with a reason rather than stubbed:
   - [x] **018a app skeleton + `/health` + `/search`. DONE 2026-10-22** ([note](learning/018a-search-endpoint.md)) — `api/main.py`, `api/models.py`, 25 offline tests, suite **1929 passed / 1 skipped**, ruff clean, review APPROVE after two must-fixes. Verified live against a real uvicorn and the real database, not only under TestClient: `/health` 200 with 8,426 documents / 30,451 chunks, and `/search` returned hits **identical to `rag.ask`** for the same Nepali question (0.7649 / 0.7596 / 0.7497).
     - [x] **the review's two must-fixes were the same mistake in two costumes: `except Exception` is not a boundary.** (a) A branch returned `str(exc)` to the client as a 400 for a `ValueError` out of `retrieve` — but `q`, `k` and `mode` are already validated by then, so that error comes from the embedder, numpy, the cache or a pgvector adapter, and **its text is not written by our code**. (b) `SystemExit` is a `BaseException`, so `except Exception` never caught it, and **`db/migrate.py` calls `sys.exit()` in six places on the connection path** — env var unset, the `.neon.tech` check, the `-pooler` refusal, the local-vs-hosted mismatch, unknown target — several of whose messages carry the HOST. On a misconfigured Render deploy `/health` is the first thing hit. Both fixed; the planner then exercised the **real** guard (a `-pooler` URL with `target=local`) rather than a patched one: `/health` 503, `/search` 500, and **nothing leaked** — not the password, host, `pooler`, `neon.tech` or the scheme
@@ -1896,7 +1896,10 @@ $125`). Planner ran `validate_grounding` against that real chunk and span: the t
     - [ ] carried: the three Home photos are CSS-colour stand-ins, the danphe mark is placeholder artwork, and there is no Menu or report link in the shell yet
     - [ ] carried: the big wordmark sits above the shell footer (the mockup had it below the disclaimer); shadcn/ui is not initialised; `npm audit` reports dev-dependency findings to review before 023
 - [ ] 020 Service page template + the first curated services in `content/` (hand-written, human-verified before publishing)
-- [ ] 021 Ask box UI with sources, a cold-start loading state, and timeout handling
+- [x] **021 Ask page UI. DONE 2026-10-22** ([note](learning/021-ask-page.md)) — `/[lang]/ask` reads `?q=`, calls `POST /ask`, and shows answered (numbered sources as receipts with collection date, sticky column on desktop), abstained (fixed message and help links), loading and "waking up" after 6s, 429 (retry delay), 503, timeout (60s), offline and 500, each with a Try again button, in both languages and both themes. **96 tests, `tsc`, `eslint`, `next build` clean; axe found 0 violations** across answered/abstained/429/503/500 in en light, ne dark (1280px) and ne light (390px); no horizontal overflow. Checked in real Chromium against a **stub API**, not the real one. Mutation checks confirmed tests catch: an old answer under a new question, untrimmed input, English numerals on the Nepali page, the retry delay
+  - [ ] carried: not yet run against the real API (CORS default allows `http://localhost:3000`; set `NEXT_PUBLIC_API_URL` otherwise)
+  - [ ] carried: no report link on error/answer pages until 022; receipt dates are shown as ISO, not Bikram Sambat
+  - [ ] carried: the main-page cycling examples link to this page, but the answer text language is whatever the API returns for the question
 - [ ] 022 Disclaimer on every page + report-wrong-info button on every page and answer
 > **Before this step: 017b (retrieval tuning), and the repair work — 017c, 017d and 017e.**
 > Deploying first would publish a citizen-facing site that can still serve garbled text as an
@@ -1960,6 +1963,7 @@ $125`). Planner ran `validate_grounding` against that real chunk and span: the t
 - [019a – The frontend scaffold: tokens, themes, fonts, and the site shell](learning/019a-frontend-scaffold.md)
 - [019b – The language is part of the URL, and the API types are generated](learning/019b-language-and-api-types.md)
 - [019c – The Home page: photo search, bottom pill, and the trust sections](learning/019c-home-page.md)
+- [021 – The ask page: asking the API and showing every way it can end](learning/021-ask-page.md)
 
 (Also still missing from this index, noted earlier and not fixed yet: 011e, 011f and 011g, whose
 note files do exist in `docs/learning/`.)

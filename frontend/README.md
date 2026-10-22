@@ -27,6 +27,7 @@ npm run gen:api    # regenerate src/api/types.ts from api-schema.json
 | `src/app/[lang]/` | Every page lives under `/ne` or `/en` |
 | `src/api/types.ts` | Generated API types. Do not edit by hand |
 | `src/components/site/` | The shell, the logo mark, the theme toggle |
+| `src/components/ask/`, `src/api/client.ts` | The ask page and the `POST /ask` client. Set `NEXT_PUBLIC_API_URL` (default `http://localhost:8000`) |
 
 ## Rules that bite
 
