@@ -1,5 +1,6 @@
 import type { AskResponse } from "@/api/types";
 import type { Dictionary, Lang } from "@/i18n/dictionary";
+import { SourceReceipt } from "@/components/sources/SourceReceipt";
 import { digits } from "@/i18n/digits";
 
 type Props = { lang: Lang; t: Dictionary["ask"]; data: AskResponse };
@@ -43,28 +44,18 @@ export function Answer({ lang, t, data }: Props) {
         <p className="m-0 mb-3 text-sm text-muted">{t.sourcesNote}</p>
         <ol className="m-0 flex list-none flex-col gap-3 p-0">
           {data.sources.map((s) => (
-            <li
+            <SourceReceipt
               key={s.source_id}
+              lang={lang}
               id={`source-${s.source_id}`}
-              className="scroll-mt-6 rounded-2xl border border-slip-edge bg-slip p-4 text-slip-ink target:outline-2 target:outline-accent"
-            >
-              <p className="m-0 text-[13px] font-bold text-slip-mute-2">
-                {digits(s.source_id, lang)} · {s.office_name}
-              </p>
-              <p className="m-0 mt-1 text-base leading-snug">{s.title ?? s.source_url}</p>
-              <p className="m-0 mt-2 text-[13px] text-slip-mute">
-                {t.collected}: <time dateTime={s.crawl_date}>{digits(s.crawl_date, lang)}</time>
-              </p>
-              <a
-                href={s.source_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-2 inline-block break-all text-sm font-bold text-slip-ink underline"
-              >
-                {t.openSource}
-                <span className="sr-only"> — {s.office_name}</span>
-              </a>
-            </li>
+              eyebrow={`${digits(s.source_id, lang)} · ${s.office_name}`}
+              title={s.title ?? s.source_url}
+              url={s.source_url}
+              collected={s.crawl_date}
+              collectedLabel={t.collected}
+              openLabel={t.openSource}
+              openHint={s.office_name}
+            />
           ))}
         </ol>
       </aside>

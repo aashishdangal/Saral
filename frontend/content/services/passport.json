@@ -1,0 +1,27 @@
+{
+  "slug": "passport",
+  "verifiedOn": null,
+  "sources": [],
+  "ne": {
+    "title": "राहदानी",
+    "office": "राहदानी विभाग",
+    "needs": ["TODO_VERIFY आवश्यक कागजात १", "TODO_VERIFY आवश्यक कागजात २", "TODO_VERIFY आवश्यक कागजात ३"],
+    "steps": ["TODO_VERIFY पहिलो चरण", "TODO_VERIFY दोस्रो चरण", "TODO_VERIFY तेस्रो चरण"],
+    "fees": [
+      { "label": "TODO_VERIFY सेवाको प्रकार", "amount": "TODO_VERIFY रू. ——" },
+      { "label": "TODO_VERIFY सेवाको प्रकार", "amount": "TODO_VERIFY रू. ——" }
+    ],
+    "where": "TODO_VERIFY कार्यालयको नाम र ठेगाना — आधिकारिक स्रोतबाट"
+  },
+  "en": {
+    "title": "Passport",
+    "office": "Department of Passports",
+    "needs": ["TODO_VERIFY required document 1", "TODO_VERIFY required document 2", "TODO_VERIFY required document 3"],
+    "steps": ["TODO_VERIFY first step", "TODO_VERIFY second step", "TODO_VERIFY third step"],
+    "fees": [
+      { "label": "TODO_VERIFY service type", "amount": "TODO_VERIFY Rs. ——" },
+      { "label": "TODO_VERIFY service type", "amount": "TODO_VERIFY Rs. ——" }
+    ],
+    "where": "TODO_VERIFY office name and address — from the official source"
+  }
+}

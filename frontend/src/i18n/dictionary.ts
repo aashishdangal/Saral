@@ -106,6 +106,25 @@ const ne = {
     errorText: "हाम्रो तर्फबाट समस्या आयो। फेरि प्रयास गर्नुहोस्।",
     retry: "फेरि प्रयास गर्नुहोस्",
   },
+
+  service: {
+    crumbServices: "सेवाहरू",
+    verified: "मानव-प्रमाणित",
+    verifiedOn: "प्रमाणित मिति",
+    draftH: "यो मस्यौदा हो",
+    draftText: "यो पृष्ठको जानकारी अझै कसैले स्रोतसँग मिलाएर प्रमाणित गरेको छैन। यसमा भरोसा नगर्नुहोस्; सम्बन्धित कार्यालयमा सोध्नुहोस्।",
+    needH: "के चाहिन्छ",
+    howH: "कसरी गर्ने",
+    feeH: "दस्तुर",
+    whereH: "कहाँ जाने",
+    sourcesH: "स्रोत",
+    noSources: "यो मस्यौदामा अझै कुनै स्रोत थपिएको छैन।",
+    collected: "संकलन मिति",
+    openSource: "स्रोत पृष्ठ खोल्नुहोस्",
+    note: "यो पृष्ठ हातले लेखिएको हो र प्रकाशनअघि मानिसले प्रमाणित गरेको हो।",
+    askH: "यो सेवाबारे प्रश्न छ?",
+    askLink: "सोध्नुहोस्",
+  },
 };
 
 /**
@@ -221,6 +240,25 @@ const en: Dictionary = {
     errorH: "Something went wrong",
     errorText: "The problem is on our side. Please try again.",
     retry: "Try again",
+  },
+
+  service: {
+    crumbServices: "Services",
+    verified: "Human-verified",
+    verifiedOn: "Verified on",
+    draftH: "This is a draft",
+    draftText: "Nobody has checked this page against its sources yet. Don’t rely on it; ask the relevant office.",
+    needH: "What you need",
+    howH: "How to do it",
+    feeH: "Fees",
+    whereH: "Where to go",
+    sourcesH: "Sources",
+    noSources: "No sources have been added to this draft yet.",
+    collected: "Collected on",
+    openSource: "Open the source page",
+    note: "This page is hand-written and verified by a person before publishing.",
+    askH: "Questions about this service?",
+    askLink: "Ask",
   },
 };
 
