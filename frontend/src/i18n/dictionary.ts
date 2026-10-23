@@ -31,7 +31,7 @@ const ne = {
     nextPhoto: "अर्को तस्बिर",
     photos: [
       {
-        caption: "फोटो १ · वडा कार्यालयको काउन्टर",
+        caption: "पाटन दरबार क्षेत्र, ललितपुर · फोटो: Tobias Federle / Unsplash",
         questions: [
           "राष्ट्रिय परिचयपत्र कहाँ दर्ता गर्ने?",
           "सामाजिक सुरक्षा कोषमा कसरी दर्ता हुने?",
@@ -39,7 +39,7 @@ const ne = {
         ],
       },
       {
-        caption: "फोटो २ · राहदानी आवेदन",
+        caption: "बौद्धनाथ स्तूप, काठमाडौं · फोटो: Raimond Klavins / Unsplash",
         questions: [
           "राहदानी कसरी बनाउने?",
           "राहदानी नवीकरणमा के के कागजात चाहिन्छ?",
@@ -47,7 +47,7 @@ const ne = {
         ],
       },
       {
-        caption: "फोटो ३ · नेपाली सहरको सडक",
+        caption: "फेवा ताल, पोखरा · फोटो: Meera Pankhania / Unsplash",
         questions: [
           "चालक अनुमतिपत्र नवीकरण कसरी गर्ने?",
           "सवारी चालक परीक्षाको तयारी कसरी गर्ने?",
@@ -200,7 +200,7 @@ const en: Dictionary = {
     nextPhoto: "Next photo",
     photos: [
       {
-        caption: "Photo 1 · ward office counter",
+        caption: "Patan Durbar Square, Lalitpur · Photo: Tobias Federle / Unsplash",
         questions: [
           "Where do I register for a National ID?",
           "How do I register with the Social Security Fund?",
@@ -208,7 +208,7 @@ const en: Dictionary = {
         ],
       },
       {
-        caption: "Photo 2 · passport application",
+        caption: "Boudhanath Stupa, Kathmandu · Photo: Raimond Klavins / Unsplash",
         questions: [
           "How do I get a passport?",
           "What documents do I need to renew a passport?",
@@ -216,7 +216,7 @@ const en: Dictionary = {
         ],
       },
       {
-        caption: "Photo 3 · a Nepali town street",
+        caption: "Phewa Lake, Pokhara · Photo: Meera Pankhania / Unsplash",
         questions: [
           "How do I renew my driving licence?",
           "How do I prepare for the driving test?",

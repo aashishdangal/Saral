@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Dictionary, Lang } from "@/i18n/dictionary";
@@ -9,7 +10,13 @@ import { SearchForm } from "@/components/search/SearchForm";
 type PhotoSearchProps = { lang: Lang; t: Dictionary["home"] };
 
 const CYCLE_MS = 4000;
-const START_PHOTO = 1; // the passport photo: the most common question
+// The slot shown first: the one whose example questions are about passports, the most common question.
+// It is also the only photo loaded eagerly.
+const START_PHOTO = 1;
+
+// One file per slot, in the same order as dictionary `home.photos`. Optimised by
+// frontend/scripts/optimize-photos.mjs.
+const PHOTO_SRC = ["/photos/patan.webp", "/photos/boudha.webp", "/photos/phewa.webp"];
 
 /**
  * The big photo with the search box inside it, and the pill that slides up from the bottom of the
@@ -80,9 +87,30 @@ export function PhotoSearch({ lang, t }: PhotoSearchProps) {
               key={p.caption}
               aria-hidden="true"
               className="absolute inset-0 transition-opacity duration-[600ms]"
+              // The flat colour shows while the photo is still downloading, so slow mobile data
+              // never reveals a blank white box.
               style={{ background: `var(--photo-${i + 1})`, opacity: i === slide ? 1 : 0 }}
-            />
+            >
+              {/* Decorative, so no alt text. Only the photo shown first is preloaded; the rest are lazy. */}
+              <Image
+                src={PHOTO_SRC[i]}
+                alt=""
+                fill
+                // Mirrors the section: max-w-[1120px] container with px-6 (24px each side) padding.
+                sizes="(min-width: 1168px) 1120px, calc(100vw - 48px)"
+                priority={i === START_PHOTO}
+                className="object-cover"
+              />
+            </div>
           ))}
+
+          {/* Scrim: fades the page colour in from the top, so the search pill stays readable over
+              bright sky. It uses --panel, so it lightens in the light theme and darkens in the dark
+              theme, always matching the pill's own text colour. */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-56 bg-gradient-to-b from-[color-mix(in_srgb,var(--panel)_85%,transparent)] to-transparent"
+          />
 
           <div
             ref={composerRef}

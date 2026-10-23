@@ -26,7 +26,7 @@
   --slip-mute: #4a5a72;
   --slip-mute-2: #2b384c;
   --slip-edge: #a9b6c8;
-  /* stand-ins for the three Home photos until real photographs exist */
+  /* shown behind each Home photo while the image downloads */
   --photo-1: #d6e2f1;
   --photo-2: #e1eaf4;
   --photo-3: #cfdcec;

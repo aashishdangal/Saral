@@ -54,6 +54,25 @@ describe("PhotoSearch", () => {
     expect(screen.getByText(passport.caption)).toBeInTheDocument();
   });
 
+  it("gives every slide its own decorative photo from /photos/", () => {
+    const { container } = render(<PhotoSearch lang="en" t={t} />);
+    const imgs = Array.from(container.querySelectorAll("img"));
+    expect(imgs).toHaveLength(t.photos.length);
+    const names = ["patan", "boudha", "phewa"];
+    imgs.forEach((img, i) => {
+      // next/image routes the file through its optimiser, which keeps the original path in `url=`.
+      expect(decodeURIComponent(img.getAttribute("src") ?? "")).toContain(`/photos/${names[i]}.webp`);
+      expect(img).toHaveAttribute("alt", "");
+    });
+  });
+
+  it("loads only the first-shown photo eagerly", () => {
+    const { container } = render(<PhotoSearch lang="en" t={t} />);
+    const imgs = Array.from(container.querySelectorAll("img"));
+    expect(imgs.map((img) => img.getAttribute("loading"))).toEqual(["lazy", null, "lazy"]);
+    // `priority` also makes next/image preload the file; the missing loading="lazy" is what we can see here.
+  });
+
   it("cycles through the photo's questions every four seconds and wraps around", () => {
     render(<PhotoSearch lang="en" t={t} />);
     const expected = (i: number) => `${t.tryWord}‘${passport.questions[i % 3]}’`;
