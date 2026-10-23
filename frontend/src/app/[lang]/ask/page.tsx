@@ -21,7 +21,7 @@ export default async function AskPage({ params }: PageProps<"/[lang]/ask">) {
   return (
     // useSearchParams reads the question in the browser; Suspense lets the rest of the page be prerendered.
     <Suspense fallback={null}>
-      <AskView lang={lang} t={dictionary[lang].ask} />
+      <AskView lang={lang} t={dictionary[lang].ask} reportLabel={dictionary[lang].report.link} />
     </Suspense>
   );
 }

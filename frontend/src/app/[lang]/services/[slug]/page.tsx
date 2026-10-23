@@ -27,5 +27,5 @@ export default async function ServiceRoute({ params }: PageProps<"/[lang]/servic
   const { lang, slug } = await params;
   const service = getService(slug);
   if (!hasLang(lang) || !service) notFound();
-  return <ServicePage lang={lang} t={dictionary[lang].service} service={service} />;
+  return <ServicePage lang={lang} t={dictionary[lang].service} service={service} reportLabel={dictionary[lang].report.link} />;
 }

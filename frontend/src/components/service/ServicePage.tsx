@@ -1,11 +1,12 @@
 import Link from "next/link";
+import { ReportLink } from "@/components/report/ReportLink";
 import { SourceReceipt } from "@/components/sources/SourceReceipt";
 import { isVerified, textOf, type Service } from "@/content/services";
 import type { Dictionary, Lang } from "@/i18n/dictionary";
 import { digits } from "@/i18n/digits";
 import { localizedPath } from "@/i18n/paths";
 
-type Props = { lang: Lang; t: Dictionary["service"]; service: Service };
+type Props = { lang: Lang; t: Dictionary["service"]; service: Service; reportLabel: string };
 
 function Section({ id, heading, children }: { id: string; heading: string; children: React.ReactNode }) {
   return (
@@ -25,7 +26,7 @@ const ROW = "flex gap-3 border-b border-line px-1 py-3 text-[17px]";
  * One service: what you need, the steps, the fees, where to go, and the sources as receipts.
  * A page nobody has verified shows a draft notice instead of the "human-verified" badge.
  */
-export function ServicePage({ lang, t, service }: Props) {
+export function ServicePage({ lang, t, service, reportLabel }: Props) {
   const text = textOf(service, lang);
   const verified = isVerified(service);
   return (
@@ -129,6 +130,12 @@ export function ServicePage({ lang, t, service }: Props) {
             >
               {t.askLink}
             </Link>
+            <ReportLink
+              lang={lang}
+              label={reportLabel}
+              about={text.title}
+              from={localizedPath(lang, `/services/${service.slug}`)}
+            />
           </div>
         </aside>
       </div>

@@ -1,16 +1,17 @@
+import type { ReactNode } from "react";
 import type { AskResponse } from "@/api/types";
 import type { Dictionary, Lang } from "@/i18n/dictionary";
 import { SourceReceipt } from "@/components/sources/SourceReceipt";
 import { digits } from "@/i18n/digits";
 
-type Props = { lang: Lang; t: Dictionary["ask"]; data: AskResponse };
+type Props = { lang: Lang; t: Dictionary["ask"]; data: AskResponse; report: ReactNode };
 
 /**
  * An answered question: the claims, each followed by numbered links to the sources that back it,
  * and the sources themselves as receipts (office, page, and the date we collected it).
  * On a wide screen the receipts sit in a column beside the answer.
  */
-export function Answer({ lang, t, data }: Props) {
+export function Answer({ lang, t, data, report }: Props) {
   return (
     <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
       <section aria-labelledby="answer-h">
@@ -35,6 +36,7 @@ export function Answer({ lang, t, data }: Props) {
           ))}
         </div>
         <p className="mb-0 mt-6 text-sm text-muted">{t.confirmNote}</p>
+        {report}
       </section>
 
       <aside aria-labelledby="sources-h" className="lg:sticky lg:top-6">

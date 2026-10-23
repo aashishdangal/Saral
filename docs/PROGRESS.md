@@ -24,7 +24,7 @@ Each step links to its learning note. The planner updates this file at the end o
 > 36,644 chunks (308.6 MB). **Reloaded by 017a on 2026-10-21: 8,515 documents / 31,397 chunks,
 > 368.2 MB** (423.8 MB before the cleanup).
 
-**Phase 1: 31 of 37 steps done** (30→31 because **020 is now COMPLETE** as a template with one placeholder service; 022 remains of the UI steps).
+**Phase 1: 32 of 37 steps done** (31→32 because **022 is now COMPLETE** as a frontend-only form; the UI steps 019–022 are done, 018c's endpoint is not).
 
 > **The two step counts on this page measure different things — recounted and reconciled
 > 2026-10-22, having looked contradictory for weeks.** This headline counts the **main numbered
@@ -1511,7 +1511,7 @@ target service for that site, on a host we never request.
 | Setup (001–004) | 4 / 4 | — |
 | Crawling + processing (005–011) | 18 / 19 | 011c |
 | RAG (012–017f) | 8 / 13 | 017, 017b, **017d, 017e, 017f (repairs, all before deploy)** |
-| Website (018–024) | 4 / 7 | 022–024 |
+| Website (018–024) | 5 / 7 | 023, 024 |
 | Phase 2 (025–032) | 0 / 8 | all |
 
 **This table counts repair sub-steps; the Phase 1 headline at the top does not.** Phase 1 here is
@@ -1858,7 +1858,7 @@ $125`). Planner ran `validate_grounding` against that real chunk and span: the t
 - [ ] **017b Retrieval tuning pass — SCHEDULED AFTER the site is visible (019–022) and BEFORE 023 deploy.** Deliberately not now: at 20 questions judged by one model, a 2-point change cannot be resolved, so tuning today would fit noise. Needs 017's 50+ questions first, and the corpus cleanup before that. Then, in one pass and on evidence: the `RRF_K` / `FUSE_FETCH` sweep (**chosen on one question split and confirmed on a held-out split**), the per-document cap 014b argued for, Devanagari→English alias expansion, dropping `keyword:0` for non-Devanagari queries, and whether alias expansion becomes the default (measure the hosted embedding cost first — **batching the variant embeddings into one call is the first thing to try**, since three serial calls on a free tier is the real objection)
   - [ ] **016c found a second, stronger reason to wait: the marks this sweep would be scored against are unreliable in BOTH directions.** q01's rank-1 chunk is marked `p` yet produced five grounded claims that fully answer the question; q02, q10 and q15 are marked `r` yet answer nothing. Their own provenance says they were judged from **"title + office_name + up to 300 characters"**, and the relevant content often sits deeper. So **hit@5 = 9/20 is an undercount of unknown size**, and sweeping `RRF_K`/`FUSE_FETCH` against these marks would fit noise in both directions. 017's 50+ questions must be judged from **full chunks**, not excerpts, or 017b inherits the same problem at a larger sample size
 
-### Website — 4 / 7 done
+### Website — 5 / 7 done
 - [x] **018 FastAPI endpoints — JSON only. DONE 2026-10-22. SPLIT AND TRIMMED (developer's call): 018a `/search`, 018b `/ask`; `/service` and `/office` deferred for want of data.** Two of the four endpoints this line originally named have no data to serve, so they are deferred with a reason rather than stubbed:
   - [x] **018a app skeleton + `/health` + `/search`. DONE 2026-10-22** ([note](learning/018a-search-endpoint.md)) — `api/main.py`, `api/models.py`, 25 offline tests, suite **1929 passed / 1 skipped**, ruff clean, review APPROVE after two must-fixes. Verified live against a real uvicorn and the real database, not only under TestClient: `/health` 200 with 8,426 documents / 30,451 chunks, and `/search` returned hits **identical to `rag.ask`** for the same Nepali question (0.7649 / 0.7596 / 0.7497).
     - [x] **the review's two must-fixes were the same mistake in two costumes: `except Exception` is not a boundary.** (a) A branch returned `str(exc)` to the client as a 400 for a `ValueError` out of `retrieve` — but `q`, `k` and `mode` are already validated by then, so that error comes from the embedder, numpy, the cache or a pgvector adapter, and **its text is not written by our code**. (b) `SystemExit` is a `BaseException`, so `except Exception` never caught it, and **`db/migrate.py` calls `sys.exit()` in six places on the connection path** — env var unset, the `.neon.tech` check, the `-pooler` refusal, the local-vs-hosted mismatch, unknown target — several of whose messages carry the HOST. On a misconfigured Render deploy `/health` is the first thing hit. Both fixed; the planner then exercised the **real** guard (a `-pooler` URL with `target=local`) rather than a patched one: `/health` 503, `/search` 500, and **nothing leaked** — not the password, host, `pooler`, `neon.tech` or the scheme
@@ -1902,7 +1902,9 @@ $125`). Planner ran `validate_grounding` against that real chunk and span: the t
   - [ ] carried: not yet run against the real API (CORS default allows `http://localhost:3000`; set `NEXT_PUBLIC_API_URL` otherwise)
   - [ ] carried: no report link on error/answer pages until 022; receipt dates are shown as ISO, not Bikram Sambat
   - [ ] carried: the main-page cycling examples link to this page, but the answer text language is whatever the API returns for the question
-- [ ] 022 Disclaimer on every page + report-wrong-info button on every page and answer
+- [x] **022 Report-wrong-information form UI. DONE 2026-10-23 (frontend only)** ([note](learning/022-report-form.md)) — `/[lang]/report`: five reason chips (radio inputs), details, optional email, sending/sent/rate-limit/503/timeout/offline/error states, typed text kept on failure; report links in the footer, under answers and "we don't know" messages, on the ask error state and on service pages, carrying what is reported and where from (`from` accepted only if it is a site path). **135 tests, `tsc`, `eslint`, `next build` clean; axe 0 violations** (validation and thank-you states, en light and ne dark at 1280px, ne light at 390px). Mutation checks caught: missing reason check, no double-submit guard, loosened redirect guard, untrimmed details. axe found crimson error text failing contrast in dark, now accent colour. Exercised against a **stub**, because `POST /report` does not exist
+  - [ ] carried: request shape `{reason, details, email?, page, lang}` and reasons `wrong_fee|wrong_documents|outdated|wrong_office|other` are hand-written in `frontend/src/api/report.ts`; when 018c lands, align with it and switch to generated types
+  - [ ] carried: the form's privacy wording says only what it sends; the promise about storing reports and emails is for 018c to decide
 > **Before this step: 017b (retrieval tuning), and the repair work — 017c, 017d and 017e.**
 > Deploying first would publish a citizen-facing site that can still serve garbled text as an
 > answer, which CLAUDE.md's first rule forbids: a wrong answer costs a real person time and
@@ -1967,6 +1969,7 @@ $125`). Planner ran `validate_grounding` against that real chunk and span: the t
 - [019c – The Home page: photo search, bottom pill, and the trust sections](learning/019c-home-page.md)
 - [021 – The ask page: asking the API and showing every way it can end](learning/021-ask-page.md)
 - [020 – The service page template and the first (draft) service](learning/020-service-page.md)
+- [022 – The "report wrong information" form](learning/022-report-form.md)
 
 (Also still missing from this index, noted earlier and not fixed yet: 011e, 011f and 011g, whose
 note files do exist in `docs/learning/`.)

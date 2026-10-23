@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { dictionary, LANGS } from "@/i18n/dictionary";
 
@@ -43,5 +43,11 @@ describe.each(LANGS)("SiteShell (%s)", (lang) => {
     expect(screen.getByRole("banner")).toBeInTheDocument();
     expect(screen.getByRole("main")).toBeInTheDocument();
     expect(screen.getByRole("contentinfo")).toHaveTextContent(t.disclaimer);
+  });
+
+  it("puts a link to the report form in the footer", () => {
+    renderShell();
+    const link = within(screen.getByRole("contentinfo")).getByRole("link", { name: t.report.link });
+    expect(link).toHaveAttribute("href", `/${lang}/report`);
   });
 });

@@ -44,7 +44,7 @@ function respond(status: number, body: unknown) {
 }
 
 function renderView(lang: "en" | "ne" = "en") {
-  return render(<AskView lang={lang} t={dictionary[lang].ask} />);
+  return render(<AskView lang={lang} t={dictionary[lang].ask} reportLabel={dictionary[lang].report.link} />);
 }
 
 beforeEach(() => {
@@ -96,6 +96,21 @@ describe("AskView", () => {
     await screen.findByText(/Apply at the passport office\./);
     expect(document.getElementById("source-1")).toHaveTextContent("२०२६-०३-०१");
     expect(screen.getAllByRole("link", { name: "स्रोत १" }).length).toBeGreaterThan(0);
+  });
+
+  it("offers a report link that remembers the question, on answers and on errors", async () => {
+    respond(200, answered);
+    const first = renderView();
+    await screen.findByText(/Apply at the passport office\./);
+    const href = new URL(screen.getByRole("link", { name: dictionary.en.report.link }).getAttribute("href")!, "http://x");
+    expect(href.pathname).toBe("/en/report");
+    expect(href.searchParams.get("about")).toBe("how do I get a passport");
+    expect(href.searchParams.get("from")).toBe("/en/ask?q=how%20do%20I%20get%20a%20passport");
+    first.unmount();
+    respond(500, { detail: "x" });
+    renderView();
+    await screen.findByRole("heading", { name: t.errorH });
+    expect(screen.getByRole("link", { name: dictionary.en.report.link })).toBeInTheDocument();
   });
 
   it("shows the server's fixed message and help links when it abstains, and no claims", async () => {
@@ -176,7 +191,7 @@ describe("AskView", () => {
     await screen.findByText(/Apply at the passport office\./);
     query = "another question";
     vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
-    view.rerender(<AskView lang="en" t={t} />);
+    view.rerender(<AskView lang="en" t={t} reportLabel="Report" />);
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(t.loading));
     expect(screen.queryByText(/Apply at the passport office\./)).not.toBeInTheDocument();
   });

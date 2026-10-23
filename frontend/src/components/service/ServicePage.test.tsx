@@ -13,7 +13,7 @@ const service: Service = {
 };
 
 const render_ = (s: Service, lang: "ne" | "en" = "en") =>
-  render(<ServicePage lang={lang} t={dictionary[lang].service} service={s} />);
+  render(<ServicePage lang={lang} t={dictionary[lang].service} service={s} reportLabel={dictionary[lang].report.link} />);
 
 describe("ServicePage", () => {
   it("shows the verified badge with the date, and no draft notice, for a verified service", () => {

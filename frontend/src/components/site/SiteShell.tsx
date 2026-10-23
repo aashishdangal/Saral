@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Dictionary, Lang } from "@/i18n/dictionary";
 import { localizedPath } from "@/i18n/paths";
+import { ReportLink } from "@/components/report/ReportLink";
 import { LanguageToggle } from "./LanguageToggle";
 import { Mark } from "./Mark";
 import { ThemeToggle } from "./ThemeToggle";
@@ -45,6 +46,7 @@ export function SiteShell({ lang, t, children }: ShellProps) {
         </main>
         <footer className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-line px-10 py-6">
           <p className="m-0 flex-[1_1_520px] text-sm leading-[1.7] text-muted-2">{t.disclaimer}</p>
+          <ReportLink lang={lang} label={t.report.link} className="text-sm text-accent underline" />
         </footer>
       </div>
     </>
