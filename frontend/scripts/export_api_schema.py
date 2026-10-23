@@ -29,6 +29,9 @@ NAMES = [
     "Claim",
     "AskResponse",
     "AskUnavailable",
+    "ReportRequest",
+    "ReportResponse",
+    "ReportRateLimited",
 ]
 
 

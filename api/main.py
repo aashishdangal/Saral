@@ -13,7 +13,11 @@ can embed the citizen's question. We log only the exception CLASS NAME.
 from __future__ import annotations
 
 import logging
+import math
 import os
+import threading
+import time
+from collections import defaultdict, deque
 
 import psycopg
 from dotenv import load_dotenv
@@ -28,10 +32,14 @@ from api.models import (
     Claim,
     ErrorResponse,
     HealthResponse,
+    ReportRateLimited,
+    ReportRequest,
+    ReportResponse,
     SearchHit,
     SearchResponse,
     Source,
 )
+from db.migrate import get_target_url
 from rag.answer_cache import DEFAULT_PATH as ANSWER_CACHE_PATH
 from rag.answer_cache import AnswerCache
 from rag.ask import (
@@ -318,3 +326,81 @@ def ask(body: AskRequest):
         return _rate_limited(result)
     # "answered" and "abstained" are both 200: "I am not sure" is a correct answer here.
     return _to_ask_wire(result)
+
+
+# ---------------------------------------------------------------- /report (step 018c)
+
+# At most this many reports per client in the window. In memory only (a restart forgets it, and
+# each Render instance counts separately): good enough to stop a script flooding the table, and it
+# means no IP address is ever written to disk or the database.
+REPORT_LIMIT = 5
+REPORT_WINDOW_SECONDS = 600
+REPORT_MAX_CLIENTS = 10_000  # above this many tracked clients, expired entries are pruned
+_report_times: dict[str, deque[float]] = defaultdict(deque)
+_report_lock = threading.Lock()  # FastAPI runs plain `def` routes on a thread pool
+
+
+def _report_retry_after(client_key: str) -> int:
+    """0 if this client may report now (and the attempt is counted), else seconds to wait."""
+    now = time.monotonic()
+    with _report_lock:
+        times = _report_times[client_key]
+        while times and now - times[0] >= REPORT_WINDOW_SECONDS:
+            times.popleft()
+        if len(times) >= REPORT_LIMIT:
+            return max(1, math.ceil(REPORT_WINDOW_SECONDS - (now - times[0])))
+        times.append(now)
+        if len(_report_times) > REPORT_MAX_CLIENTS:
+            # Bound memory: expire old timestamps for EVERY client, then drop emptied keys.
+            for key in list(_report_times):
+                old = _report_times[key]
+                while old and now - old[0] >= REPORT_WINDOW_SECONDS:
+                    old.popleft()
+                if not old:
+                    del _report_times[key]
+        return 0
+
+
+def _store_report(report: ReportRequest) -> None:
+    """Insert one row. Split out so tests can replace it without a database.
+
+    A separate WRITE connection on purpose: rag.search._connect is read-only so that search code
+    can never modify the corpus. Same URL and same host guard as the rest of the project.
+    """
+    url = get_target_url(DB_TARGET)  # runs the host guard before any connection
+    # `with connect` commits on success and rolls back on error.
+    with psycopg.connect(url) as conn:
+        conn.execute(
+            "INSERT INTO reports (reason, details, email, page, lang) VALUES (%s, %s, %s, %s, %s)",
+            (report.reason, report.details, report.email, report.page, report.lang),
+        )
+
+
+@app.post(
+    "/report",
+    status_code=201,
+    response_model=ReportResponse,
+    responses={
+        422: {"description": "FastAPI validation error: detail is a list of objects, not a string"},
+        429: {"model": ReportRateLimited},
+        500: {"model": ErrorResponse},
+        503: {"model": ErrorResponse},
+    },
+)
+def report(body: ReportRequest, request: Request):
+    wait = _report_retry_after(request.client.host if request.client else "unknown")
+    if wait:
+        body_429 = ReportRateLimited(detail="Too many reports. Please try again later.", retry_after_seconds=wait)
+        return JSONResponse(body_429.model_dump(), status_code=429, headers={"Retry-After": str(wait)})
+    # A failed insert still counts toward the limit, on purpose: it stops hammering a sick database.
+    try:
+        _store_report(body)
+    except psycopg.OperationalError as exc:
+        log.error("report: database unavailable: %s", type(exc).__name__)
+        return _error(503, _UNAVAILABLE)
+    except (Exception, SystemExit) as exc:  # noqa: BLE001 - see privacy rule; SystemExit as in health()
+        log.error("report failed: %s", type(exc).__name__)
+        return _error(500, _GENERIC_500)
+    # Reason is one of five fixed words, safe to log. Never log email or details.
+    log.info("report stored reason=%s", body.reason)
+    return ReportResponse(status="received")

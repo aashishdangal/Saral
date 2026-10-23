@@ -172,6 +172,94 @@
       "title": "HealthResponse",
       "type": "object"
     },
+    "ReportRateLimited": {
+      "description": "429 body for /report. Same `detail` key as ErrorResponse; the frontend reads the seconds.",
+      "properties": {
+        "detail": {
+          "title": "Detail",
+          "type": "string"
+        },
+        "retry_after_seconds": {
+          "title": "Retry After Seconds",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "detail",
+        "retry_after_seconds"
+      ],
+      "title": "ReportRateLimited",
+      "type": "object"
+    },
+    "ReportRequest": {
+      "description": "Body of POST /report. Mirrors what frontend ReportForm sends.",
+      "properties": {
+        "details": {
+          "maxLength": 2000,
+          "title": "Details",
+          "type": "string"
+        },
+        "email": {
+          "anyOf": [
+            {
+              "maxLength": 254,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Email"
+        },
+        "lang": {
+          "enum": [
+            "ne",
+            "en"
+          ],
+          "title": "Lang",
+          "type": "string"
+        },
+        "page": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Page",
+          "type": "string"
+        },
+        "reason": {
+          "enum": [
+            "wrong_fee",
+            "wrong_documents",
+            "outdated",
+            "wrong_office",
+            "other"
+          ],
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason",
+        "details",
+        "lang"
+      ],
+      "title": "ReportRequest",
+      "type": "object"
+    },
+    "ReportResponse": {
+      "properties": {
+        "status": {
+          "const": "received",
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "ReportResponse",
+      "type": "object"
+    },
     "SearchHit": {
       "description": "One ranked chunk. Deliberately omits Hit.token_count: an internal number a reader or the\nfrontend has no use for. Adding or dropping a field here is a wire change, so a test pins it.",
       "properties": {
@@ -384,6 +472,15 @@
     "HealthResponse": {
       "$ref": "#/$defs/HealthResponse"
     },
+    "ReportRateLimited": {
+      "$ref": "#/$defs/ReportRateLimited"
+    },
+    "ReportRequest": {
+      "$ref": "#/$defs/ReportRequest"
+    },
+    "ReportResponse": {
+      "$ref": "#/$defs/ReportResponse"
+    },
     "SearchHit": {
       "$ref": "#/$defs/SearchHit"
     },
@@ -403,7 +500,10 @@
     "Source",
     "Claim",
     "AskResponse",
-    "AskUnavailable"
+    "AskUnavailable",
+    "ReportRequest",
+    "ReportResponse",
+    "ReportRateLimited"
   ],
   "title": "SaralApi",
   "type": "object"

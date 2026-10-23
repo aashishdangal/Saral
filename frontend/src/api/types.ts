@@ -27,6 +27,14 @@ export type Chunks = number;
 export type Database = string;
 export type Documents = number;
 export type Status1 = string;
+export type Detail2 = string;
+export type RetryAfterSeconds1 = number;
+export type Details = string;
+export type Email = string | null;
+export type Lang1 = "ne" | "en";
+export type Page = string;
+export type Reason1 = "wrong_fee" | "wrong_documents" | "outdated" | "wrong_office" | "other";
+export type Status2 = "received";
 export type ChunkId = number;
 export type ChunkIndex1 = number;
 export type CitationUrls = string[] | null;
@@ -55,6 +63,9 @@ export interface SaralApi {
   Claim: Claim;
   ErrorResponse: ErrorResponse;
   HealthResponse: HealthResponse;
+  ReportRateLimited: ReportRateLimited;
+  ReportRequest: ReportRequest;
+  ReportResponse: ReportResponse;
   SearchHit: SearchHit;
   SearchResponse: SearchResponse;
   Source: Source;
@@ -114,6 +125,26 @@ export interface HealthResponse {
   database: Database;
   documents: Documents;
   status: Status1;
+}
+/**
+ * 429 body for /report. Same `detail` key as ErrorResponse; the frontend reads the seconds.
+ */
+export interface ReportRateLimited {
+  detail: Detail2;
+  retry_after_seconds: RetryAfterSeconds1;
+}
+/**
+ * Body of POST /report. Mirrors what frontend ReportForm sends.
+ */
+export interface ReportRequest {
+  details: Details;
+  email?: Email;
+  lang: Lang1;
+  page?: Page;
+  reason: Reason1;
+}
+export interface ReportResponse {
+  status: Status2;
 }
 /**
  * One ranked chunk. Deliberately omits Hit.token_count: an internal number a reader or the

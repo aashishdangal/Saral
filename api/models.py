@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, Field
+import re
+from typing import Literal
+
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class SearchHit(BaseModel):
@@ -98,3 +101,75 @@ class AskUnavailable(BaseModel):
     detail: str
     retry_after_seconds: int
     help_links: list[Source]  # pages retrieved before the quota ran out (may be empty)
+
+
+# ---------------------------------------------------------------- /report (step 018c)
+
+ReportReasonName = Literal["wrong_fee", "wrong_documents", "outdated", "wrong_office", "other"]
+
+# Deliberately loose: one "@", something either side, a dot in the domain, no spaces. Real
+# validation is a reply bouncing; this only stops obvious junk.
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+class ReportRequest(BaseModel):
+    """Body of POST /report. Mirrors what frontend ReportForm sends."""
+
+    reason: ReportReasonName
+    # The form lets the visitor leave this empty unless reason is "other" (checked below).
+    # Stripped first, so whitespace-only counts as empty.
+    details: str = Field(max_length=2000)
+    # Used only to reply about this report. Never logged, never sent to the LLM.
+    email: str | None = Field(default=None, max_length=254)
+    page: str = Field(default="", max_length=500)
+    lang: Literal["ne", "en"]
+
+    # Postgres text cannot hold a NUL byte (the insert would fail as a 500), so refuse it up front.
+    # Runs before the other validators; the message never echoes the input.
+    @field_validator("details", "email", "page", mode="before")
+    @classmethod
+    def _no_nul(cls, v):
+        if isinstance(v, str) and "\x00" in v:
+            raise ValueError("text must not contain NUL characters")
+        return v
+
+    @field_validator("details", mode="before")
+    @classmethod
+    def _strip_details(cls, v):
+        return v.strip() if isinstance(v, str) else v
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def _clean_email(cls, v):
+        if isinstance(v, str):
+            v = v.strip()
+            if not v:
+                return None  # an empty box means "no email"
+            if not _EMAIL_RE.match(v):
+                raise ValueError("email is not valid")  # message does not echo the address
+        return v
+
+    @field_validator("page")
+    @classmethod
+    def _site_path_only(cls, v: str) -> str:
+        # Same rule as the frontend's safeFromPath: a path on this site, never another site.
+        if v and (not v.startswith("/") or v.startswith("//") or "\\" in v):
+            raise ValueError("page must be empty or a site path starting with a single '/'")
+        return v
+
+    @model_validator(mode="after")
+    def _other_needs_details(self):
+        if self.reason == "other" and not self.details:
+            raise ValueError("details are required when reason is 'other'")
+        return self
+
+
+class ReportResponse(BaseModel):
+    status: Literal["received"]
+
+
+class ReportRateLimited(BaseModel):
+    """429 body for /report. Same `detail` key as ErrorResponse; the frontend reads the seconds."""
+
+    detail: str
+    retry_after_seconds: int
