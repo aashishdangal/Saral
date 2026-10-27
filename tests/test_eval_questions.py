@@ -51,17 +51,51 @@ def test_fields_and_allowed_values(rows):
         assert r["expect"] in EXPECTS, r["id"]
         assert r["split"] in SPLITS, r["id"]
         assert isinstance(r["question"], str) and r["question"].strip(), r["id"]
-        assert r["expected_url_substrings"] == [], r["id"]
+        assert isinstance(r["expected_url_substrings"], list), r["id"]
 
 
-def test_smoke_rows_unchanged_apart_from_split(rows):
+def test_labels_match_expect(rows):
+    # Answerable/thin questions need at least one expected source to be scoreable;
+    # not-in-corpus questions must have none (a label would contradict the class).
+    for r in rows:
+        if r["expect"] == "not-in-corpus":
+            assert r["expected_url_substrings"] == [], r["id"]
+        else:
+            assert r["expected_url_substrings"], r["id"]
+
+
+def test_labels_are_full_urls_without_duplicates(rows):
+    for r in rows:
+        labels = r["expected_url_substrings"]
+        for label in labels:
+            assert isinstance(label, str) and label.startswith("https://"), r["id"]
+        assert len(labels) == len(set(labels)), r["id"]
+
+
+def test_expect_counts(rows):
+    # Pinned after the 2026-10-27 labelling/reclassification (017-2); change on purpose only.
+    counts = Counter(r["expect"] for r in rows)
+    assert counts["answerable"] + counts["thin"] == 47, counts
+    assert counts["not-in-corpus"] == 19, counts
+
+
+def test_smoke_rows_unchanged_apart_from_labelling(rows):
+    # smoke.jsonl is a frozen snapshot. Since then the eval set gained a split, URL labels,
+    # and 9 reclassifications (expect + a note suffix). Nothing else may drift.
     by_id = {r["id"]: r for r in rows}
     smoke = _load("smoke.jsonl")
     assert len(smoke) == 21
     for s in smoke:
         got = dict(by_id[s["id"]])
         got.pop("split")
-        assert got == s, s["id"]
+        got.pop("expected_url_substrings")
+        want = dict(s)
+        want.pop("expected_url_substrings")
+        if got["expect"] != want["expect"]:
+            assert got["expect"] == "not-in-corpus", s["id"]
+            assert got["note"].startswith(want["note"]), s["id"]
+            want["expect"], want["note"] = got["expect"], got["note"]
+        assert got == want, s["id"]
 
 
 def test_language_mix(rows):
