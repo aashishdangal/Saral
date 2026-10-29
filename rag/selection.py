@@ -366,6 +366,92 @@ def document_personal_data(chunks: list[dict]) -> set[str]:
     return document_roster(chunks) | document_sanctions(chunks)
 
 
+# --- 017g-1: CANDIDATE detectors for personal data that rule 5 misses (audit only) -----------
+# NOT wired into select() or document_personal_data(): they only PROPOSE documents for a human to
+# judge (017g-2 decides what to enforce). Measured by the planner on the local index:
+#   - moha's domestic "Amendment_to_the_list_of_Designated_Persons" PDF uses `Name:`, `DOB:`,
+#     `Place of Birth:`, `PP. No:`, `NIC:`, `Citizenship:` - 354 `DOB:`, ZERO `POB:`, so rule 5's
+#     DOB-and-POB test never fires on it.
+#   - OCR'd candidate shortlists (e.g. shortlistfinal_compressed) are unlabelled table rows:
+#     `serial | roll no | NAME | parents | district, municipality`.
+#   - interview schedules carry `बाबुको नाम` / `बाजेको नाम` / `रोल नं` column headers.
+#   - FALSE POSITIVES to keep visible: the passport and citizenship regulations and procedure
+#     documents hold `जन्म मिति` / `बाबुको नाम` as FORM FIELDS. They are core service documents,
+#     which is why a lone label is never enough: the signals are counted, and the report applies
+#     thresholds.
+SANCTIONS_EXTRA_MARKERS = ("PP. No", "NIC:", "Place of Birth:")
+
+# Line = serial (Latin or Devanagari digits) | 3-7 digit roll number | ... A form field or a
+# prose sentence does not look like this; a person table row does.
+TABULAR_PERSON_ROW = re.compile(r"^\s*[0-9०-९]+\s*\|\s*[0-9०-९]{3,7}\s*\|", re.MULTILINE)
+LOCAL_LEVEL_WORDS = ("नगरपालिका", "गाउँपालिका")
+RELATIVE_ROLL_LABELS = ("बाबुको नाम", "बुबाको नाम", "बाजेको नाम", "रोल नं", "Roll No")
+BIRTH_DATE_LABELS = ("जन्म मिति", "Date of Birth")
+
+# Title / decoded-URL words that name list-like documents. Case-insensitive (Latin words only
+# have case); this flag is the weakest signal and exists to surface unlabelled lists.
+PERSONAL_DATA_TITLE_KEYWORDS = re.compile(
+    "shortlist|short list|संक्षिप्त सू|नतिजा|result|उम्मेदवार|candidate|merit|designated|"
+    "sanction|selected|छनौट|सिफारिस|योग्यताक्रम|सरूवा|काज|नामावली",
+    re.IGNORECASE,
+)
+
+
+def document_sanctions_labelled(chunks: list[dict]) -> set[str]:
+    """source_urls where ANY chunk has `DOB:` AND one of `PP. No`, `NIC:`, `Place of Birth:`.
+
+    Catches the domestic designated-persons layout that has no `POB:`. Case-sensitive, like rule 5.
+    """
+    return {
+        c["source_url"]
+        for c in chunks
+        if "DOB:" in (c.get("text") or "")
+        and any(m in (c.get("text") or "") for m in SANCTIONS_EXTRA_MARKERS)
+    }
+
+
+def title_keyword_hit(chunk: dict) -> bool:
+    """Does the chunk's title or decoded URL slug contain a list-like keyword?"""
+    haystack = f"{chunk.get('title') or ''}\n{decoded_slug(chunk.get('source_url') or '')}"
+    return bool(PERSONAL_DATA_TITLE_KEYWORDS.search(haystack))
+
+
+def personal_data_signals(chunks: list[dict]) -> dict[str, dict[str, int]]:
+    """source_url -> signal counts. Counts only; the text is never returned.
+
+    Keys: tabular_rows, local_level_words, relative_labels_max (most DISTINCT relative/roll
+    labels inside ONE chunk), birth_date_labels, sanctions_labelled_chunks, roster_chunks,
+    title_keyword (0/1).
+    """
+    out: dict[str, dict[str, int]] = {}
+    for c in chunks:
+        text = c.get("text") or ""
+        s = out.setdefault(
+            c["source_url"],
+            dict.fromkeys(
+                (
+                    "tabular_rows", "local_level_words", "relative_labels_max",
+                    "birth_date_labels", "sanctions_labelled_chunks", "roster_chunks",
+                    "title_keyword",
+                ),
+                0,
+            ),
+        )
+        s["tabular_rows"] += len(TABULAR_PERSON_ROW.findall(text))
+        s["local_level_words"] += sum(text.count(w) for w in LOCAL_LEVEL_WORDS)
+        s["relative_labels_max"] = max(
+            s["relative_labels_max"], sum(1 for w in RELATIVE_ROLL_LABELS if w in text)
+        )
+        s["birth_date_labels"] += sum(text.count(w) for w in BIRTH_DATE_LABELS)
+        if document_sanctions_labelled([c]):
+            s["sanctions_labelled_chunks"] += 1
+        if len(set(PASSPORT_TOKEN.findall(text))) >= MIN_ROSTER_TOKENS:
+            s["roster_chunks"] += 1
+        if title_keyword_hit(c):
+            s["title_keyword"] = 1
+    return out
+
+
 def has_service_signal(chunk: dict) -> bool:
     """Does this chunk's title or decoded URL slug name service content?"""
     haystack = f"{chunk.get('title') or ''}\n{decoded_slug(chunk.get('source_url') or '')}"

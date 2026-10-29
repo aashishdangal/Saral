@@ -611,6 +611,74 @@ def test_same_passport_number_three_times_is_not_a_roster():
     assert d.kept
 
 
+# --- 017g-1: candidate detectors (audit only, not wired into select) ------------------------
+DOMESTIC_SANCTIONS = (
+    "Name: RAM EXAMPLE\nDOB: 01/01/1970\nPlace of Birth: Nowhere\nPP. No: X0000000\n"
+    "NIC: 000\nCitizenship: 000"
+)
+
+
+def test_labelled_sanctions_without_pob_is_caught_but_rule_5_misses_it():
+    from rag.selection import document_sanctions, document_sanctions_labelled
+
+    c = pd_chunk(DOMESTIC_SANCTIONS)
+    assert document_sanctions_labelled([c]) == {ROSTER_URL}
+    assert document_sanctions([c]) == set()  # the gap this detector reports
+    assert select([c], verdicts={})[0].kept  # and select() is deliberately unchanged
+
+
+def test_regulation_form_field_is_not_caught():
+    from rag.selection import document_sanctions_labelled, personal_data_signals
+
+    c = pd_chunk("फारम: जन्म मिति ........ बाबुको नाम ........", url="https://a.gov.np/reg")
+    assert document_sanctions_labelled([c]) == set()
+    sig = personal_data_signals([c])["https://a.gov.np/reg"]
+    assert sig["tabular_rows"] == 0
+    assert sig["sanctions_labelled_chunks"] == 0
+    assert sig["relative_labels_max"] == 1  # one label; the report's threshold of 2 over-flags regulations on purpose
+
+
+def test_devanagari_serial_row_is_counted():
+    from rag.selection import personal_data_signals
+
+    text = "१ | 70000 | RAM EXAMPLE | HARI EXAMPLE | कैलाली, धनगढी नगरपालिका\n1 | 123 | X | Y | Z"
+    sig = personal_data_signals([pd_chunk(text)])[ROSTER_URL]
+    assert sig["tabular_rows"] == 2
+    assert sig["local_level_words"] == 1
+
+
+def test_signals_count_labels_and_title_keyword():
+    from rag.selection import personal_data_signals
+
+    c = pd_chunk("बाबुको नाम | बाजेको नाम | रोल नं", title="Shortlist of candidates")
+    sig = personal_data_signals([c])[ROSTER_URL]
+    assert sig["relative_labels_max"] == 3
+    assert sig["title_keyword"] == 1
+
+
+def test_candidate_report_lists_counts_and_never_prints_chunk_text():
+    from scripts.personal_data_candidates import build_candidates, render_md
+
+    secret = "ZZUNIQUEEXAMPLENAME"
+    rows_text = "\n".join(f"{i} | {1000 + i} | {secret} | P | Q" for i in range(1, 13))
+    listing = pd_chunk(rows_text, url="https://a.gov.np/list", title="Some list")
+    clean = pd_chunk("how to apply for a service", url="https://a.gov.np/clean", title="Guide")
+    rows = build_candidates([listing, clean])
+    assert [r["source_url"] for r in rows] == ["https://a.gov.np/list"]
+    assert rows[0]["signals"]["tabular_rows"] == 12 and rows[0]["chunks"] == 1
+    out = render_md(rows)
+    assert "tabular_rows=12" in out and "a.gov.np/clean" not in out
+    assert secret not in out and "1005" not in out
+
+
+def test_existing_roster_and_sanctions_behaviour_unchanged():
+    from rag.selection import document_personal_data
+
+    assert document_personal_data([pd_chunk(PA_THREE)]) == {ROSTER_URL}
+    assert document_personal_data([pd_chunk("DOB: x POB: y")]) == {ROSTER_URL}
+    assert document_personal_data([pd_chunk("DOB: x PP. No")]) == set()
+
+
 def test_tokens_split_across_chunks_do_not_add_up():
     """The threshold is per chunk (a roster page holds many in one place), not per document."""
     decisions = select([pd_chunk("PA0000001 PA0000002", idx=0), pd_chunk("PA0000003", idx=1)],
