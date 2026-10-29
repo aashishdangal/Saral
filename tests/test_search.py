@@ -79,6 +79,77 @@ def test_cache_row_from_other_model_is_a_miss(tmp_path):
     cache.close()
 
 
+class DetBackend(FakeBackend):
+    """Deterministic and text-dependent, so batch vs single can be compared."""
+
+    def embed(self, texts, batch_size=None):
+        self.seen.append(list(texts))
+        return [[float(len(t) + i % 7) for i in range(self.dim)] for t in texts]
+
+
+def test_embed_queries_one_call_with_only_uncached(tmp_path):
+    cache = VectorCache(tmp_path / "q.sqlite")
+    backend = DetBackend()
+    s.embed_query("a", backend=backend, cache=cache)
+    backend.seen.clear()
+    vecs = s.embed_queries(["a", "bb", "ccc"], backend=backend, cache=cache)
+    assert backend.seen == [["bb", "ccc"]]  # one call, uncached only
+    assert vecs[0] == DetBackend().embed(["a"])[0]
+    assert len(vecs) == 3
+    cache.close()
+
+
+def test_embed_queries_fully_cached_needs_no_backend(tmp_path):
+    cache = VectorCache(tmp_path / "q.sqlite")
+    first = s.embed_queries(["a", "bb"], backend=DetBackend(), cache=cache)
+    assert s.embed_queries(["a", "bb"], backend=None, cache=cache) == first
+    cache.close()
+
+
+def test_embed_queries_batch_equals_per_text():
+    texts = ["a", "bb", "ccc"]
+    batched = s.embed_queries(texts, backend=DetBackend())
+    assert batched == [s.embed_query(t, backend=DetBackend()) for t in texts]
+
+
+def test_retrieve_does_not_load_backend_when_all_cached(tmp_path, monkeypatch):
+    from rag import ask
+
+    cache = VectorCache(tmp_path / "q.sqlite")
+    s.embed_queries(["q"], backend=DetBackend(), cache=cache)
+    cache.close()
+    monkeypatch.setattr(ask, "QUERY_CACHE_PATH", tmp_path / "q.sqlite")
+    import rag.embeddings as emb
+
+    monkeypatch.setattr(emb, "get_backend", lambda *a, **k: pytest.fail("backend loaded"))
+
+    class Stop(Exception):
+        pass
+
+    def stop(_target):
+        raise Stop
+
+    monkeypatch.setattr(ask, "_connect", stop)
+    with pytest.raises(Stop):  # got past embedding without a backend
+        ask.retrieve("q", mode="vector")
+
+
+@pytest.mark.slow
+@pytest.mark.skipif(os.getenv("SARAL_RUN_MODEL_TESTS") != "1",
+                    reason="needs the real model; set SARAL_RUN_MODEL_TESTS=1")
+def test_real_model_batch_matches_single():
+    from rag.embeddings import get_backend
+
+    b = get_backend("cpu")
+    texts = ["passport kasari banaune", "राहदानी", "citizenship fee"]
+    batch = b.embed(texts)
+    for t, v in zip(texts, batch):
+        w = b.embed([t])[0]
+        dot = sum(x * y for x, y in zip(v, w))
+        cos = dot / (math.sqrt(sum(x * x for x in v)) * math.sqrt(sum(y * y for y in w)))
+        assert cos >= 0.9999
+
+
 @pytest.mark.parametrize("k", [0, -1, 1001, 5.5, "5", None, True])
 def test_bad_k_rejected_before_sql(k):
     class NoSql:

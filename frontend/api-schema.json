@@ -8,7 +8,7 @@
           "type": "integer"
         },
         "mode": {
-          "default": "vector",
+          "default": "alias",
           "title": "Mode",
           "type": "string"
         },

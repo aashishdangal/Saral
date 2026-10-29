@@ -92,7 +92,26 @@ def test_search_returns_well_formed_hits(fake_retrieve):
 
 def test_search_defaults(fake_retrieve):
     assert client.get("/search", params={"q": "x"}).status_code == 200
+    assert fake_retrieve == [("x", 5, "alias")]  # alias is the default since 017b-5
+
+
+def test_search_explicit_vector_still_works(fake_retrieve):
+    assert client.get("/search", params={"q": "x", "mode": "vector"}).status_code == 200
     assert fake_retrieve == [("x", 5, "vector")]
+
+
+def test_ask_defaults_to_alias_and_vector_still_accepted(ask_env, monkeypatch):
+    ask_env(FakeProvider(good_answer()))
+    modes = []
+
+    def spy(q, *, k=5, mode="vector", target="local"):
+        modes.append(mode)
+        return ask_hits()
+
+    monkeypatch.setattr(rag_ask, "retrieve", spy)
+    assert post_ask({"question": ASK_Q}).status_code == 200
+    assert post_ask({"question": ASK_Q, "mode": "vector"}).status_code == 200
+    assert modes == ["alias", "vector"]
 
 
 def test_hit_json_has_exactly_the_declared_fields(fake_retrieve):

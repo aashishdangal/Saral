@@ -31,7 +31,7 @@ from rag.search import (
     _needs_backend,
     check_k,
     chunks_table_is_empty,
-    embed_query,
+    embed_queries,
     variant_search,
     vector_search,
 )
@@ -117,6 +117,8 @@ def normalise_question(q: str) -> str:
 # ---------------------------------------------------------------- retrieval
 
 
+# NOTE: the API defaults to "alias" (017b-5: hit@5 30/47 vs 24/47); the library default stays
+# "vector" so the eval baselines and the CLI keep their recorded meaning.
 def retrieve(question: str, *, k: int = 5, mode: str = "vector", target: str = "local",
              exact: bool = False) -> list[Hit]:
     """Embed through the query-vector cache, then search. The returned order is final.
@@ -139,7 +141,8 @@ def retrieve(question: str, *, k: int = 5, mode: str = "vector", target: str = "
 
             backend = get_backend()
         # Keyed by variant index, which is what variant_search expects.
-        vecs = {i: embed_query(t, backend=backend, cache=cache) for i, t in enumerate(texts)}
+        # One batched model call for all uncached variants (faster than one at a time).
+        vecs = dict(enumerate(embed_queries(texts, backend=backend, cache=cache)))
     finally:
         cache.close()
 
@@ -169,6 +172,8 @@ def answer_question(
     question: str,
     *,
     k: int = 5,
+    # API defaults to "alias" (017b-5: hit@5 30/47 vs 24/47); the library stays "vector" so
+    # eval baselines and the CLI keep their recorded meaning.
     mode: str = "vector",
     target: str = "local",
     hits: list[Hit] | None = None,

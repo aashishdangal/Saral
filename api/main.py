@@ -148,7 +148,8 @@ def _to_wire(hit: Hit) -> SearchHit:
         503: {"model": ErrorResponse},
     },
 )
-def search(q: str, k: int = 5, mode: str = "vector"):
+def search(q: str, k: int = 5, mode: str = "alias"):
+    # Default "alias" since step 017b-5: hit@5 30/47 vs 24/47 for "vector" (see AskRequest).
     # 400s: these messages are written by our own code and never contain the query text.
     if mode not in MODES:
         return _error(400, f"mode must be one of {list(MODES)}")

@@ -57,7 +57,10 @@ class AskRequest(BaseModel):
     # paid model. It is framework-level validation, so it returns FastAPI's 422, not our 400.
     question: str = Field(max_length=2000)
     k: int = 5
-    mode: str = "vector"
+    # Default "alias" (step 017b-5): eval hit@5 30/47 vs 24/47 for plain vector (Romanized
+    # 8/16 vs 3/16). Costs ~1.86 embeddings per question (max 3), embedded in one batch
+    # (~94 ms vs ~87 ms for a single query). "vector" is still accepted.
+    mode: str = "alias"
 
 
 class Source(BaseModel):
