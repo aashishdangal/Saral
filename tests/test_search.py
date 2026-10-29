@@ -276,6 +276,54 @@ def test_variant_search_without_keyword_makes_no_keyword_legs(monkeypatch):
     assert calls["keyword"] == []
 
 
+class _RecordingConn:
+    """Records every SQL string; returns no rows. Lets us read the SET without a database."""
+
+    def __init__(self):
+        self.sql = []
+
+    def transaction(self):
+        import contextlib
+
+        return contextlib.nullcontext()
+
+    def execute(self, sql, params=None):
+        self.sql.append(sql)
+
+        class _R:
+            def fetchall(self):
+                return []
+
+        return _R()
+
+
+# Literals on purpose: a silent revert of the constant to 40 must fail here.
+@pytest.mark.parametrize("k,expected", [(5, 400), (30, 400), (500, 1000), (1000, 1000)])
+def test_vector_search_ef_search_uses_constant_and_twice_k(monkeypatch, k, expected):
+    monkeypatch.setattr("pgvector.psycopg.register_vector", lambda conn: None)
+    conn = _RecordingConn()
+    s.vector_search(conn, [0.0] * EMBEDDING_DIM, k)
+    assert f"SET LOCAL hnsw.ef_search = {expected}" in conn.sql
+    assert "SET LOCAL enable_indexscan = off" not in conn.sql  # default stays approximate
+    conn2 = _RecordingConn()
+    s.vector_search(conn2, [0.0] * EMBEDDING_DIM, k, exact=True)
+    assert "SET LOCAL enable_indexscan = off" in conn2.sql
+
+
+def test_variant_search_passes_exact_to_every_vector_leg(monkeypatch):
+    seen = []
+
+    def fake_vector(conn, vec, k, **kw):
+        seen.append(kw.get("exact", False))
+        return [_vhit(1)]
+
+    monkeypatch.setattr(s, "vector_search", fake_vector)
+    s.variant_search(None, "q", 5, vecs={0: [0.0], 1: [1.0]}, include_keyword=False,
+                     variants=["q", "v"], exact=True)
+    s.variant_search(None, "q", 5, vecs={0: [0.0]}, include_keyword=False, variants=["q"])
+    assert seen == [True, True, False]
+
+
 def test_single_variant_equals_plain_vector_order(monkeypatch):
     # the guarantee for already-Devanagari queries: one vector leg fuses to itself exactly
     hits = [_vhit(n) for n in (5, 3, 9, 1)]

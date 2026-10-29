@@ -117,8 +117,12 @@ def normalise_question(q: str) -> str:
 # ---------------------------------------------------------------- retrieval
 
 
-def retrieve(question: str, *, k: int = 5, mode: str = "vector", target: str = "local") -> list[Hit]:
-    """Embed through the query-vector cache, then search. The returned order is final."""
+def retrieve(question: str, *, k: int = 5, mode: str = "vector", target: str = "local",
+             exact: bool = False) -> list[Hit]:
+    """Embed through the query-vector cache, then search. The returned order is final.
+
+    exact=True forces exact (non-index) vector search; only the eval uses it, to check a
+    result against HNSW artefacts."""
     check_k(k)
     if mode not in MODES:
         raise ValueError(f"mode must be one of {list(MODES)}, got {mode!r}")
@@ -143,10 +147,11 @@ def retrieve(question: str, *, k: int = 5, mode: str = "vector", target: str = "
         if chunks_table_is_empty(conn):
             raise EmptyCorpusError("the chunks table is empty; nothing to search")
         if mode == "vector":
-            return vector_search(conn, vecs[0], k)
+            return vector_search(conn, vecs[0], k, exact=exact)
         # include_keyword=False: the keyword legs are blocked by the keyword plan guard (the
         # keyword query is not yet proven to use its index), so alias mode is vector legs only.
-        fused = variant_search(conn, question, k, vecs=vecs, include_keyword=False, variants=texts)
+        fused = variant_search(conn, question, k, vecs=vecs, include_keyword=False, variants=texts,
+                               exact=exact)
         return [f.hit for f in fused]
 
 

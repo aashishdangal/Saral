@@ -182,6 +182,17 @@ def chunks_table_is_empty(conn) -> bool:
     return conn.execute("SELECT EXISTS (SELECT 1 FROM chunks)").fetchone()[0] is False
 
 
+# hnsw.ef_search for every vector query. Measured 2026-10-29 (29,827 chunks, 66 eval questions)
+# against exact search at k=5: ef 40 (the Postgres default) recall@5 0.888 and URL-scored
+# hit@5 23/47, MRR 0.355; ef 100 0.945; ef 200 0.958; ef 400 0.985 and hit@5 24/47, MRR 0.377,
+# identical to exact, at ~3.5 ms/query (exact ~158 ms). The approximate graph differs on every
+# index rebuild (up to +-2 questions moved), so a low value makes results depend on build luck.
+# Hosted search is network-bound (~78 ms), so the extra few ms are negligible there.
+HNSW_EF_SEARCH = 400
+# pgvector rejects hnsw.ef_search above 1000, and check_k allows k up to 1000 (2*k = 2000).
+HNSW_EF_SEARCH_MAX = 1000
+
+
 def set_exact_mode(conn) -> None:
     """Forbid index scans for the current transaction so Postgres sorts every row.
 
@@ -202,10 +213,10 @@ def vector_search(conn, vec: list[float], k: int, *, exact: bool = False) -> lis
     k = check_k(k)
     register_vector(conn)
     with conn.transaction():  # SET LOCAL lasts only until this transaction ends
-        # The server default hnsw.ef_search is 40: the index never examines more candidates
-        # than that, so LIMIT 100 would silently lose recall. Keep it >= k. Safe to
+        # The index never examines more candidates than ef_search, so a small value silently
+        # loses recall; keep it >= 2k so fusion legs (k=FUSE_FETCH) are covered too. Safe to
         # interpolate: SET takes no bound parameters and k was validated as an int above.
-        conn.execute(f"SET LOCAL hnsw.ef_search = {max(40, 2 * k)}")
+        conn.execute(f"SET LOCAL hnsw.ef_search = {min(max(HNSW_EF_SEARCH, 2 * k), HNSW_EF_SEARCH_MAX)}")
         if exact:
             set_exact_mode(conn)
         rows = conn.execute(SEARCH_SQL, (HalfVector(vec), k)).fetchall()
@@ -234,6 +245,7 @@ def hybrid_search(
 def variant_search(
     conn, query: str, k: int, *, vecs: Mapping[int, list[float]], fetch: int = FUSE_FETCH,
     include_keyword: bool, combine: str = DEFAULT_COMBINE, variants: Sequence[str] | None = None,
+    exact: bool = False,
 ) -> list[FusedHit]:
     """Alias-expanded search (step 015c-2): one leg per query variant, fused by rank position.
 
@@ -254,7 +266,7 @@ def variant_search(
     n = max(fetch, k)
     legs: dict[str, list[Hit]] = {}
     for i in sorted(vecs):
-        legs[f"vector:{i}"] = vector_search(conn, vecs[i], n)
+        legs[f"vector:{i}"] = vector_search(conn, vecs[i], n, exact=exact)
     if include_keyword:
         for i in sorted(vecs):
             hits = keyword_search(conn, variants[i], n, combine=combine)

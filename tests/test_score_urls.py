@@ -101,3 +101,26 @@ def test_main_refuses_overwrite_and_writes_no_text(tmp_path, monkeypatch):
     assert secret not in (out / "017-vector.md").read_text(encoding="utf-8")
     assert su.main(argv) == 1  # refuses to overwrite
     assert su.main(argv + ["--force"]) == 0
+
+
+@pytest.mark.parametrize("mode", ["vector", "alias"])
+def test_exact_flag_reaches_retrieve_and_uses_separate_report_names(tmp_path, monkeypatch, mode):
+    import rag.ask
+
+    seen = []
+
+    def fake_retrieve(question, **kw):
+        seen.append(kw)
+        return [hit("P")]
+
+    monkeypatch.setattr(rag.ask, "retrieve", fake_retrieve)
+    monkeypatch.setattr("rag.search.check_k", lambda k: k)
+    qfile = tmp_path / "q.jsonl"
+    qfile.write_text(json.dumps({**q("a", ["P"]), "service": "s"}) + "\n", encoding="utf-8")
+    out = tmp_path / "out"
+    base = ["--questions", str(qfile), "--out-dir", str(out), "--mode", mode]
+    assert su.main(base) == 0
+    assert "exact" not in seen[-1]  # default call is unchanged
+    assert su.main(base + ["--exact"]) == 0
+    assert seen[-1]["exact"] is True and seen[-1]["mode"] == mode
+    assert (out / f"017-{mode}.json").exists() and (out / f"017-{mode}-exact.json").exists()

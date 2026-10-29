@@ -141,10 +141,14 @@ def render_md(result: dict, mode: str) -> str:
     return "\n".join(out) + "\n"
 
 
-def retrieve_all(questions: list[dict], k: int, mode: str, target: str) -> dict:
+def retrieve_all(questions: list[dict], k: int, mode: str, target: str,
+                 exact: bool = False) -> dict:
     from rag.ask import retrieve  # imported late so scoring tests never load the stack
 
-    return {q["id"]: retrieve(q["question"], k=k, mode=mode, target=target) for q in questions}
+    # exact is only passed when asked for, so the default call is identical to before.
+    extra = {"exact": True} if exact else {}
+    return {q["id"]: retrieve(q["question"], k=k, mode=mode, target=target, **extra)
+            for q in questions}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -155,11 +159,15 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--questions", type=Path, default=DEFAULT_QUESTIONS)
     p.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
     p.add_argument("--force", action="store_true", help="overwrite existing reports")
+    p.add_argument("--exact", action="store_true",
+                   help="force exact vector search (no HNSW); reports get an '-exact' suffix "
+                        "so they never overwrite the normal ones")
     args = p.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    json_out = args.out_dir / f"017-{args.mode}.json"
-    md_out = args.out_dir / f"017-{args.mode}.md"
+    stem = f"017-{args.mode}" + ("-exact" if args.exact else "")
+    json_out = args.out_dir / f"{stem}.json"
+    md_out = args.out_dir / f"{stem}.md"
     # Refuse before the slow retrieval run, not after it.
     for path in (json_out, md_out):
         if path.exists() and not args.force:
@@ -171,7 +179,7 @@ def main(argv: list[str] | None = None) -> int:
 
         check_k(args.k)
         questions = load_questions(args.questions)
-        hits = retrieve_all(questions, args.k, args.mode, args.target)
+        hits = retrieve_all(questions, args.k, args.mode, args.target, args.exact)
     except (ValueError, RuntimeError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
