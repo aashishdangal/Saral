@@ -42,11 +42,56 @@ class FusedHit:
     # The Hit from the leg where the chunk ranked best (ties: the first leg in the mapping).
     # Its .score is a leftover from that ONE leg (cosine or ts_rank) and is meaningless to
     # compare across fused entries. rrf_score is the only ordering value.
+    # EXCEPTION (017b-3): from fuse_max_score the field holds the chunk's best cosine
+    # similarity, not an RRF sum. The name is kept so the report schema and the printers do
+    # not change; the value is still "the ordering value", just on the cosine scale.
     hit: Hit
     rrf_score: float
     # leg name -> this chunk's 1-based rank in that leg. Absent legs did not return it, which
     # is how 015b-3 counts fused chunks that came ONLY from the keyword leg.
     ranks: dict[str, int]
+
+
+def fuse_max_score(legs: Mapping[str, Sequence[Hit]], *, limit: int) -> list[FusedHit]:
+    """Fuse VECTOR-ONLY legs by each chunk's best cosine similarity (step 017b-3).
+
+    WHY not RRF here: every alias-variant leg is the same model scoring the same chunks, so
+    their cosine scores are directly comparable and one leg's strong match should count.
+    RRF's agreement bias (015b-3) is right for unlike legs (vector vs keyword) but buries a
+    chunk that a single good variant ranks first while several variants rank others
+    mediocrely. Never pass keyword legs: ts_rank is not on the cosine scale.
+
+    Result shape matches fuse(): rrf_score holds the best cosine (see FusedHit), ranks holds
+    the chunk's rank in every leg that returned it, hit is the Hit from the leg with the
+    highest score. Ties: the chunk's rank in its best-scoring leg (lower first), then earlier
+    leg, then (source_url, chunk_index)."""
+    if limit < 1:
+        raise ValueError(f"limit must be at least 1, got {limit!r}")
+
+    # key -> (score, rank, leg order, Hit) of the best occurrence
+    best: dict[tuple[str, int], tuple[float, int, int, Hit]] = {}
+    ranks: dict[tuple[str, int], dict[str, int]] = {}
+    for leg_no, (name, hits) in enumerate(legs.items()):
+        seen: set[tuple[str, int]] = set()
+        for rank, hit in enumerate(hits, start=1):
+            key = fusion_key(hit)
+            if key in seen:
+                raise ValueError(f"leg {name!r} contains {key!r} more than once")
+            seen.add(key)
+            ranks.setdefault(key, {})[name] = rank
+            cur = best.get(key)
+            # Strict ">": on an equal score the earlier leg keeps the Hit.
+            if cur is None or hit.score > cur[0]:
+                best[key] = (hit.score, rank, leg_no, hit)
+
+    def order(key: tuple[str, int]):
+        score, rank, leg_no, _ = best[key]
+        return (-score, rank, leg_no, key[0], key[1])
+
+    return [
+        FusedHit(hit=best[key][3], rrf_score=best[key][0], ranks=ranks[key])
+        for key in sorted(best, key=order)[:limit]
+    ]
 
 
 def fuse(

@@ -250,14 +250,8 @@
       "hits": [
         {
           "source_url": "https://verification1.nepalpassport.gov.np/uploads/_3d4c0b22b2.pdf",
-          "chunk_index": 25,
-          "score": 0.5369,
-          "relevant": false
-        },
-        {
-          "source_url": "https://verification1.nepalpassport.gov.np/uploads/Ll_LV_75m_Y_Mpj_Box1_Guw_Tql_FV_8h3vgw5_metac_G_Fzc3_Bvcn_Qt_Yn_Jv_Y2h1cm_Uuc_G_Rm_bf018aaf5a.pdf",
-          "chunk_index": 5,
-          "score": 0.5343,
+          "chunk_index": 26,
+          "score": 0.57,
           "relevant": false
         },
         {
@@ -268,14 +262,20 @@
         },
         {
           "source_url": "https://verification1.nepalpassport.gov.np/uploads/Ll_LV_75m_Y_Mpj_Box1_Guw_Tql_FV_8h3vgw5_metac_G_Fzc3_Bvcn_Qt_Yn_Jv_Y2h1cm_Uuc_G_Rm_bf018aaf5a.pdf",
-          "chunk_index": 13,
-          "score": 0.5338,
+          "chunk_index": 3,
+          "score": 0.5589,
+          "relevant": false
+        },
+        {
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/_3d4c0b22b2.pdf",
+          "chunk_index": 25,
+          "score": 0.5453,
           "relevant": false
         },
         {
           "source_url": "https://verification1.nepalpassport.gov.np/uploads/Ll_LV_75m_Y_Mpj_Box1_Guw_Tql_FV_8h3vgw5_metac_G_Fzc3_Bvcn_Qt_Yn_Jv_Y2h1cm_Uuc_G_Rm_bf018aaf5a.pdf",
-          "chunk_index": 3,
-          "score": 0.5589,
+          "chunk_index": 5,
+          "score": 0.5423,
           "relevant": false
         }
       ]
@@ -286,7 +286,7 @@
       "split": "tune",
       "expect": "answerable",
       "status": "scored",
-      "first_relevant_rank": 4,
+      "first_relevant_rank": 3,
       "hits": [
         {
           "source_url": "https://giwmscdnone.gov.np/media/files/Citizen-Charter_pu61yxq.pdf",
@@ -301,21 +301,21 @@
           "relevant": false
         },
         {
-          "source_url": "https://moha.gov.np/assets/2/%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%B2_%E0%A4%A8%E0%A4%BE%E0%A4%97%E0%A4%B0%E0%A4%BF%E0%A4%95%E0%A4%A4%E0%A4%BE_%28%E0%A4%A4%E0%A5%87%E0%A4%B8%E0%A5%8D%E0%A4%B0%E0%A5%8B_%E0%A4%B8%E0%A4%82%E0%A4%B6%E0%A5%8B%E0%A4%A7%E0%A4%A8%29_%E0%A4%A8%E0%A4%BF%E0%A4%AF%E0%A4%AE%E0%A4%BE%E0%A4%B5%E0%A4%B2%E0%A5%80_%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A6_%28%E0%A5%A8%E0%A5%AE_%E0%A5%AC_%E0%A5%AA%29.pdf/file",
-          "chunk_index": 13,
-          "score": 0.5178,
+          "source_url": "https://moha.gov.np/assets/2/%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%B2_%E0%A4%A8%E0%A4%BE%E0%A4%97%E0%A4%B0%E0%A4%BF%E0%A4%95%E0%A4%A4%E0%A4%BE_%E0%A4%A8%E0%A4%BF%E0%A4%AF%E0%A4%AE%E0%A4%BE%E0%A4%B5%E0%A4%B2%E0%A5%80_%E0%A5%A8%E0%A5%A6%E0%A5%AC%E0%A5%A9%281%29.pdf/file",
+          "chunk_index": 4,
+          "score": 0.5791,
+          "relevant": true
+        },
+        {
+          "source_url": "https://nepalconsular.gov.np/pages/consular-authentication-9/",
+          "chunk_index": 0,
+          "score": 0.5715,
           "relevant": false
         },
         {
           "source_url": "https://moha.gov.np/assets/2/%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%B2_%E0%A4%A8%E0%A4%BE%E0%A4%97%E0%A4%B0%E0%A4%BF%E0%A4%95%E0%A4%A4%E0%A4%BE_%E0%A4%A8%E0%A4%BF%E0%A4%AF%E0%A4%AE%E0%A4%BE%E0%A4%B5%E0%A4%B2%E0%A5%80_%E0%A5%A8%E0%A5%A6%E0%A5%AC%E0%A5%A9%281%29.pdf/file",
-          "chunk_index": 23,
-          "score": 0.5195,
-          "relevant": true
-        },
-        {
-          "source_url": "https://moha.gov.np/assets/2/%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%B2_%E0%A4%A8%E0%A4%BE%E0%A4%97%E0%A4%B0%E0%A4%BF%E0%A4%95%E0%A4%A4%E0%A4%BE_%E0%A4%A8%E0%A4%BF%E0%A4%AF%E0%A4%AE%E0%A4%BE%E0%A4%B5%E0%A4%B2%E0%A5%80_%E0%A5%A8%E0%A5%A6%E0%A5%AC%E0%A5%A9%281%29.pdf/file",
-          "chunk_index": 4,
-          "score": 0.5791,
+          "chunk_index": 15,
+          "score": 0.5694,
           "relevant": true
         }
       ]
@@ -329,6 +329,18 @@
       "first_relevant_rank": null,
       "hits": [
         {
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/CamScanner11-10_mmi0s9z.pdf",
+          "chunk_index": 0,
+          "score": 0.6156,
+          "relevant": false
+        },
+        {
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B0%E0%A4%BE%E0%A4%B7%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AF%20%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%9A%E0%A4%AF%E0%A4%AA%E0%A4%A4%E0%A5%8D%E0%A4%B0%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A7%E0%A5%80%20%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%A4%E0%A5%8D%E0%A4%B0_6fpjsvg.pdf",
+          "chunk_index": 0,
+          "score": 0.6137,
+          "relevant": false
+        },
+        {
           "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B0%E0%A4%BE%E0%A4%B7%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AF%20%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%9A%E0%A4%AF%E0%A4%AA%E0%A4%A4%E0%A5%8D%E0%A4%B0%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A7%E0%A5%80%20%E0%A4%B8%E0%A5%81%E0%A4%9A%E0%A4%A8%E0%A4%BEc5_lx13uid.pdf",
           "chunk_index": 0,
           "score": 0.6082,
@@ -341,21 +353,9 @@
           "relevant": false
         },
         {
-          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/CamScanner11-10_mmi0s9z.pdf",
-          "chunk_index": 0,
-          "score": 0.6156,
-          "relevant": false
-        },
-        {
           "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B0%E0%A4%BE%E0%A4%B7%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AF%20%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%9A%E0%A4%AF%E0%A4%AA%E0%A4%A4%E0%A5%8D%E0%A4%B0%20%E0%A4%B0%E0%A4%A6%E0%A5%8D%E0%A4%A7%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A7%E0%A4%AE%E0%A4%BE_thf0vkl.pdf",
           "chunk_index": 1,
-          "score": 0.5505,
-          "relevant": false
-        },
-        {
-          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B0%E0%A4%BE%E0%A4%B7%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AF%20%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%9A%E0%A4%AF%E0%A4%AA%E0%A4%A4%E0%A5%8D%E0%A4%B0%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A7%E0%A5%80%20%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%A4%E0%A5%8D%E0%A4%B0_6fpjsvg.pdf",
-          "chunk_index": 0,
-          "score": 0.6137,
+          "score": 0.6004,
           "relevant": false
         }
       ]
@@ -382,20 +382,20 @@
         },
         {
           "source_url": "https://ird.gov.np/faq/",
-          "chunk_index": 110,
-          "score": 0.5576,
+          "chunk_index": 105,
+          "score": 0.5834,
+          "relevant": true
+        },
+        {
+          "source_url": "https://ird.gov.np/faq/",
+          "chunk_index": 88,
+          "score": 0.5821,
           "relevant": true
         },
         {
           "source_url": "https://ird.gov.np/faq/",
           "chunk_index": 87,
           "score": 0.5787,
-          "relevant": true
-        },
-        {
-          "source_url": "https://ird.gov.np/faq/",
-          "chunk_index": 93,
-          "score": 0.5674,
           "relevant": true
         }
       ]
@@ -406,18 +406,18 @@
       "split": "holdout",
       "expect": "answerable",
       "status": "scored",
-      "first_relevant_rank": null,
+      "first_relevant_rank": 1,
       "hits": [
         {
-          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/Image_009_eofvoo5.pdf",
+          "source_url": "https://dofe.gov.np/pages/public-important",
           "chunk_index": 0,
-          "score": 0.6265,
-          "relevant": false
+          "score": 0.6497,
+          "relevant": true
         },
         {
-          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/Document_2019010309550_9maqcnv.pdf",
-          "chunk_index": 25,
-          "score": 0.6245,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/open-5country-2083-01-02_31ta6qr.pdf",
+          "chunk_index": 0,
+          "score": 0.6462,
           "relevant": false
         },
         {
@@ -427,15 +427,15 @@
           "relevant": false
         },
         {
-          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/open-5country-2083-01-02_31ta6qr.pdf",
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/Image_009_eofvoo5.pdf",
           "chunk_index": 0,
-          "score": 0.6462,
+          "score": 0.6437,
           "relevant": false
         },
         {
-          "source_url": "https://ssf.gov.np/images/news/16430171669623_labor-act-2074.pdf",
-          "chunk_index": 10,
-          "score": 0.614,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/notice-2082-12-27_bq6utqt.pdf",
+          "chunk_index": 0,
+          "score": 0.637,
           "relevant": false
         }
       ]
@@ -449,9 +449,15 @@
       "first_relevant_rank": null,
       "hits": [
         {
+          "source_url": "https://mofa.gov.np/pages/nrn-24",
+          "chunk_index": 0,
+          "score": 0.7204,
+          "relevant": false
+        },
+        {
           "source_url": "https://immigration.gov.np/visa-fees-and-documents",
           "chunk_index": 1,
-          "score": 0.692,
+          "score": 0.7138,
           "relevant": false
         },
         {
@@ -467,15 +473,9 @@
           "relevant": false
         },
         {
-          "source_url": "https://immigration.gov.np/visa-fees-and-documents",
-          "chunk_index": 0,
-          "score": 0.6819,
-          "relevant": false
-        },
-        {
-          "source_url": "https://giwmscdnone.gov.np/media/files/Protocol%20and%20Consular%20Handbook-2024%20(1)_7fgiprz_inecjqi.pdf",
-          "chunk_index": 21,
-          "score": 0.689,
+          "source_url": "https://immigration.gov.np/visa-information",
+          "chunk_index": 4,
+          "score": 0.6944,
           "relevant": false
         }
       ]
@@ -491,7 +491,7 @@
         {
           "source_url": "https://ssf.gov.np/images/news/16186699046542_newsletter-vol-4.pdf",
           "chunk_index": 10,
-          "score": 0.6958,
+          "score": 0.7297,
           "relevant": true
         },
         {
@@ -503,19 +503,19 @@
         {
           "source_url": "https://ssf.gov.np/images/news/16775525458657_retirement_withdraw_process.pdf",
           "chunk_index": 0,
-          "score": 0.6817,
+          "score": 0.7128,
           "relevant": false
         },
         {
-          "source_url": "https://ssf.gov.np/images/news/16775525458657_retirement_withdraw_process.pdf",
+          "source_url": "https://ssf.gov.np/images/news/17126518797828_Year%204%20vol%201%20chaitra%202080.pdf",
           "chunk_index": 1,
-          "score": 0.6688,
+          "score": 0.7013,
           "relevant": false
         },
         {
-          "source_url": "https://ssf.gov.np/videos",
-          "chunk_index": 0,
-          "score": 0.6598,
+          "source_url": "https://ssf.gov.np/images/news/16185856575175_newsletter-vol-2.pdf",
+          "chunk_index": 15,
+          "score": 0.6993,
           "relevant": false
         }
       ]
@@ -531,7 +531,7 @@
         {
           "source_url": "https://immigration.gov.np/visa-information",
           "chunk_index": 1,
-          "score": 0.7313,
+          "score": 0.739,
           "relevant": false
         },
         {
@@ -548,14 +548,14 @@
         },
         {
           "source_url": "https://immigration.gov.np/visa-fees-and-documents",
-          "chunk_index": 0,
-          "score": 0.6934,
+          "chunk_index": 2,
+          "score": 0.6976,
           "relevant": true
         },
         {
           "source_url": "https://immigration.gov.np/visa-fees-and-documents",
-          "chunk_index": 2,
-          "score": 0.6976,
+          "chunk_index": 0,
+          "score": 0.6935,
           "relevant": true
         }
       ]
@@ -577,13 +577,13 @@
         {
           "source_url": "https://mofa.gov.np/pages/contact-office--birgunj-14",
           "chunk_index": 1,
-          "score": 0.6664,
+          "score": 0.684,
           "relevant": null
         },
         {
           "source_url": "https://giwmscdnone.gov.np/media/files/Protocol%20and%20Consular%20Handbook-2024%20(1)_7fgiprz_inecjqi.pdf",
           "chunk_index": 36,
-          "score": 0.6777,
+          "score": 0.6819,
           "relevant": null
         },
         {
@@ -593,9 +593,9 @@
           "relevant": null
         },
         {
-          "source_url": "https://giwmscdnone.gov.np/media/files/Protocol%20and%20Consular%20Handbook-2024%20(1)_7fgiprz_inecjqi.pdf",
-          "chunk_index": 35,
-          "score": 0.6426,
+          "source_url": "https://nepalpassport.gov.np/concurrent-locations",
+          "chunk_index": 0,
+          "score": 0.6447,
           "relevant": null
         }
       ]
@@ -609,9 +609,21 @@
       "first_relevant_rank": null,
       "hits": [
         {
-          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/3_rxb15mu.pdf",
-          "chunk_index": 3,
-          "score": 0.5494,
+          "source_url": "https://giwmscdnone.gov.np/media/files/%E0%A4%B5%E0%A4%BF%E0%A4%AD%E0%A4%BE%E0%A4%97%E0%A4%95%E0%A5%8B%20%E0%A4%A8%E0%A4%BE%E0%A4%97%E0%A4%B0%E0%A4%BF%E0%A4%95%20%E0%A4%AC%E0%A4%A1%E0%A4%BE%E0%A4%AA%E0%A4%A4%E0%A5%8D%E0%A4%B0._p4j5y5s.pdf",
+          "chunk_index": 2,
+          "score": 0.5864,
+          "relevant": false
+        },
+        {
+          "source_url": "https://giwmscdnone.gov.np/media/files/%E0%A4%B5%E0%A4%BF%E0%A4%AD%E0%A4%BE%E0%A4%97%E0%A4%95%E0%A5%8B%20%E0%A4%A8%E0%A4%BE%E0%A4%97%E0%A4%B0%E0%A4%BF%E0%A4%95%20%E0%A4%AC%E0%A4%A1%E0%A4%BE%E0%A4%AA%E0%A4%A4%E0%A5%8D%E0%A4%B0_huurp6d.pdf",
+          "chunk_index": 2,
+          "score": 0.586,
+          "relevant": false
+        },
+        {
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/_2b55d5bdcb.pdf",
+          "chunk_index": 0,
+          "score": 0.5732,
           "relevant": false
         },
         {
@@ -621,21 +633,9 @@
           "relevant": false
         },
         {
-          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/2_gsy5n4f.pdf",
-          "chunk_index": 11,
-          "score": 0.5456,
-          "relevant": false
-        },
-        {
-          "source_url": "https://ird.gov.np/content/13668/taxpayer-service-and-registration/",
-          "chunk_index": 0,
-          "score": 0.5442,
-          "relevant": false
-        },
-        {
-          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/2_gsy5n4f.pdf",
-          "chunk_index": 16,
-          "score": 0.543,
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/_2b55d5bdcb.pdf",
+          "chunk_index": 1,
+          "score": 0.5656,
           "relevant": false
         }
       ]
@@ -691,13 +691,13 @@
         {
           "source_url": "https://immigration.gov.np/download-notice-file/Notices-202605082106078473.pdf",
           "chunk_index": 32,
-          "score": 0.6122,
+          "score": 0.6175,
           "relevant": false
         },
         {
-          "source_url": "https://moha.gov.np/assets/2/Directive_on_Targeted_Financial_Sanctions_on_Terrorist_Financing_Proliferation_Financing_December_2025%281%29.pdf/file",
-          "chunk_index": 128,
-          "score": 0.6033,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%95%E0%A4%AE%E0%A5%8D%E0%A4%AA%E0%A4%A8%E0%A5%80%20%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A6%E0%A5%87%E0%A4%B6%E0%A4%BF%E0%A4%95%E0%A4%BE%20%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%A8%20%E0%A4%A6%E0%A5%8B%E0%A4%B8%E0%A5%8D%E0%A4%B0%E0%A5%8B%20%E0%A4%B8%E0%A4%82%E0%A4%B8%E0%A5%8B%E0%A4%A7%E0%A4%A8%20%E0%A4%B8%E0%A4%AE%E0%A5%87%E0%A4%A4_9tspn6a.pdf",
+          "chunk_index": 3,
+          "score": 0.6057,
           "relevant": false
         },
         {
@@ -707,15 +707,15 @@
           "relevant": false
         },
         {
-          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/DOC1a0_lstm0vc.pdf",
-          "chunk_index": 0,
-          "score": 0.5995,
+          "source_url": "https://moha.gov.np/assets/2/Directive_on_Targeted_Financial_Sanctions_on_Terrorist_Financing_Proliferation_Financing_December_2025%281%29.pdf/file",
+          "chunk_index": 128,
+          "score": 0.6033,
           "relevant": false
         },
         {
-          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/15.%E0%A4%95%E0%A4%AE%E0%A5%8D%E0%A4%AA%E0%A4%A8%E0%A5%80%20%E0%A4%90%E0%A4%A8%2C%20%E0%A5%A8%E0%A5%A6%E0%A5%AC%E0%A5%A9_tjmyk33_2i5ewnw.pdf",
-          "chunk_index": 6,
-          "score": 0.6016,
+          "source_url": "https://giwmscdnone.gov.np/media/files/Protocol%20and%20Consular%20Handbook-2024%20(1)_7fgiprz_inecjqi.pdf",
+          "chunk_index": 55,
+          "score": 0.6023,
           "relevant": false
         }
       ]
@@ -891,13 +891,7 @@
         {
           "source_url": "https://nepalpolice.gov.np/media/filer_public/a1/2b/a12b7e19-1fcb-47c1-b5d8-2102d3b1f1fc/tech_asi-dsp_bigyapan_20780525.pdf",
           "chunk_index": 13,
-          "score": 0.6338,
-          "relevant": false
-        },
-        {
-          "source_url": "https://giwmscdnone.gov.np/media/files/Citizen-Charter_pu61yxq.pdf",
-          "chunk_index": 5,
-          "score": 0.6174,
+          "score": 0.6363,
           "relevant": false
         },
         {
@@ -907,15 +901,21 @@
           "relevant": false
         },
         {
-          "source_url": "https://nepalpolice.gov.np/media/filer_public/f7/0f/f70f808e-edd2-433e-a23d-85afe20270bb/mahanagariya-2071-01-05.pdf",
-          "chunk_index": 6,
-          "score": 0.6141,
+          "source_url": "https://giwmscdnone.gov.np/media/files/Citizen-Charter_pu61yxq.pdf",
+          "chunk_index": 5,
+          "score": 0.6261,
           "relevant": false
         },
         {
-          "source_url": "https://nepalpolice.gov.np/media/filer_public/21/a4/21a49ed4-4888-4cc8-bac0-cadfffd83e36/k-9-karyanirdesan.pdf",
-          "chunk_index": 34,
-          "score": 0.6145,
+          "source_url": "https://nepalpolice.gov.np/media/filer_public/f7/0f/f70f808e-edd2-433e-a23d-85afe20270bb/mahanagariya-2071-01-05.pdf",
+          "chunk_index": 6,
+          "score": 0.6205,
+          "relevant": false
+        },
+        {
+          "source_url": "https://nepalpolice.gov.np/media/filer_public/2f/05/2f052421-e448-43c2-aa17-b8b2a44079be/prhr-nymvl-2071.pdf",
+          "chunk_index": 157,
+          "score": 0.6163,
           "relevant": false
         }
       ]
@@ -931,31 +931,31 @@
         {
           "source_url": "https://nepalpolice.gov.np/media/filer_public/21/a4/21a49ed4-4888-4cc8-bac0-cadfffd83e36/k-9-karyanirdesan.pdf",
           "chunk_index": 34,
-          "score": 0.5392,
+          "score": 0.5417,
           "relevant": false
         },
         {
           "source_url": "https://nepalpolice.gov.np/media/filer_public/21/a4/21a49ed4-4888-4cc8-bac0-cadfffd83e36/k-9-karyanirdesan.pdf",
           "chunk_index": 36,
-          "score": 0.5297,
+          "score": 0.5392,
           "relevant": false
         },
         {
           "source_url": "https://giwmscdnone.gov.np/media/files/Verification_Letters_Format_4_September_-Final%5B1%5D%20(1)_76popbh.pdf",
           "chunk_index": 0,
-          "score": 0.5248,
-          "relevant": false
-        },
-        {
-          "source_url": "https://giwmscdnone.gov.np/media/files/Verification_Letters_Format_4_September_-Final%5B1%5D%20(1)_76popbh.pdf",
-          "chunk_index": 6,
-          "score": 0.5128,
+          "score": 0.5284,
           "relevant": false
         },
         {
           "source_url": "https://giwmscdnone.gov.np/media/files/Verification_Letters_Format_4_September_-Final%5B1%5D_regnak9.docx",
           "chunk_index": 0,
           "score": 0.5176,
+          "relevant": false
+        },
+        {
+          "source_url": "https://giwmscdnone.gov.np/media/files/Verification_Letters_Format_4_September_-Final%5B1%5D%20(1)_76popbh.pdf",
+          "chunk_index": 6,
+          "score": 0.5158,
           "relevant": false
         }
       ]
@@ -1009,33 +1009,33 @@
       "first_relevant_rank": 1,
       "hits": [
         {
-          "source_url": "https://donidcr.gov.np/pages/about-frequently-asked-questions--registration-5",
-          "chunk_index": 5,
-          "score": 0.6794,
-          "relevant": true
-        },
-        {
           "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%98%E0%A4%9F%E0%A4%A8%E0%A4%BE%20%E0%A4%A6%E0%A4%B0%E0%A5%8D%E0%A4%A4%E0%A4%BE%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A7%E0%A5%80%20%E0%A4%AC%E0%A4%BE%E0%A4%B0%E0%A4%AE%E0%A5%8D%E0%A4%AC%E0%A4%BE%E0%A4%B0%20%E0%A4%B8%E0%A5%8B%E0%A4%A7%E0%A4%BF%E0%A4%A8%E0%A5%87%20%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%B6%E0%A5%8D%E0%A4%A8%E0%A4%B9%E0%A4%B0%E0%A5%81_kzs0byk.pdf",
           "chunk_index": 4,
           "score": 0.69,
           "relevant": true
         },
         {
+          "source_url": "https://donidcr.gov.np/pages/about-frequently-asked-questions--registration-5",
+          "chunk_index": 5,
+          "score": 0.6851,
+          "relevant": true
+        },
+        {
           "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/Document%20_htnyaqw.pdf",
           "chunk_index": 2,
-          "score": 0.6666,
+          "score": 0.681,
           "relevant": false
         },
         {
           "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/all%20paged_mrruuhg.pdf",
           "chunk_index": 107,
-          "score": 0.6634,
+          "score": 0.6638,
           "relevant": false
         },
         {
           "source_url": "https://donidcr.gov.np/pages/about-frequently-asked-questions--registration-5",
           "chunk_index": 6,
-          "score": 0.6498,
+          "score": 0.6555,
           "relevant": true
         }
       ]
@@ -1049,33 +1049,33 @@
       "first_relevant_rank": null,
       "hits": [
         {
-          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%A4%E0%A5%8D%E0%A4%B0%201_gmuahqd.pdf",
-          "chunk_index": 1,
-          "score": 0.4828,
-          "relevant": false
-        },
-        {
-          "source_url": "https://immigration.gov.np/download-notice-file/Notices-202605082219148907.pdf",
-          "chunk_index": 10,
-          "score": 0.4757,
-          "relevant": false
-        },
-        {
-          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/17%20%E0%A4%B0%E0%A4%BE%E0%A4%B7%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AF%20%E0%A4%9C%E0%A4%A8%E0%A4%B8%E0%A4%82%E0%A4%96%E0%A5%8D%E0%A4%AF%E0%A4%BE%20%E0%A4%A8%E0%A5%80%E0%A4%A4%E0%A4%BF%2C%20%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A8_5zczpdb.pdf",
-          "chunk_index": 37,
-          "score": 0.4961,
-          "relevant": false
-        },
-        {
           "source_url": "https://verification1.nepalpassport.gov.np/uploads/13_xlv20s9_cc8d8e6054.pdf",
           "chunk_index": 28,
           "score": 0.5337,
           "relevant": false
         },
         {
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%95%E0%A4%AE%E0%A5%8D%E0%A4%AA%E0%A4%A8%E0%A5%80%20%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A6%E0%A5%87%E0%A4%B6%E0%A4%BF%E0%A4%95%E0%A4%BE%20%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%A8%20%E0%A4%A6%E0%A5%8B%E0%A4%B8%E0%A5%8D%E0%A4%B0%E0%A5%8B%20%E0%A4%B8%E0%A4%82%E0%A4%B8%E0%A5%8B%E0%A4%A7%E0%A4%A8%20%E0%A4%B8%E0%A4%AE%E0%A5%87%E0%A4%A4_9tspn6a.pdf",
+          "chunk_index": 62,
+          "score": 0.5279,
+          "relevant": false
+        },
+        {
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%A4%E0%A5%8D%E0%A4%B0%201_gmuahqd.pdf",
+          "chunk_index": 1,
+          "score": 0.5168,
+          "relevant": false
+        },
+        {
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/Document%20_htnyaqw.pdf",
+          "chunk_index": 1,
+          "score": 0.5165,
+          "relevant": false
+        },
+        {
           "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B8%E0%A5%82%E0%A4%9A%E0%A4%A8%E0%A4%BE%20%E0%A4%A4%E0%A4%A5%E0%A4%BE%20%E0%A4%B8%E0%A4%9E%E0%A5%8D%E0%A4%9A%E0%A4%BE%E0%A4%B0%20%E0%A4%95%E0%A5%8D%E0%A4%B7%E0%A5%87%E0%A4%A4%E0%A5%8D%E0%A4%B0%E0%A4%95%E0%A5%8B%20%E0%A4%A6%E0%A5%80%E0%A4%B0%E0%A5%8D%E0%A4%98%E0%A4%95%E0%A4%BE%E0%A4%B2%E0%A5%80%E0%A4%A8%20%E0%A4%A8%E0%A5%80%E0%A4%A4%E0%A4%BF%20%E0%A5%A8%E0%A5%A6%E0%A5%AB%E0%A5%AF_w3lxlpw.pdf",
           "chunk_index": 18,
-          "score": 0.4884,
+          "score": 0.5108,
           "relevant": false
         }
       ]
@@ -1135,10 +1135,10 @@
           "relevant": true
         },
         {
-          "source_url": "https://verification1.nepalpassport.gov.np/uploads/Ll_LV_75m_Y_Mpj_Box1_Guw_Tql_FV_8h3vgw5_metac_G_Fzc3_Bvcn_Qt_Yn_Jv_Y2h1cm_Uuc_G_Rm_bf018aaf5a.pdf",
-          "chunk_index": 6,
-          "score": 0.629,
-          "relevant": false
+          "source_url": "https://nepalpassport.gov.np/process/-20",
+          "chunk_index": 0,
+          "score": 0.7269,
+          "relevant": true
         },
         {
           "source_url": "https://nepalpassport.gov.np/process/-12",
@@ -1153,10 +1153,10 @@
           "relevant": true
         },
         {
-          "source_url": "https://nepalpassport.gov.np/process/-20",
-          "chunk_index": 0,
-          "score": 0.7269,
-          "relevant": true
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/Ll_LV_75m_Y_Mpj_Box1_Guw_Tql_FV_8h3vgw5_metac_G_Fzc3_Bvcn_Qt_Yn_Jv_Y2h1cm_Uuc_G_Rm_bf018aaf5a.pdf",
+          "chunk_index": 6,
+          "score": 0.7087,
+          "relevant": false
         }
       ]
     },
@@ -1176,14 +1176,8 @@
         },
         {
           "source_url": "https://verification1.nepalpassport.gov.np/uploads/_3d4c0b22b2.pdf",
-          "chunk_index": 25,
-          "score": 0.5567,
-          "relevant": false
-        },
-        {
-          "source_url": "https://verification1.nepalpassport.gov.np/uploads/_3d4c0b22b2.pdf",
-          "chunk_index": 23,
-          "score": 0.5561,
+          "chunk_index": 26,
+          "score": 0.5841,
           "relevant": false
         },
         {
@@ -1193,9 +1187,15 @@
           "relevant": false
         },
         {
-          "source_url": "https://verification1.nepalpassport.gov.np/uploads/Ll_LV_75m_Y_Mpj_Box1_Guw_Tql_FV_8h3vgw5_metac_G_Fzc3_Bvcn_Qt_Yn_Jv_Y2h1cm_Uuc_G_Rm_bf018aaf5a.pdf",
-          "chunk_index": 0,
-          "score": 0.5632,
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/_d584ecb991.pdf",
+          "chunk_index": 6,
+          "score": 0.5688,
+          "relevant": false
+        },
+        {
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/_3d4c0b22b2.pdf",
+          "chunk_index": 24,
+          "score": 0.5672,
           "relevant": false
         }
       ]
@@ -1267,10 +1267,10 @@
           "relevant": false
         },
         {
-          "source_url": "https://immigration.gov.np/visa-information",
-          "chunk_index": 0,
-          "score": 0.6733,
-          "relevant": true
+          "source_url": "https://immigration.gov.np/eta-visa-nepal",
+          "chunk_index": 1,
+          "score": 0.685,
+          "relevant": false
         },
         {
           "source_url": "https://immigration.gov.np/download-notice-file/Notices-202606181738426747.pdf",
@@ -1291,13 +1291,13 @@
         {
           "source_url": "https://immigration.gov.np/download-notice-file/Notices-20260508221730919.pdf",
           "chunk_index": 19,
-          "score": 0.5419,
+          "score": 0.5472,
           "relevant": false
         },
         {
           "source_url": "https://immigration.gov.np/download-notice-file/Notices-202605082214592603.pdf",
           "chunk_index": 19,
-          "score": 0.5341,
+          "score": 0.5413,
           "relevant": false
         },
         {
@@ -1313,9 +1313,9 @@
           "relevant": false
         },
         {
-          "source_url": "https://immigration.gov.np/citizen-charter",
-          "chunk_index": 0,
-          "score": 0.5178,
+          "source_url": "https://immigration.gov.np/eta-visa-nepal",
+          "chunk_index": 2,
+          "score": 0.5238,
           "relevant": false
         }
       ]
@@ -1377,7 +1377,7 @@
         {
           "source_url": "https://ird.gov.np/content/13668/taxpayer-service-and-registration/",
           "chunk_index": 0,
-          "score": 0.6595,
+          "score": 0.6676,
           "relevant": true
         },
         {
@@ -1389,13 +1389,13 @@
         {
           "source_url": "https://ird.gov.np/faq/",
           "chunk_index": 100,
-          "score": 0.6363,
+          "score": 0.6399,
           "relevant": false
         },
         {
           "source_url": "https://ird.gov.np/faq/",
           "chunk_index": 172,
-          "score": 0.635,
+          "score": 0.637,
           "relevant": false
         }
       ]
@@ -1406,18 +1406,24 @@
       "split": "tune",
       "expect": "thin",
       "status": "scored",
-      "first_relevant_rank": null,
+      "first_relevant_rank": 1,
       "hits": [
         {
-          "source_url": "https://ird.gov.np/faq/",
-          "chunk_index": 192,
-          "score": 0.5371,
-          "relevant": false
+          "source_url": "https://ird.gov.np/content/13668/taxpayer-service-and-registration/",
+          "chunk_index": 0,
+          "score": 0.579,
+          "relevant": true
         },
         {
           "source_url": "https://ird.gov.np/faq/",
-          "chunk_index": 170,
-          "score": 0.5417,
+          "chunk_index": 192,
+          "score": 0.5635,
+          "relevant": false
+        },
+        {
+          "source_url": "https://ird.gov.np/office/inlandrevenueofficebaglung/content/13668/taxpayer-service-and-registration/",
+          "chunk_index": 0,
+          "score": 0.5622,
           "relevant": false
         },
         {
@@ -1428,14 +1434,8 @@
         },
         {
           "source_url": "https://ird.gov.np/faq/",
-          "chunk_index": 100,
-          "score": 0.541,
-          "relevant": false
-        },
-        {
-          "source_url": "https://ird.gov.np/faq/",
-          "chunk_index": 125,
-          "score": 0.526,
+          "chunk_index": 170,
+          "score": 0.5463,
           "relevant": false
         }
       ]
@@ -1611,31 +1611,31 @@
         {
           "source_url": "https://giwmscdnone.gov.np/media/files/Verification_Letters_Format_4_September_-Final%5B1%5D_regnak9.docx",
           "chunk_index": 4,
-          "score": 0.5717,
+          "score": 0.576,
           "relevant": null
         },
         {
           "source_url": "https://giwmscdnone.gov.np/media/files/Verification_Letters_Format_4_September_-Final%5B1%5D%20(1)_76popbh.pdf",
           "chunk_index": 5,
-          "score": 0.569,
+          "score": 0.5728,
           "relevant": null
         },
         {
           "source_url": "https://giwmscdnone.gov.np/media/files/Verification_Letters_Format_4_September_-Final%5B1%5D%20(1)_76popbh.pdf",
           "chunk_index": 12,
-          "score": 0.5676,
-          "relevant": null
-        },
-        {
-          "source_url": "https://giwmscdnone.gov.np/media/files/TWIMC_Consular_Documents_-_Final%5B1%5D_3scpfyl.pdf",
-          "chunk_index": 2,
-          "score": 0.5645,
+          "score": 0.5706,
           "relevant": null
         },
         {
           "source_url": "https://giwmscdnone.gov.np/media/files/TWIMC_Consular_Documents_-_Final%5B1%5D_d4keeet.docx",
           "chunk_index": 4,
           "score": 0.5694,
+          "relevant": null
+        },
+        {
+          "source_url": "https://giwmscdnone.gov.np/media/files/TWIMC_Consular_Documents_-_Final%5B1%5D_3scpfyl.pdf",
+          "chunk_index": 2,
+          "score": 0.5676,
           "relevant": null
         }
       ]
@@ -1849,9 +1849,9 @@
       "first_relevant_rank": null,
       "hits": [
         {
-          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/eNID%20(Provisional%20NID)%20%E0%A4%A1%E0%A4%BE%E0%A4%89%E0%A4%A8%E0%A4%B2%E0%A5%8B%E0%A4%A1%20%E0%A4%97%E0%A4%B0%E0%A5%8D%E0%A4%A8%20%E0%A4%B8%E0%A4%95%E0%A4%BF%E0%A4%A8%E0%A5%87%20%E0%A4%B8%E0%A5%87%E0%A4%B5%E0%A4%BE%20%E0%A4%B6%E0%A5%81%E0%A4%B0%E0%A5%81%E0%A4%B5%E0%A4%BE%E0%A4%A4%20%E0%A4%97%E0%A4%B0%E0%A4%BF%E0%A4%8F%E0%A4%95%E0%A5%8B%20%E0%A4%B8%E0%A5%82%E0%A4%9A%E0%A4%A8%E0%A4%BE_jl7rxuy.pdf",
-          "chunk_index": 0,
-          "score": 0.6626,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B0%E0%A4%BE%E0%A4%B7%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AF%20%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%9A%E0%A4%AF%E0%A4%AA%E0%A4%A4%E0%A5%8D%E0%A4%B0%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A7%E0%A5%80%20%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%A4%E0%A5%8D%E0%A4%B0_6fpjsvg.pdf",
+          "chunk_index": 4,
+          "score": 0.7045,
           "relevant": null
         },
         {
@@ -1861,21 +1861,21 @@
           "relevant": null
         },
         {
-          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/Manual-withOTP_q4p4emt.pdf",
-          "chunk_index": 1,
-          "score": 0.6375,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/DOC15_uehqxda.pdf",
+          "chunk_index": 0,
+          "score": 0.6968,
           "relevant": null
         },
         {
-          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B0%E0%A4%BE%E0%A4%B7%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AF%20%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%9A%E0%A4%AF%E0%A4%AA%E0%A4%A4%E0%A5%8D%E0%A4%B0%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A7%E0%A5%80%20%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%A4%E0%A5%8D%E0%A4%B0_6fpjsvg.pdf",
-          "chunk_index": 4,
-          "score": 0.7045,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/2Notice_aqxtg03.pdf",
+          "chunk_index": 0,
+          "score": 0.6893,
           "relevant": null
         },
         {
-          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%B2%E0%A5%80%20%E0%A4%A8%E0%A4%BE%E0%A4%97%E0%A4%B0%E0%A4%BF%E0%A4%95%E0%A4%95%E0%A5%8B%20%E0%A4%B0%E0%A4%BE%E0%A4%B7%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AF%20%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%9A%E0%A4%AF%E0%A4%AA%E0%A4%A4%E0%A5%8D%E0%A4%B0%20%E0%A4%B5%E0%A4%BF%E0%A4%B5%E0%A4%B0%E0%A4%A3%20%E0%A4%A6%E0%A4%B0%E0%A5%8D%E0%A4%A4%E0%A4%BE%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A7%E0%A5%80%20%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%A4%E0%A5%8D%E0%A4%B0_lanjgwh.pdf",
-          "chunk_index": 2,
-          "score": 0.6399,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/full%20notice_qffab4i.pdf",
+          "chunk_index": 0,
+          "score": 0.6852,
           "relevant": null
         }
       ]
@@ -1886,14 +1886,8 @@
       "split": "tune",
       "expect": "answerable",
       "status": "scored",
-      "first_relevant_rank": 5,
+      "first_relevant_rank": 2,
       "hits": [
-        {
-          "source_url": "https://mofa.gov.np/pages/apply-43-backup",
-          "chunk_index": 0,
-          "score": 0.6339,
-          "relevant": false
-        },
         {
           "source_url": "https://mofa.gov.np/pages/nrn-24",
           "chunk_index": 0,
@@ -1901,22 +1895,28 @@
           "relevant": false
         },
         {
-          "source_url": "https://giwmscdnone.gov.np/media/files/TWIMC_Consular_Documents_-_Final%5B1%5D_d4keeet.docx",
-          "chunk_index": 8,
-          "score": 0.6283,
-          "relevant": false
-        },
-        {
-          "source_url": "https://giwmscdnone.gov.np/media/files/TWIMC_Consular_Documents_-_Final%5B1%5D_d4keeet.docx",
-          "chunk_index": 12,
-          "score": 0.6255,
-          "relevant": false
-        },
-        {
           "source_url": "https://moha.gov.np/assets/2/%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%B2_%E0%A4%A8%E0%A4%BE%E0%A4%97%E0%A4%B0%E0%A4%BF%E0%A4%95%E0%A4%A4%E0%A4%BE_%E0%A4%A8%E0%A4%BF%E0%A4%AF%E0%A4%AE%E0%A4%BE%E0%A4%B5%E0%A4%B2%E0%A5%80_%E0%A5%A8%E0%A5%A6%E0%A5%AC%E0%A5%A9%281%29.pdf/file",
           "chunk_index": 24,
           "score": 0.6434,
           "relevant": true
+        },
+        {
+          "source_url": "https://mofa.gov.np/pages/apply-43-backup",
+          "chunk_index": 0,
+          "score": 0.6412,
+          "relevant": false
+        },
+        {
+          "source_url": "https://giwmscdnone.gov.np/media/files/TWIMC_Consular_Documents_-_Final%5B1%5D_d4keeet.docx",
+          "chunk_index": 8,
+          "score": 0.64,
+          "relevant": false
+        },
+        {
+          "source_url": "https://giwmscdnone.gov.np/media/files/TWIMC_Consular_Documents_-_Final%5B1%5D_d4keeet.docx",
+          "chunk_index": 2,
+          "score": 0.6332,
+          "relevant": false
         }
       ]
     },
@@ -1931,25 +1931,25 @@
         {
           "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%AF%E0%A4%BE%E0%A4%A4%E0%A5%8D%E0%A4%B0%E0%A5%81%E0%A4%B2%E0%A5%87%20%E0%A4%86%E0%A4%AB%E0%A5%8D%E0%A4%A8%E0%A5%8B%20%E0%A4%B8%E0%A4%BE%E0%A4%A5%E0%A4%AE%E0%A4%BE%20%E0%A4%B2%E0%A5%8D%E0%A4%AF%E0%A4%BE%E0%A4%89%E0%A4%A8%20%E0%A4%B0%20%E0%A4%B2%E0%A5%88%E0%A4%9C%E0%A4%BE%E0%A4%A8%20%E0%A4%AA%E0%A4%BE%E0%A4%89%E0%A4%A8%E0%A5%87%20%E0%A4%A8%E0%A4%BF%E0%A4%9C%E0%A5%80%20%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%AF%E0%A5%8B%E0%A4%97%E0%A4%95%E0%A4%BE%20%E0%A4%AE%E0%A4%BE%E0%A4%B2%E0%A4%B5%E0%A4%B8%E0%A5%8D%E0%A4%A4%E0%A5%81%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A7%E0%A5%80%20%E0%A4%B8%E0%A5%82%E0%A4%9A%E0%A4%A8%E0%A4%BE%2C%20%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A8_jwumbdl.pdf",
           "chunk_index": 6,
-          "score": 0.6272,
+          "score": 0.6485,
           "relevant": true
         },
         {
           "source_url": "https://giwmscdnone.gov.np/media/files/Customs%20Tariff%202026.27%20Final%205_26_olewrcw.pdf",
           "chunk_index": 622,
-          "score": 0.6145,
+          "score": 0.6307,
+          "relevant": false
+        },
+        {
+          "source_url": "https://giwmscdnone.gov.np/media/files/%E0%A4%8F%E0%A4%95%E0%A5%80%E0%A4%95%E0%A5%83%E0%A4%A4%20%E0%A4%AD%E0%A4%A8%E0%A5%8D%E0%A4%B8%E0%A4%BE%E0%A4%B0%20%E0%A4%AE%E0%A4%B9%E0%A4%B8%E0%A5%81%E0%A4%B2%20%E0%A4%A6%E0%A4%B0%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A6%E0%A5%80%20%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A9%E0%A5%A4%E0%A5%A6%E0%A5%AE%E0%A5%AA_qv4xx54.pdf",
+          "chunk_index": 1161,
+          "score": 0.6198,
           "relevant": false
         },
         {
           "source_url": "https://giwmscdnone.gov.np/media/files/%E0%A4%8F%E0%A4%95%E0%A5%80%E0%A4%95%E0%A5%83%E0%A4%A4%20%E0%A4%AD%E0%A4%A8%E0%A5%8D%E0%A4%B8%E0%A4%BE%E0%A4%B0%20%E0%A4%AE%E0%A4%B9%E0%A4%B8%E0%A5%81%E0%A4%B2%20%E0%A4%A6%E0%A4%B0%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A6%E0%A5%80%20%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A9%E0%A5%A4%E0%A5%A6%E0%A5%AE%E0%A5%AA_qv4xx54.pdf",
           "chunk_index": 1388,
           "score": 0.619,
-          "relevant": false
-        },
-        {
-          "source_url": "https://giwmscdnone.gov.np/media/files/Customs%20Tariff%202026.27%20Final%205_26_olewrcw.pdf",
-          "chunk_index": 529,
-          "score": 0.5774,
           "relevant": false
         },
         {
@@ -1971,31 +1971,31 @@
         {
           "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/ilovepdf_merged_0vyo3jg.pdf",
           "chunk_index": 2,
-          "score": 0.6407,
+          "score": 0.666,
           "relevant": null
         },
         {
           "source_url": "https://moest.gov.np/pages/faq",
           "chunk_index": 1,
-          "score": 0.6317,
+          "score": 0.6502,
           "relevant": null
         },
         {
           "source_url": "https://moest.gov.np/pages/faq",
           "chunk_index": 2,
-          "score": 0.6039,
+          "score": 0.6189,
           "relevant": null
         },
         {
           "source_url": "https://nepalconsular.gov.np/pages/frequently-asked-questions--faqs-",
           "chunk_index": 2,
-          "score": 0.6029,
+          "score": 0.6167,
           "relevant": null
         },
         {
           "source_url": "https://giwmscdnone.gov.np/media/files/%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%B2%20%E0%A4%B5%E0%A4%BF%E0%A4%A6%E0%A5%8D%E0%A4%AF%E0%A4%BE%20%E0%A4%AD%E0%A5%82%E0%A4%B7%E0%A4%A3%20%E0%A4%A4%E0%A4%A5%E0%A4%BE%20%E0%A4%B0%E0%A4%BE%E0%A4%B7%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AF%20%E0%A4%B6%E0%A4%BF%E0%A4%95%E0%A5%8D%E0%A4%B7%E0%A4%BE%20%E0%A4%AA%E0%A5%81%E0%A4%B0%E0%A4%B8%E0%A5%8D%E0%A4%95%E0%A4%BE%E0%A4%B0%20%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A6%E0%A5%87%E0%A4%B6%E0%A4%BF%E0%A4%95%E0%A4%BE_91xnxzp.pdf",
           "chunk_index": 6,
-          "score": 0.5991,
+          "score": 0.6154,
           "relevant": null
         }
       ]
@@ -2011,31 +2011,31 @@
         {
           "source_url": "https://giwmscdnone.gov.np/media/files/Protocol%20and%20Consular%20Handbook-2024%20(1)_7fgiprz_inecjqi.pdf",
           "chunk_index": 55,
-          "score": 0.7393,
+          "score": 0.7503,
           "relevant": false
         },
         {
           "source_url": "https://immigration.gov.np/visa-fees-and-documents",
           "chunk_index": 1,
-          "score": 0.6606,
+          "score": 0.6665,
           "relevant": false
         },
         {
           "source_url": "https://giwmscdnone.gov.np/media/files/Protocol%20and%20Consular%20Handbook-2024%20(1)_7fgiprz_inecjqi.pdf",
           "chunk_index": 54,
-          "score": 0.6485,
+          "score": 0.6553,
+          "relevant": false
+        },
+        {
+          "source_url": "https://mofa.gov.np/pages/nrn-24",
+          "chunk_index": 0,
+          "score": 0.64,
           "relevant": false
         },
         {
           "source_url": "https://immigration.gov.np/download-notice-file/Notices-202605082105149724.pdf",
           "chunk_index": 0,
-          "score": 0.6324,
-          "relevant": false
-        },
-        {
-          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%A4%E0%A5%8D%E0%A4%B0%201_gmuahqd.pdf",
-          "chunk_index": 2,
-          "score": 0.6283,
+          "score": 0.637,
           "relevant": false
         }
       ]
@@ -2051,7 +2051,7 @@
         {
           "source_url": "https://giwmscdnone.gov.np/media/files/Category%20AK%202082-83%20English%20(1)_jfsw4vq.pdf",
           "chunk_index": 19,
-          "score": 0.5699,
+          "score": 0.578,
           "relevant": null
         },
         {
@@ -2063,19 +2063,19 @@
         {
           "source_url": "https://giwmscdnone.gov.np/media/files/Category%20AK%202082-83%20English%20(1)_jfsw4vq.pdf",
           "chunk_index": 21,
-          "score": 0.5403,
+          "score": 0.5526,
+          "relevant": null
+        },
+        {
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B8%E0%A4%BE%E0%A4%AE%E0%A4%BE%E0%A4%9C%E0%A4%BF%E0%A4%95%20%E0%A4%B8%E0%A5%81%E0%A4%B0%E0%A4%95%E0%A5%8D%E0%A4%B7%E0%A4%BE%20%E0%A4%AD%E0%A4%A4%E0%A5%8D%E0%A4%A4%E0%A4%BE%20%E0%A4%B5%E0%A4%BF%E0%A4%A4%E0%A4%B0%E0%A4%A3%20%E0%A4%95%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%AF%E0%A4%B5%E0%A4%BF%E0%A4%A7%E0%A4%BF-%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A8_3a19xkg.pdf",
+          "chunk_index": 6,
+          "score": 0.5499,
           "relevant": null
         },
         {
           "source_url": "https://giwmscdnone.gov.np/media/files/Category%20B%202082-83%20English%20(1)_4bgzjog.pdf",
           "chunk_index": 14,
-          "score": 0.5348,
-          "relevant": null
-        },
-        {
-          "source_url": "https://giwmscdnone.gov.np/media/files/Category%20B%202082-83%20English%20(1)_4bgzjog.pdf",
-          "chunk_index": 19,
-          "score": 0.5294,
+          "score": 0.5395,
           "relevant": null
         }
       ]
@@ -2210,32 +2210,32 @@
       "hits": [
         {
           "source_url": "https://ird.gov.np/faq/",
+          "chunk_index": 105,
+          "score": 0.7069,
+          "relevant": true
+        },
+        {
+          "source_url": "https://ird.gov.np/content/13579/notice-regarding-taking-permanent-account-number/",
+          "chunk_index": 0,
+          "score": 0.6935,
+          "relevant": true
+        },
+        {
+          "source_url": "https://ird.gov.np/faq/",
           "chunk_index": 130,
-          "score": 0.638,
+          "score": 0.6855,
+          "relevant": true
+        },
+        {
+          "source_url": "https://ird.gov.np/faq/",
+          "chunk_index": 114,
+          "score": 0.6767,
           "relevant": true
         },
         {
           "source_url": "https://ird.gov.np/faq/",
           "chunk_index": 87,
           "score": 0.6716,
-          "relevant": true
-        },
-        {
-          "source_url": "https://ird.gov.np/faq/",
-          "chunk_index": 113,
-          "score": 0.6471,
-          "relevant": true
-        },
-        {
-          "source_url": "https://ird.gov.np/faq/",
-          "chunk_index": 90,
-          "score": 0.4852,
-          "relevant": true
-        },
-        {
-          "source_url": "https://ird.gov.np/faq/",
-          "chunk_index": 110,
-          "score": 0.6371,
           "relevant": true
         }
       ]
@@ -2249,15 +2249,21 @@
       "first_relevant_rank": null,
       "hits": [
         {
-          "source_url": "https://giwmscdnone.gov.np/media/files/Category%20B%202082-83%20English%20(1)_4bgzjog.pdf",
-          "chunk_index": 9,
-          "score": 0.5174,
-          "relevant": null
-        },
-        {
           "source_url": "https://giwmscdnone.gov.np/media/files/TWIMC_Consular_Documents_-_Final%5B1%5D_3scpfyl.pdf",
           "chunk_index": 13,
           "score": 0.5625,
+          "relevant": null
+        },
+        {
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B8%E0%A4%BE%E0%A4%AE%E0%A4%BE%E0%A4%9C%E0%A4%BF%E0%A4%95%20%E0%A4%B8%E0%A5%81%E0%A4%B0%E0%A4%95%E0%A5%8D%E0%A4%B7%E0%A4%BE%20%E0%A4%95%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%AF%E0%A4%95%E0%A5%8D%E0%A4%B0%E0%A4%AE%20%E0%A4%B8%E0%A4%9E%E0%A5%8D%E0%A4%9A%E0%A4%BE%E0%A4%B2%E0%A4%A8%20%E0%A4%95%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%AF%E0%A4%B5%E0%A4%BF%E0%A4%A7%E0%A4%BF%2C%20%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%AB_a2zwtsd.pdf",
+          "chunk_index": 5,
+          "score": 0.5607,
+          "relevant": null
+        },
+        {
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%AA%E0%A4%A4%E0%A5%8D%E0%A4%B0%20%E0%A4%B0%E0%A4%BE%E0%A4%B7%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AF%20%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%9A%E0%A4%AF%E0%A4%AA%E0%A4%A4%E0%A5%8D%E0%A4%B0%20%E0%A4%A4%E0%A4%A5%E0%A4%BE%20%E0%A4%AA%E0%A4%9E%E0%A5%8D%E0%A4%9C%E0%A5%80%E0%A4%95%E0%A4%B0%E0%A4%A3%20%E0%A4%90%E0%A4%A8%2C%20%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%AC%20%E0%A4%90.%20%E0%A4%A8%E0%A4%BF%E0%A4%AF%E0%A4%AE%E0%A4%BE%E0%A4%B5%E0%A4%B2%E0%A5%80%2C%20%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%AD%20%E0%A4%B8%E0%A4%82%E0%A4%B6%E0%A5%8B%E0%A4%A7%E0%A4%A8%20%E0%A4%AD%E0%A4%8F%E0%A4%95%E0%A5%8B%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A7%E0%A4%AE%E0%A4%BE_q4nl5yf.pdf",
+          "chunk_index": 10,
+          "score": 0.5529,
           "relevant": null
         },
         {
@@ -2267,15 +2273,9 @@
           "relevant": null
         },
         {
-          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/The%20Foreign%20Employment%20Rules%202064%20(2008)_rssdsda.pdf",
-          "chunk_index": 3,
-          "score": 0.523,
-          "relevant": null
-        },
-        {
-          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/g-g-2083-02-13_xu9fx6i.pdf",
-          "chunk_index": 0,
-          "score": 0.4892,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B8%E0%A4%BE%E0%A4%AE%E0%A4%BE%E0%A4%9C%E0%A4%BF%E0%A4%95%20%E0%A4%B8%E0%A5%81%E0%A4%B0%E0%A4%95%E0%A5%8D%E0%A4%B7%E0%A4%BE%20%E0%A4%AD%E0%A4%A4%E0%A5%8D%E0%A4%A4%E0%A4%BE%20%E0%A4%B5%E0%A4%BF%E0%A4%A4%E0%A4%B0%E0%A4%A3%20%E0%A4%95%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%AF%E0%A4%B5%E0%A4%BF%E0%A4%A7%E0%A4%BF-%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A8_3a19xkg.pdf",
+          "chunk_index": 28,
+          "score": 0.5516,
           "relevant": null
         }
       ]
@@ -2286,37 +2286,37 @@
       "split": "tune",
       "expect": "answerable",
       "status": "scored",
-      "first_relevant_rank": null,
+      "first_relevant_rank": 1,
       "hits": [
         {
-          "source_url": "https://giwmscdnone.gov.np/media/files/TWIMC_Consular_Documents_-_Final%5B1%5D_3scpfyl.pdf",
-          "chunk_index": 3,
-          "score": 0.5659,
+          "source_url": "https://nepalpassport.gov.np/process/-12",
+          "chunk_index": 17,
+          "score": 0.5926,
+          "relevant": true
+        },
+        {
+          "source_url": "https://nepalpassport.gov.np/process/-12",
+          "chunk_index": 20,
+          "score": 0.5924,
+          "relevant": true
+        },
+        {
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B8%E0%A4%BE%E0%A4%AE%E0%A4%BE%E0%A4%9C%E0%A4%BF%E0%A4%95%20%E0%A4%B8%E0%A5%81%E0%A4%B0%E0%A4%95%E0%A5%8D%E0%A4%B7%E0%A4%BE%20%E0%A4%AD%E0%A4%A4%E0%A5%8D%E0%A4%A4%E0%A4%BE%20%E0%A4%B5%E0%A4%BF%E0%A4%A4%E0%A4%B0%E0%A4%A3%20%E0%A4%95%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%AF%E0%A4%B5%E0%A4%BF%E0%A4%A7%E0%A4%BF-%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A8_3a19xkg.pdf",
+          "chunk_index": 28,
+          "score": 0.572,
           "relevant": false
         },
         {
-          "source_url": "https://verification1.nepalpassport.gov.np/uploads/_2b55d5bdcb.pdf",
-          "chunk_index": 6,
-          "score": 0.5404,
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/_64d2d4ca93.pdf",
+          "chunk_index": 23,
+          "score": 0.5715,
           "relevant": false
         },
         {
-          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/notice4.13-merged_mpqi3ck.pdf",
-          "chunk_index": 6,
-          "score": 0.5356,
-          "relevant": false
-        },
-        {
-          "source_url": "https://verification1.nepalpassport.gov.np/uploads/Important_Information_about_Online_form_4e8479654b.pdf",
-          "chunk_index": 1,
-          "score": 0.56,
-          "relevant": false
-        },
-        {
-          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B8%E0%A5%82%E0%A4%9A%E0%A4%A8%E0%A4%BE%20%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A8%E0%A5%A4%E0%A5%A6%E0%A5%A8%E0%A5%A4%E0%A5%A6%E0%A5%AE_v945q4l.pdf",
-          "chunk_index": 6,
-          "score": 0.533,
-          "relevant": false
+          "source_url": "https://nepalpassport.gov.np/process/-12",
+          "chunk_index": 29,
+          "score": 0.5715,
+          "relevant": true
         }
       ]
     },
@@ -2329,33 +2329,33 @@
       "first_relevant_rank": null,
       "hits": [
         {
-          "source_url": "https://ird.gov.np/visual-list/",
-          "chunk_index": 0,
-          "score": 0.5937,
-          "relevant": null
-        },
-        {
           "source_url": "https://ird.gov.np/visual-list/?page=1",
           "chunk_index": 0,
           "score": 0.6078,
           "relevant": null
         },
         {
+          "source_url": "https://ird.gov.np/visual-list/",
+          "chunk_index": 0,
+          "score": 0.6069,
+          "relevant": null
+        },
+        {
           "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/biometric_scanner_device_sambandhama_rxcyf6n.pdf",
           "chunk_index": 3,
-          "score": 0.574,
+          "score": 0.5846,
           "relevant": null
         },
         {
           "source_url": "https://ird.gov.np/office/inlandrevenueofficebaglung/content/13668/taxpayer-service-and-registration/",
           "chunk_index": 0,
-          "score": 0.5709,
+          "score": 0.5821,
           "relevant": null
         },
         {
-          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%B2%E0%A5%80%20%E0%A4%A8%E0%A4%BE%E0%A4%97%E0%A4%B0%E0%A4%BF%E0%A4%95%E0%A4%95%E0%A5%8B%20%E0%A4%B0%E0%A4%BE%E0%A4%B7%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AF%20%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%9A%E0%A4%AF%E0%A4%AA%E0%A4%A4%E0%A5%8D%E0%A4%B0%20%E0%A4%B5%E0%A4%BF%E0%A4%B5%E0%A4%B0%E0%A4%A3%20%E0%A4%A6%E0%A4%B0%E0%A5%8D%E0%A4%A4%E0%A4%BE%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A7%E0%A5%80%20%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%A4%E0%A5%8D%E0%A4%B0_lanjgwh.pdf",
-          "chunk_index": 2,
-          "score": 0.5665,
+          "source_url": "https://ird.gov.np/content/13668/taxpayer-service-and-registration/",
+          "chunk_index": 0,
+          "score": 0.5788,
           "relevant": null
         }
       ]
@@ -2409,33 +2409,33 @@
       "first_relevant_rank": null,
       "hits": [
         {
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/15.%E0%A4%95%E0%A4%AE%E0%A5%8D%E0%A4%AA%E0%A4%A8%E0%A5%80%20%E0%A4%90%E0%A4%A8%2C%20%E0%A5%A8%E0%A5%A6%E0%A5%AC%E0%A5%A9_tjmyk33_2i5ewnw.pdf",
+          "chunk_index": 6,
+          "score": 0.5352,
+          "relevant": null
+        },
+        {
+          "source_url": "https://ocr.gov.np/pages/registration",
+          "chunk_index": 0,
+          "score": 0.5264,
+          "relevant": null
+        },
+        {
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/Company%20Ain%202063_nmvkboe.pdf",
+          "chunk_index": 5,
+          "score": 0.5253,
+          "relevant": null
+        },
+        {
           "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/Document_2018072811440_s5gcrdo.pdf",
           "chunk_index": 433,
-          "score": 0.5025,
+          "score": 0.5219,
           "relevant": null
         },
         {
-          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/Document_2018072811440_s5gcrdo.pdf",
-          "chunk_index": 12,
-          "score": 0.4872,
-          "relevant": null
-        },
-        {
-          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/Document_2018072811440_s5gcrdo.pdf",
-          "chunk_index": 656,
-          "score": 0.4732,
-          "relevant": null
-        },
-        {
-          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/Document_2020031305220_nvfu59q.pdf",
-          "chunk_index": 146,
-          "score": 0.5064,
-          "relevant": null
-        },
-        {
-          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/Document_2018072811440_s5gcrdo.pdf",
-          "chunk_index": 620,
-          "score": 0.4617,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/CamScanner%20%EF%BF%BD6-12-25%2013.59%EF%BF%BD_6siwkji.pdf",
+          "chunk_index": 1,
+          "score": 0.5167,
           "relevant": null
         }
       ]
@@ -2449,6 +2449,24 @@
       "first_relevant_rank": 2,
       "hits": [
         {
+          "source_url": "https://immigration.gov.np/eta-visa-nepal",
+          "chunk_index": 2,
+          "score": 0.5287,
+          "relevant": false
+        },
+        {
+          "source_url": "https://immigration.gov.np/download-notice-file/Notices-202606181738426747.pdf",
+          "chunk_index": 1,
+          "score": 0.4995,
+          "relevant": true
+        },
+        {
+          "source_url": "https://immigration.gov.np/visa-information",
+          "chunk_index": 4,
+          "score": 0.4958,
+          "relevant": true
+        },
+        {
           "source_url": "https://immigration.gov.np/citizen-charter",
           "chunk_index": 0,
           "score": 0.4885,
@@ -2459,24 +2477,6 @@
           "chunk_index": 3,
           "score": 0.487,
           "relevant": true
-        },
-        {
-          "source_url": "https://immigration.gov.np/visa-information",
-          "chunk_index": 4,
-          "score": 0.4958,
-          "relevant": true
-        },
-        {
-          "source_url": "https://immigration.gov.np/download-notice-file/Notices-202605082235225806.pdf",
-          "chunk_index": 10,
-          "score": 0.4649,
-          "relevant": false
-        },
-        {
-          "source_url": "https://immigration.gov.np/download-notice-file/Notices-20260508221730919.pdf",
-          "chunk_index": 19,
-          "score": 0.4623,
-          "relevant": false
         }
       ]
     },
@@ -2491,31 +2491,31 @@
         {
           "source_url": "https://giwmscdnone.gov.np/media/files/%E0%A4%8F%E0%A4%95%E0%A5%80%E0%A4%95%E0%A5%83%E0%A4%A4%20%E0%A4%AD%E0%A4%A8%E0%A5%8D%E0%A4%B8%E0%A4%BE%E0%A4%B0%20%E0%A4%AE%E0%A4%B9%E0%A4%B8%E0%A5%81%E0%A4%B2%20%E0%A4%A6%E0%A4%B0%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A6%E0%A5%80%20%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A9%E0%A5%A4%E0%A5%A6%E0%A5%AE%E0%A5%AA_qv4xx54.pdf",
           "chunk_index": 1171,
-          "score": 0.6356,
+          "score": 0.6662,
           "relevant": false
         },
         {
           "source_url": "https://giwmscdnone.gov.np/media/files/%E0%A4%8F%E0%A4%95%E0%A5%80%E0%A4%95%E0%A5%83%E0%A4%A4%20%E0%A4%AD%E0%A4%A8%E0%A5%8D%E0%A4%B8%E0%A4%BE%E0%A4%B0%20%E0%A4%AE%E0%A4%B9%E0%A4%B8%E0%A5%81%E0%A4%B2%20%E0%A4%A6%E0%A4%B0%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A6%E0%A5%80%20%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A9%E0%A5%A4%E0%A5%A6%E0%A5%AE%E0%A5%AA_qv4xx54.pdf",
           "chunk_index": 1170,
-          "score": 0.6131,
+          "score": 0.6525,
           "relevant": false
         },
         {
           "source_url": "https://giwmscdnone.gov.np/media/files/Customs%20Tariff%202026.27%20Final%205_26_olewrcw.pdf",
           "chunk_index": 529,
-          "score": 0.6069,
-          "relevant": false
-        },
-        {
-          "source_url": "https://giwmscdnone.gov.np/media/files/%E0%A4%8F%E0%A4%95%E0%A5%80%E0%A4%95%E0%A5%83%E0%A4%A4%20%E0%A4%AD%E0%A4%A8%E0%A5%8D%E0%A4%B8%E0%A4%BE%E0%A4%B0%20%E0%A4%AE%E0%A4%B9%E0%A4%B8%E0%A5%81%E0%A4%B2%20%E0%A4%A6%E0%A4%B0%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A6%E0%A5%80%20%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A9%E0%A5%A4%E0%A5%A6%E0%A5%AE%E0%A5%AA_qv4xx54.pdf",
-          "chunk_index": 1136,
-          "score": 0.5617,
+          "score": 0.6083,
           "relevant": false
         },
         {
           "source_url": "https://giwmscdnone.gov.np/media/files/%E0%A4%8F%E0%A4%95%E0%A5%80%E0%A4%95%E0%A5%83%E0%A4%A4%20%E0%A4%AD%E0%A4%A8%E0%A5%8D%E0%A4%B8%E0%A4%BE%E0%A4%B0%20%E0%A4%AE%E0%A4%B9%E0%A4%B8%E0%A5%81%E0%A4%B2%20%E0%A4%A6%E0%A4%B0%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A6%E0%A5%80%20%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A9%E0%A5%A4%E0%A5%A6%E0%A5%AE%E0%A5%AA_qv4xx54.pdf",
           "chunk_index": 847,
           "score": 0.6023,
+          "relevant": false
+        },
+        {
+          "source_url": "https://giwmscdnone.gov.np/media/files/%E0%A4%8F%E0%A4%95%E0%A5%80%E0%A4%95%E0%A5%83%E0%A4%A4%20%E0%A4%AD%E0%A4%A8%E0%A5%8D%E0%A4%B8%E0%A4%BE%E0%A4%B0%20%E0%A4%AE%E0%A4%B9%E0%A4%B8%E0%A5%81%E0%A4%B2%20%E0%A4%A6%E0%A4%B0%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A6%E0%A5%80%20%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A9%E0%A5%A4%E0%A5%A6%E0%A5%AE%E0%A5%AA_qv4xx54.pdf",
+          "chunk_index": 1136,
+          "score": 0.5984,
           "relevant": false
         }
       ]
@@ -2526,13 +2526,19 @@
       "split": "tune",
       "expect": "answerable",
       "status": "scored",
-      "first_relevant_rank": 1,
+      "first_relevant_rank": 3,
       "hits": [
         {
-          "source_url": "https://verification1.nepalpassport.gov.np/uploads/_2b55d5bdcb.pdf",
-          "chunk_index": 5,
-          "score": 0.5341,
-          "relevant": true
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/13_xlv20s9_cc8d8e6054.pdf",
+          "chunk_index": 24,
+          "score": 0.5537,
+          "relevant": false
+        },
+        {
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/Ll_LV_75m_Y_Mpj_Box1_Guw_Tql_FV_8h3vgw5_metac_G_Fzc3_Bvcn_Qt_Yn_Jv_Y2h1cm_Uuc_G_Rm_bf018aaf5a.pdf",
+          "chunk_index": 13,
+          "score": 0.5431,
+          "relevant": false
         },
         {
           "source_url": "https://verification1.nepalpassport.gov.np/uploads/2083_5_17_1f414175c3.pdf",
@@ -2541,21 +2547,15 @@
           "relevant": true
         },
         {
-          "source_url": "https://verification1.nepalpassport.gov.np/uploads/Ll_LV_75m_Y_Mpj_Box1_Guw_Tql_FV_8h3vgw5_metac_G_Fzc3_Bvcn_Qt_Yn_Jv_Y2h1cm_Uuc_G_Rm_bf018aaf5a.pdf",
-          "chunk_index": 13,
-          "score": 0.5349,
-          "relevant": false
-        },
-        {
-          "source_url": "https://verification1.nepalpassport.gov.np/uploads/_3d4c0b22b2.pdf",
-          "chunk_index": 25,
-          "score": 0.5259,
-          "relevant": false
-        },
-        {
           "source_url": "https://verification1.nepalpassport.gov.np/uploads/_3d4c0b22b2.pdf",
           "chunk_index": 23,
           "score": 0.5413,
+          "relevant": false
+        },
+        {
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/_3d4c0b22b2.pdf",
+          "chunk_index": 26,
+          "score": 0.5379,
           "relevant": false
         }
       ]
@@ -2575,21 +2575,15 @@
           "relevant": true
         },
         {
-          "source_url": "https://moha.gov.np/assets/2/%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%B2_%E0%A4%A8%E0%A4%BE%E0%A4%97%E0%A4%B0%E0%A4%BF%E0%A4%95%E0%A4%A4%E0%A4%BE_%28%E0%A4%A4%E0%A5%87%E0%A4%B8%E0%A5%8D%E0%A4%B0%E0%A5%8B_%E0%A4%B8%E0%A4%82%E0%A4%B6%E0%A5%8B%E0%A4%A7%E0%A4%A8%29_%E0%A4%A8%E0%A4%BF%E0%A4%AF%E0%A4%AE%E0%A4%BE%E0%A4%B5%E0%A4%B2%E0%A5%80_%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A6_%28%E0%A5%A8%E0%A5%AE_%E0%A5%AC_%E0%A5%AA%29.pdf/file",
-          "chunk_index": 7,
-          "score": 0.5874,
-          "relevant": false
-        },
-        {
-          "source_url": "https://giwmscdnone.gov.np/media/files/%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%B2%E0%A4%95%E0%A5%8B-%E0%A4%B8%E0%A4%82%E0%A4%B5%E0%A4%BF%E0%A4%A7%E0%A4%BE%E0%A4%A8_wnsixzf.pdf",
-          "chunk_index": 4,
-          "score": 0.6429,
-          "relevant": false
+          "source_url": "https://moha.gov.np/assets/2/%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%B2_%E0%A4%A8%E0%A4%BE%E0%A4%97%E0%A4%B0%E0%A4%BF%E0%A4%95%E0%A4%A4%E0%A4%BE_%E0%A4%A8%E0%A4%BF%E0%A4%AF%E0%A4%AE%E0%A4%BE%E0%A4%B5%E0%A4%B2%E0%A5%80_%E0%A5%A8%E0%A5%A6%E0%A5%AC%E0%A5%A9%281%29.pdf/file",
+          "chunk_index": 12,
+          "score": 0.6462,
+          "relevant": true
         },
         {
           "source_url": "https://moha.gov.np/assets/2/%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%B2_%E0%A4%A8%E0%A4%BE%E0%A4%97%E0%A4%B0%E0%A4%BF%E0%A4%95%E0%A4%A4%E0%A4%BE_%E0%A4%A8%E0%A4%BF%E0%A4%AF%E0%A4%AE%E0%A4%BE%E0%A4%B5%E0%A4%B2%E0%A5%80_%E0%A5%A8%E0%A5%A6%E0%A5%AC%E0%A5%A9%281%29.pdf/file",
-          "chunk_index": 6,
-          "score": 0.6401,
+          "chunk_index": 4,
+          "score": 0.6447,
           "relevant": true
         },
         {
@@ -2597,6 +2591,12 @@
           "chunk_index": 1,
           "score": 0.6447,
           "relevant": true
+        },
+        {
+          "source_url": "https://giwmscdnone.gov.np/media/files/%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%B2%E0%A4%95%E0%A5%8B-%E0%A4%B8%E0%A4%82%E0%A4%B5%E0%A4%BF%E0%A4%A7%E0%A4%BE%E0%A4%A8_wnsixzf.pdf",
+          "chunk_index": 4,
+          "score": 0.6429,
+          "relevant": false
         }
       ]
     },
@@ -2665,7 +2665,7 @@
       },
       {
         "id": "q41",
-        "top1_score": 0.5717
+        "top1_score": 0.576
       },
       {
         "id": "q42",
@@ -2685,15 +2685,15 @@
       },
       {
         "id": "q47",
-        "top1_score": 0.6626
+        "top1_score": 0.7045
       },
       {
         "id": "q50",
-        "top1_score": 0.6407
+        "top1_score": 0.666
       },
       {
         "id": "q52",
-        "top1_score": 0.5699
+        "top1_score": 0.578
       },
       {
         "id": "q53",
@@ -2705,11 +2705,11 @@
       },
       {
         "id": "q57",
-        "top1_score": 0.5174
+        "top1_score": 0.5625
       },
       {
         "id": "q59",
-        "top1_score": 0.5937
+        "top1_score": 0.6078
       },
       {
         "id": "q60",
@@ -2717,7 +2717,7 @@
       },
       {
         "id": "q61",
-        "top1_score": 0.5025
+        "top1_score": 0.5352
       },
       {
         "id": "q66",
@@ -2726,16 +2726,16 @@
     ],
     "overall": {
       "n": 47,
-      "hit_at_k": 27,
-      "p_at_1": 16,
-      "mrr": 0.4358156028368795
+      "hit_at_k": 30,
+      "p_at_1": 18,
+      "mrr": 0.49361702127659574
     },
     "by_lang": {
       "en": {
         "n": 16,
         "hit_at_k": 10,
         "p_at_1": 5,
-        "mrr": 0.45
+        "mrr": 0.46875
       },
       "ne": {
         "n": 15,
@@ -2745,28 +2745,28 @@
       },
       "rn": {
         "n": 16,
-        "hit_at_k": 5,
-        "p_at_1": 3,
-        "mrr": 0.234375
+        "hit_at_k": 8,
+        "p_at_1": 5,
+        "mrr": 0.3854166666666667
       }
     },
     "by_split": {
       "holdout": {
         "n": 22,
-        "hit_at_k": 10,
-        "p_at_1": 8,
-        "mrr": 0.4090909090909091
+        "hit_at_k": 11,
+        "p_at_1": 9,
+        "mrr": 0.45454545454545453
       },
       "tune": {
         "n": 25,
-        "hit_at_k": 17,
-        "p_at_1": 8,
-        "mrr": 0.4593333333333333
+        "hit_at_k": 19,
+        "p_at_1": 9,
+        "mrr": 0.528
       }
     },
     "diversity": {
       "n_questions": 66,
-      "mean_max_per_document": 2.3333333333333335,
+      "mean_max_per_document": 2.272727272727273,
       "crowded_ge_3": 19
     }
   }

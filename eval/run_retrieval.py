@@ -662,7 +662,9 @@ def build_alias_json(results: list[AliasResult], k: int, target: str, questions_
             "embedding_revision": MODEL_REVISION, "n_questions": len(results),
             "alias_table": {key: info[key] for key in ("path", "concepts", "spellings")},
             "score_note": ("vector baseline = cosine similarity at depth FUSE_FETCH, original "
-                           "query only. alias_* modes are fused by rank position (rrf_score); "
+                           "query only. alias_hybrid is fused by rank position (rrf_score); "
+                           "alias_vector (017b-3) is fused by best cosine, so its rrf_score "
+                           "is a cosine, not an RRF sum. "
                            "legs are vector:N / keyword:N, N indexing `variants`."),
         },
         # Selection, not a metric: only these scored questions can differ from the baseline.

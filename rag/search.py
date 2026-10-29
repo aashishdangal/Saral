@@ -19,7 +19,7 @@ from pathlib import Path
 from rag.aliases import expand_query
 from rag.embed_run import VectorCache, cache_key
 from rag.embeddings import EMBEDDING_DIM, MODEL_NAME, MODEL_REVISION
-from rag.fuse import FUSE_FETCH, FusedHit, fuse
+from rag.fuse import FUSE_FETCH, FusedHit, fuse, fuse_max_score
 from rag.normalise import extract_terms
 
 # A separate file from cache.sqlite: that one must keep meaning "cache rows == corpus".
@@ -272,6 +272,10 @@ def variant_search(
             hits = keyword_search(conn, variants[i], n, combine=combine)
             if hits:
                 legs[f"keyword:{i}"] = hits
+    else:
+        # All legs are cosine from one model, so compare scores directly (017b-3). Any
+        # keyword leg keeps RRF below: ts_rank is not on the cosine scale.
+        return fuse_max_score(legs, limit=k)
     return fuse(legs, limit=k)
 
 
@@ -329,7 +333,9 @@ def _print_hit(rank: int, h: Hit, chars: int, fused: FusedHit | None = None) -> 
     # across several publishers, so the host would mislead.
     if fused is None:
         print(f"{rank}. [{h.score:.4f}] {h.office_name}")
-    else:  # h.score is one leg's raw score and is not shown: rrf_score is the ordering value
+    else:  # h.score is one leg's raw score and is not shown: rrf_score is the ordering value.
+        # NOTE (017b-3): for vector-only alias fusion rrf_score is the best cosine, not an RRF
+        # sum; the "rrf" label is kept so the output format does not change.
         print(f"{rank}. [rrf {fused.rrf_score:.5f}; {_provenance(fused.ranks)}] {h.office_name}")
     print(f"   title: {h.title}")
     print(f"   source: {h.source_url}")

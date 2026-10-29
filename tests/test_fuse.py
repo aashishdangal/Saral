@@ -5,7 +5,7 @@ from datetime import date
 
 import pytest
 
-from rag.fuse import RRF_K, FusedHit, fuse, fusion_key
+from rag.fuse import RRF_K, FusedHit, fuse, fuse_max_score, fusion_key
 from rag.search import Hit
 
 
@@ -154,3 +154,40 @@ def test_limit_applies_after_fusion():
     vec = [mk(f"v{i}") for i in range(24)] + [target]
     out = fuse({"vector": vec, "keyword": [target]}, limit=5)
     assert len(out) == 5 and out[0].hit.source_url == "target"
+
+
+# --- max-score fusion (017b-3) ------------------------------------------------------------
+def test_max_score_lone_strong_leg_beats_agreeing_mediocre_legs():
+    a = [mk("lone", score=0.9), mk("x", score=0.5), mk("y", score=0.4)]
+    b = [mk("p", score=0.6), mk("y", score=0.45), mk("x", score=0.44)]
+    c = [mk("q", score=0.58), mk("x", score=0.46), mk("y", score=0.43)]
+    legs = {"v0": a, "v1": b, "v2": c}
+    assert urls(fuse(legs, limit=1)) != [("lone", 0)]  # RRF loses it
+    out = fuse_max_score(legs, limit=3)
+    assert urls(out)[0] == ("lone", 0)
+    assert out[0].rrf_score == 0.9
+
+
+def test_max_score_duplicates_keep_max_and_all_ranks():
+    out = fuse_max_score(
+        {"v0": [mk("a", score=0.5)], "v1": [mk("b", score=0.7), mk("a", score=0.8)]}, limit=5
+    )
+    assert urls(out) == [("a", 0), ("b", 0)]
+    assert out[0].rrf_score == 0.8 and out[0].ranks == {"v0": 1, "v1": 2}
+    assert out[0].hit.score == 0.8
+
+
+def test_max_score_tie_break_is_deterministic():
+    # equal score: better rank first, then earlier leg, then url/index
+    legs = {"v0": [mk("z", score=0.5), mk("b", score=0.5)], "v1": [mk("a", score=0.5)]}
+    assert urls(fuse_max_score(legs, limit=3)) == [("z", 0), ("a", 0), ("b", 0)]
+    legs2 = {"v1": [mk("a", 1, score=0.5), mk("a", 0, score=0.5)]}
+    assert urls(fuse_max_score(legs2, limit=3)) == [("a", 1), ("a", 0)]  # rank before key
+
+
+def test_max_score_validates_and_handles_empty():
+    assert fuse_max_score({}, limit=3) == []
+    with pytest.raises(ValueError):
+        fuse_max_score({"v": [mk("a")]}, limit=0)
+    with pytest.raises(ValueError):
+        fuse_max_score({"v": [mk("a"), mk("a", cid=2)]}, limit=3)

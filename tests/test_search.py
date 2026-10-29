@@ -268,6 +268,37 @@ def test_variant_search_names_one_leg_per_variant_and_skips_empty_keyword_leg(mo
     assert all(depth == 30 for _, depth in calls["vector"] + calls["keyword"])
 
 
+def _scored(n, score):
+    import dataclasses
+
+    return dataclasses.replace(_vhit(n), score=score)
+
+
+def test_variant_search_vector_only_uses_max_score_fusion(monkeypatch):
+    # chunk 1: rank 1 in one leg only (0.9); chunks 2 and 3: mediocre in both legs. RRF would
+    # put 2 or 3 first (agreement); max-score must put 1 first.
+    _patch_legs(
+        monkeypatch,
+        {0.0: [_scored(1, 0.9), _scored(2, 0.5), _scored(3, 0.4)],
+         1.0: [_scored(4, 0.6), _scored(3, 0.45), _scored(2, 0.44)]},
+        {},
+    )
+    fused = s.variant_search(None, "q", 4, vecs={0: [0.0], 1: [1.0]}, include_keyword=False,
+                             variants=["q", "v"])
+    assert [f.hit.chunk_id for f in fused] == [1, 4, 2, 3]
+    assert fused[0].rrf_score == 0.9
+
+
+def test_variant_search_with_keyword_leg_still_uses_rrf(monkeypatch):
+    spy = []
+    real = s.fuse
+    monkeypatch.setattr(s, "fuse", lambda legs, **kw: spy.append(sorted(legs)) or real(legs, **kw))
+    monkeypatch.setattr(s, "fuse_max_score", lambda *a, **k: pytest.fail("keyword path"))
+    _patch_legs(monkeypatch, {0.0: [_vhit(1)]}, {"q": [_vhit(2)]})
+    s.variant_search(None, "q", 5, vecs={0: [0.0]}, include_keyword=True, variants=["q"])
+    assert spy == [["keyword:0", "vector:0"]]
+
+
 def test_variant_search_without_keyword_makes_no_keyword_legs(monkeypatch):
     calls = _patch_legs(monkeypatch, {0.0: [_vhit(1)], 1.0: [_vhit(2)]}, {"orig": [_vhit(9)]})
     fused = s.variant_search(None, "orig", 5, vecs={0: [0.0], 1: [1.0]}, include_keyword=False,
