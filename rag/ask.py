@@ -21,6 +21,7 @@ from typing import Any
 from rag.aliases import expand_query
 from rag.answer import Decision, build_prompt, decide, decide_answer
 from rag.answer_cache import AnswerCache
+from rag.db_pool import run_read_with_retry
 from rag.embed_run import VectorCache
 from rag.language import QueryLanguage, classify_query_language
 from rag.llm import ErrorKind, LLMError, LLMProvider, RetryingProvider, get_client
@@ -120,8 +121,10 @@ def normalise_question(q: str) -> str:
 # NOTE: the API defaults to "alias" (017b-5: hit@5 30/47 vs 24/47); the library default stays
 # "vector" so the eval baselines and the CLI keep their recorded meaning.
 def retrieve(question: str, *, k: int = 5, mode: str = "vector", target: str = "local",
-             exact: bool = False) -> list[Hit]:
+             exact: bool = False, pool=None) -> list[Hit]:
     """Embed through the query-vector cache, then search. The returned order is final.
+
+    pool: an optional rag.db_pool pool (the API passes one). None keeps the per-call _connect.
 
     exact=True forces exact (non-index) vector search; only the eval uses it, to check a
     result against HNSW artefacts."""
@@ -146,16 +149,27 @@ def retrieve(question: str, *, k: int = 5, mode: str = "vector", target: str = "
     finally:
         cache.close()
 
-    with _connect(target) as conn:  # read-only; the URL is never printed
-        if chunks_table_is_empty(conn):
-            raise EmptyCorpusError("the chunks table is empty; nothing to search")
+    def search_on(conn) -> list[Hit]:
         if mode == "vector":
-            return vector_search(conn, vecs[0], k, exact=exact)
-        # include_keyword=False: the keyword legs are blocked by the keyword plan guard (the
-        # keyword query is not yet proven to use its index), so alias mode is vector legs only.
-        fused = variant_search(conn, question, k, vecs=vecs, include_keyword=False, variants=texts,
-                               exact=exact)
-        return [f.hit for f in fused]
+            hits = vector_search(conn, vecs[0], k, exact=exact)
+        else:
+            # include_keyword=False: the keyword legs are blocked by the keyword plan guard (the
+            # keyword query is not yet proven to use its index), so alias mode is vector legs only.
+            fused = variant_search(conn, question, k, vecs=vecs, include_keyword=False,
+                                   variants=texts, exact=exact)
+            hits = [f.hit for f in fused]
+        # Search first: a non-empty table always returns k hits, so emptiness only needs checking
+        # when nothing came back (saves one round trip, ~125 ms hosted, on every request).
+        if not hits and chunks_table_is_empty(conn):
+            raise EmptyCorpusError("the chunks table is empty; nothing to search")
+        return hits
+
+    if pool is None:  # CLI and eval: one read-only connection per call, exactly as before
+        with _connect(target) as conn:  # the URL is never printed
+            return search_on(conn)
+
+    # API path: retry-once-on-dropped-connection lives in run_read_with_retry (read-only only).
+    return run_read_with_retry(pool, search_on)
 
 
 # ---------------------------------------------------------------- the pipeline
@@ -179,6 +193,7 @@ def answer_question(
     hits: list[Hit] | None = None,
     provider: LLMProvider | None = None,
     cache: AnswerCache | None = None,
+    pool=None,
 ) -> AskResult:
     """Run the whole pipeline once. `hits`, `provider` and `cache` can be injected so tests
     never touch the database or the network."""
@@ -186,7 +201,9 @@ def answer_question(
     lang = classify_query_language(question)  # 2. decided by code, never by the model
 
     if hits is None:  # 3.
-        hits = retrieve(question, k=k, mode=mode, target=target)
+        # pool is passed only when there is one, so callers/tests with the old signature still work.
+        extra = {"pool": pool} if pool is not None else {}
+        hits = retrieve(question, k=k, mode=mode, target=target, **extra)
     if not hits:
         # Nothing to ground an answer on, so there is nothing to ask the model.
         return _abstain(question, lang, hits, "retrieval found nothing for this question")

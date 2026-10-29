@@ -18,6 +18,7 @@ import os
 import threading
 import time
 from collections import defaultdict, deque
+from contextlib import asynccontextmanager
 
 import psycopg
 from dotenv import load_dotenv
@@ -72,7 +73,41 @@ CORS_ORIGINS = [
     o.strip() for o in (os.environ.get("API_CORS_ORIGINS") or _DEFAULT_ORIGINS).split(",") if o.strip()
 ]
 
-app = FastAPI(title="Saral API", version="0.1.0")
+# The read-only connection pool (017b-6b). None until the lifespan opens it, and None under tests
+# (TestClient used without `with` never runs the lifespan), where everything falls back to
+# per-call rag.search._connect or is stubbed. Routes read it through _pool_kwargs().
+_pool = None
+
+
+def _make_pool():
+    from rag.db_pool import make_pool
+
+    return make_pool(DB_TARGET)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    global _pool
+    try:
+        pool = _make_pool()
+        pool.open(wait=False)  # do not block startup on the database (it may be cold-starting)
+        _pool = pool
+    except (Exception, SystemExit) as exc:  # noqa: BLE001 - e.g. host guard; class name only
+        log.error("pool not started, using per-request connections: %s", type(exc).__name__)
+    try:
+        yield
+    finally:
+        if _pool is not None:
+            _pool.close()
+            _pool = None
+
+
+def _pool_kwargs() -> dict:
+    """{'pool': pool} when a pool is open, else {} (so stubs with the old signature still work)."""
+    return {"pool": _pool} if _pool is not None else {}
+
+
+app = FastAPI(title="Saral API", version="0.1.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
@@ -99,10 +134,20 @@ async def _unexpected(request: Request, exc: Exception) -> JSONResponse:
 
 def _count_rows() -> tuple[int, int]:
     """(documents, chunks). Split out so tests can replace it without a database."""
-    with _connect(DB_TARGET) as conn:
+    # Read path, so it shares the pool when there is one.
+    def count(conn) -> tuple[int, int]:
         docs = conn.execute("SELECT count(*) FROM documents").fetchone()[0]
         chunks = conn.execute("SELECT count(*) FROM chunks").fetchone()[0]
-    return docs, chunks
+        return docs, chunks
+
+    if _pool is not None:
+        # Retry once: the warm pooled connection can be stale after a Neon suspend, and a
+        # failed health check could get the service marked unhealthy.
+        from rag.db_pool import run_read_with_retry
+
+        return run_read_with_retry(_pool, count)
+    with _connect(DB_TARGET) as conn:
+        return count(conn)
 
 
 @app.get("/health", response_model=HealthResponse, responses={503: {"model": ErrorResponse}})
@@ -160,7 +205,7 @@ def search(q: str, k: int = 5, mode: str = "alias"):
         return _error(400, str(exc))
 
     try:
-        hits = retrieve(question, k=k, mode=mode, target=DB_TARGET)
+        hits = retrieve(question, k=k, mode=mode, target=DB_TARGET, **_pool_kwargs())
     except psycopg.OperationalError as exc:
         # Connection refused, host unreachable, auth failure, server gone mid-query, or a
         # scale-to-zero cold start. Retryable, so 503. Deliberately NOT psycopg.Error: a
@@ -299,7 +344,8 @@ def ask(body: AskRequest):
         # cached answer" rule: it consults the cache BEFORE the live call, so a cached answer never
         # reaches the provider. Do not add a second cache lookup here.
         result = answer_question(
-            body.question, k=body.k, mode=body.mode, target=DB_TARGET, provider=_provider(), cache=cache
+            body.question, k=body.k, mode=body.mode, target=DB_TARGET, provider=_provider(), cache=cache,
+            **_pool_kwargs(),
         )
     except psycopg.OperationalError as exc:
         log.error("ask: database unavailable: %s", type(exc).__name__)

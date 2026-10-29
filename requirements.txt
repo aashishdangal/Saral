@@ -2,6 +2,8 @@
 
 # Step 004 (DB schema) and later: PostgreSQL driver + pgvector helpers
 psycopg[binary]==3.3.6
+# 017b-6b: client-side pool for the API's read-only paths (direct Neon string, never -pooler)
+psycopg-pool==3.3.3
 pgvector==0.5.1
 
 # Crawler steps
