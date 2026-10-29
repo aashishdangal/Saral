@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import sys
 import time
+import weakref
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -222,19 +223,32 @@ def chunks_table_is_empty(conn) -> bool:
 # hit@5 23/47, MRR 0.355; ef 100 0.945; ef 200 0.958; ef 400 0.985 and hit@5 24/47, MRR 0.377,
 # identical to exact, at ~3.5 ms/query (exact ~158 ms). The approximate graph differs on every
 # index rebuild (up to +-2 questions moved), so a low value makes results depend on build luck.
-# Hosted search is network-bound (~78 ms), so the extra few ms are negligible there.
-HNSW_EF_SEARCH = 400
-# pgvector rejects hnsw.ef_search above 1000, and check_k allows k up to 1000 (2*k = 2000).
+# Raised 400 -> 1000 in 017b-6a, by measurement on hosted Neon (its graph is a different build
+# from the local one): ef 400 gave vector hit@5 23/47, MRR 0.355 (recall@5 0.961 vs exact);
+# ef 1000 gives 24/47, MRR 0.377 = exact. Cost: a 3-leg pipelined variant_search median
+# 543 ms at ef 1000 vs 273 ms at ef 400 (20 questions, one reused connection, RTT ~125 ms).
+# Locally ef 1000 moves a few lower-ranked chunks vs ef 400 but no metric.
+HNSW_EF_SEARCH = 1000
+# pgvector rejects hnsw.ef_search above 1000. The constant now equals the cap, so today every k
+# gets 1000. The min(max(HNSW_EF_SEARCH, 2k), MAX) clamp in vector_search_many is kept on
+# purpose: if HNSW_EF_SEARCH is ever lowered, large k still gets 2k candidates, capped here.
 HNSW_EF_SEARCH_MAX = 1000
+assert HNSW_EF_SEARCH <= HNSW_EF_SEARCH_MAX
+
+
+# Connections that already had pgvector.psycopg.register_vector called (weak: no leak on close).
+_VECTOR_REGISTERED: weakref.WeakSet = weakref.WeakSet()
 
 
 def set_exact_mode(conn) -> None:
     """Forbid index scans for the current transaction so Postgres sorts every row.
 
-    One shared helper: the eval's EXPLAIN guard calls this too, so the guard always verifies
-    the very settings that produced the numbers rather than a hand-copied duplicate."""
-    conn.execute("SET LOCAL enable_indexscan = off")
-    conn.execute("SET LOCAL enable_bitmapscan = off")
+    One shared helper: vector_search_many and the eval's EXPLAIN guard both call this, so the
+    guard always verifies the very settings that produced the numbers rather than a
+    hand-copied duplicate. set_config(..., true) is the bound-parameter form of SET LOCAL
+    (transaction-local); unlike SET it is an ordinary SELECT, so it can ride in a pipeline."""
+    conn.execute("SELECT set_config('enable_indexscan', 'off', true)")
+    conn.execute("SELECT set_config('enable_bitmapscan', 'off', true)")
 
 
 def vector_search(conn, vec: list[float], k: int, *, exact: bool = False) -> list[Hit]:
@@ -242,20 +256,44 @@ def vector_search(conn, vec: list[float], k: int, *, exact: bool = False) -> lis
 
     exact=True forbids the index so Postgres sorts every row: the true nearest neighbours,
     used by the eval to measure how much the approximate HNSW index loses (recall)."""
+    return vector_search_many(conn, [vec], k, exact=exact)[0]
+
+
+def vector_search_many(
+    conn, vecs: Sequence[list[float]], k: int, *, exact: bool = False
+) -> list[list[Hit]]:
+    """One top-k list per vector, all sent in ONE network round trip (step 017b-6a).
+
+    Why: on hosted Neon each round trip costs ~125 ms, and the old transaction + SET LOCAL +
+    query took two of them. In a psycopg pipeline the statements are sent together and only
+    one reply is awaited. The BEGIN/COMMIT of conn.transaction() go in the same pipeline, so
+    the settings and every query share one transaction and the connection ends idle."""
     from pgvector import HalfVector
     from pgvector.psycopg import register_vector
 
     k = check_k(k)
-    register_vector(conn)
-    with conn.transaction():  # SET LOCAL lasts only until this transaction ends
-        # The index never examines more candidates than ef_search, so a small value silently
-        # loses recall; keep it >= 2k so fusion legs (k=FUSE_FETCH) are covered too. Safe to
-        # interpolate: SET takes no bound parameters and k was validated as an int above.
-        conn.execute(f"SET LOCAL hnsw.ef_search = {min(max(HNSW_EF_SEARCH, 2 * k), HNSW_EF_SEARCH_MAX)}")
-        if exact:
-            set_exact_mode(conn)
-        rows = conn.execute(SEARCH_SQL, (HalfVector(vec), k)).fetchall()
-    return [_row_to_hit(r) for r in rows]
+    # register_vector asks the server for the vector types' OIDs: extra round trips, measured
+    # ~800 ms per call on hosted Neon (more than the search itself). Once per connection is
+    # enough, so remember which connections already have it.
+    if conn not in _VECTOR_REGISTERED:
+        register_vector(conn)
+        _VECTOR_REGISTERED.add(conn)
+    # The index never examines more candidates than ef_search, so a small value silently
+    # loses recall; keep it >= 2k (covers fusion legs, k=FUSE_FETCH). An int built from
+    # constants and the validated k, so the f-string below carries nothing else.
+    ef = min(max(HNSW_EF_SEARCH, 2 * k), HNSW_EF_SEARCH_MAX)
+    cursors = []
+    with conn.transaction():  # set_config(..., true) lasts only until this ends
+        with conn.pipeline():
+            conn.execute(f"SELECT set_config('hnsw.ef_search', '{ef}', true)")
+            if exact:
+                set_exact_mode(conn)
+            for vec in vecs:
+                cursors.append(conn.execute(SEARCH_SQL, (HalfVector(vec), k)))
+        # Results are readable only after the pipeline has synced (the inner with-block).
+        # Transaction outside, pipeline inside: measured 256 ms vs 343 ms hosted for the
+        # reverse nesting, and the commit still happens on block exit.
+        return [[_row_to_hit(r) for r in cur.fetchall()] for cur in cursors]
 
 
 def hybrid_search(
@@ -300,14 +338,19 @@ def variant_search(
         raise ValueError(f"vecs has indexes {bad} outside the {len(variants)} variant(s)")
     n = max(fetch, k)
     legs: dict[str, list[Hit]] = {}
-    for i in sorted(vecs):
-        legs[f"vector:{i}"] = vector_search(conn, vecs[i], n, exact=exact)
+    order = sorted(vecs)
     if include_keyword:
-        for i in sorted(vecs):
+        # Deliberately not pipelined yet: the keyword (RRF) path keeps one query per call.
+        for i in order:
+            legs[f"vector:{i}"] = vector_search(conn, vecs[i], n, exact=exact)
+        for i in order:
             hits = keyword_search(conn, variants[i], n, combine=combine)
             if hits:
                 legs[f"keyword:{i}"] = hits
     else:
+        # All legs in ONE pipeline: one round trip however many variants (017b-6a).
+        results = vector_search_many(conn, [vecs[i] for i in order], n, exact=exact)
+        legs = {f"vector:{i}": hits for i, hits in zip(order, results)}
         # All legs are cosine from one model, so compare scores directly (017b-3). Any
         # keyword leg keeps RRF below: ts_rank is not on the cosine scale.
         return fuse_max_score(legs, limit=k)

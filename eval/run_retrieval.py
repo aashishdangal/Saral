@@ -130,7 +130,7 @@ def explain_search(conn, vec: list[float], k: int, *, exact: bool) -> str:
     from pgvector.psycopg import register_vector
 
     register_vector(conn)
-    with conn.transaction():
+    with conn.transaction():  # set_exact_mode's set_config(..., true) ends with this
         if exact:
             set_exact_mode(conn)  # the same helper vector_search(exact=True) calls
         rows = conn.execute("EXPLAIN " + SEARCH_SQL, (HalfVector(vec), check_k(k))).fetchall()

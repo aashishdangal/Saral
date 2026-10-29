@@ -261,6 +261,12 @@
           "relevant": false
         },
         {
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/ISO_3166_1_alpha_3_for_Personalization_of_Place_of_Birth_Country_in_e_Passport_2b8b66fb86.pdf",
+          "chunk_index": 0,
+          "score": 0.5358,
+          "relevant": false
+        },
+        {
           "source_url": "https://verification1.nepalpassport.gov.np/uploads/13_xlv20s9_cc8d8e6054.pdf",
           "chunk_index": 19,
           "score": 0.5345,
@@ -270,12 +276,6 @@
           "source_url": "https://verification1.nepalpassport.gov.np/uploads/Ll_LV_75m_Y_Mpj_Box1_Guw_Tql_FV_8h3vgw5_metac_G_Fzc3_Bvcn_Qt_Yn_Jv_Y2h1cm_Uuc_G_Rm_bf018aaf5a.pdf",
           "chunk_index": 5,
           "score": 0.5343,
-          "relevant": false
-        },
-        {
-          "source_url": "https://verification1.nepalpassport.gov.np/uploads/Ll_LV_75m_Y_Mpj_Box1_Guw_Tql_FV_8h3vgw5_metac_G_Fzc3_Bvcn_Qt_Yn_Jv_Y2h1cm_Uuc_G_Rm_bf018aaf5a.pdf",
-          "chunk_index": 13,
-          "score": 0.5338,
           "relevant": false
         }
       ]
@@ -347,15 +347,15 @@
           "relevant": false
         },
         {
-          "source_url": "https://ird.gov.np/office/inlandrevenueofficelalitpur1/our-team-detail/194115/",
-          "chunk_index": 0,
-          "score": 0.4746,
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/Document_2018072811440_s5gcrdo.pdf",
+          "chunk_index": 565,
+          "score": 0.4771,
           "relevant": false
         },
         {
-          "source_url": "https://ird.gov.np/office/inlandrevenueofficelalitpur1/our-team-detail/194118/",
+          "source_url": "https://ird.gov.np/office/inlandrevenueofficelalitpur1/our-team-detail/194115/",
           "chunk_index": 0,
-          "score": 0.4742,
+          "score": 0.4746,
           "relevant": false
         }
       ]
@@ -1055,6 +1055,12 @@
           "relevant": false
         },
         {
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%A4%E0%A5%8D%E0%A4%B0%201_gmuahqd.pdf",
+          "chunk_index": 1,
+          "score": 0.4828,
+          "relevant": false
+        },
+        {
           "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%95%E0%A4%BE%E0%A4%A8%E0%A5%82%E0%A4%A8%E0%A5%80%20%E0%A4%B8%E0%A4%B9%E0%A4%BE%E0%A4%AF%E0%A4%A4%E0%A4%BE_rgzqozv.pdf",
           "chunk_index": 9,
           "score": 0.4815,
@@ -1070,12 +1076,6 @@
           "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%B2%20%E0%A4%B8%E0%A4%B0%E0%A4%95%E0%A4%BE%E0%A4%B0%E0%A4%95%E0%A5%8B%20%E0%A4%A8%E0%A5%80%E0%A4%A4%E0%A4%BF%20%E0%A4%A4%E0%A4%A5%E0%A4%BE%20%E0%A4%95%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%AF%E0%A4%95%E0%A5%8D%E0%A4%B0%E0%A4%AE%20%E0%A5%A8%E0%A5%A6%E0%A5%AA%E0%A5%AE-%E0%A5%AA%E0%A5%AF%2C%20%E0%A5%A8%E0%A5%A6%E0%A5%AA%E0%A5%AF-%E0%A5%AB%E0%A5%A6%20%E0%A4%B0%20%E0%A5%A8%E0%A5%A6%E0%A5%AB%E0%A5%A6-%E0%A5%AB%E0%A5%A7_8ghmuxf.pdf",
           "chunk_index": 19,
           "score": 0.4755,
-          "relevant": false
-        },
-        {
-          "source_url": "https://moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%B2_%E0%A4%B8%E0%A4%B0%E0%A4%95%E0%A4%BE%E0%A4%B0_%E0%A4%AC%E0%A4%BE%E0%A4%9F_%E0%A4%B6%E0%A4%B9%E0%A5%80%E0%A4%A6_%E0%A4%98%E0%A5%8B%E0%A4%B7%E0%A4%A3%E0%A4%BE_%E0%A4%97%E0%A4%B0%E0%A5%87%E0%A4%95%E0%A5%8B_%E0%A4%B8%E0%A5%82%E0%A4%9A%E0%A4%A8%E0%A4%BE.pdf",
-          "chunk_index": 284,
-          "score": 0.4751,
           "relevant": false
         }
       ]
@@ -2587,15 +2587,15 @@
           "relevant": false
         },
         {
-          "source_url": "https://ird.gov.np/office/inlandrevenueofficelalitpur1/our-team-detail/194107/",
+          "source_url": "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%A8%2C%20%E0%A4%B6%E0%A5%8D%E0%A4%B0%E0%A4%BE%E0%A4%B5%E0%A4%A3%20%E0%A5%A8%E0%A5%AB%20%E0%A4%A6%E0%A5%87%E0%A4%96%E0%A4%BF%20%E0%A4%AB%E0%A4%BE%E0%A4%97%E0%A5%81%E0%A4%A3%20%E0%A5%A7%E0%A5%AF%E0%A4%97%E0%A4%A4%E0%A5%87%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AE%E0%A4%95%E0%A5%8B%20%20%E0%A4%AE%E0%A4%A8%E0%A5%8D%E0%A4%A4%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%B7%E0%A4%A6%E0%A5%8D%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF%E0%A4%95%E0%A5%8B%20%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF%E0%A4%B9%E0%A4%B0%E0%A5%81_zfywvuv.pdf",
           "chunk_index": 0,
-          "score": 0.4597,
+          "score": 0.4633,
           "relevant": false
         },
         {
-          "source_url": "https://moha.gov.np/en/office-layout/765",
-          "chunk_index": 1,
-          "score": 0.4555,
+          "source_url": "https://immigration.gov.np/download-notice-file/Notices-202605082112277223.pdf",
+          "chunk_index": 13,
+          "score": 0.4605,
           "relevant": false
         }
       ]

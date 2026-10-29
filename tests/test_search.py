@@ -320,6 +320,8 @@ def _patch_legs(monkeypatch, vector_by_vec, keyword_by_text):
         return keyword_by_text.get(query, [])
 
     monkeypatch.setattr(s, "vector_search", fake_vector)
+    monkeypatch.setattr(s, "vector_search_many", lambda conn, vecs, k, **kw: [
+        fake_vector(conn, v, k, **kw) for v in vecs])
     monkeypatch.setattr(s, "keyword_search", fake_keyword)
     return calls
 
@@ -389,6 +391,11 @@ class _RecordingConn:
 
         return contextlib.nullcontext()
 
+    def pipeline(self):
+        import contextlib
+
+        return contextlib.nullcontext()
+
     def execute(self, sql, params=None):
         self.sql.append(sql)
 
@@ -400,16 +407,43 @@ class _RecordingConn:
 
 
 # Literals on purpose: a silent revert of the constant to 40 must fail here.
-@pytest.mark.parametrize("k,expected", [(5, 400), (30, 400), (500, 1000), (1000, 1000)])
+@pytest.mark.parametrize("k,expected", [(5, 1000), (30, 1000), (500, 1000), (1000, 1000)])
 def test_vector_search_ef_search_uses_constant_and_twice_k(monkeypatch, k, expected):
     monkeypatch.setattr("pgvector.psycopg.register_vector", lambda conn: None)
     conn = _RecordingConn()
     s.vector_search(conn, [0.0] * EMBEDDING_DIM, k)
-    assert f"SET LOCAL hnsw.ef_search = {expected}" in conn.sql
-    assert "SET LOCAL enable_indexscan = off" not in conn.sql  # default stays approximate
+    assert f"SELECT set_config('hnsw.ef_search', '{expected}', true)" in conn.sql
+    assert not any("enable_indexscan" in q for q in conn.sql)  # default stays approximate
     conn2 = _RecordingConn()
     s.vector_search(conn2, [0.0] * EMBEDDING_DIM, k, exact=True)
-    assert "SET LOCAL enable_indexscan = off" in conn2.sql
+    assert "SELECT set_config('enable_indexscan', 'off', true)" in conn2.sql
+    assert "SELECT set_config('enable_bitmapscan', 'off', true)" in conn2.sql
+
+
+def test_vector_search_many_sends_one_setting_then_every_query(monkeypatch):
+    monkeypatch.setattr("pgvector.psycopg.register_vector", lambda conn: None)
+    conn = _RecordingConn()
+    out = s.vector_search_many(conn, [[0.0] * EMBEDDING_DIM] * 3, 5)
+    assert out == [[], [], []]
+    assert [q.startswith("SELECT set_config") for q in conn.sql] == [True, False, False, False]
+
+
+def test_ef_search_is_set_in_the_same_transaction_as_the_query(ro_conn):
+    """DB-gated: the setting is visible to statements in the pipeline, and then gone."""
+    import psycopg
+
+    before = ro_conn.execute("SHOW hnsw.ef_search").fetchone()[0]
+    ro_conn.rollback()  # leave the connection idle, as vector_search expects to find it
+    seen = []
+    with ro_conn.transaction(), ro_conn.pipeline():
+        ro_conn.execute("SELECT set_config('hnsw.ef_search', '400', true)")
+        seen.append(ro_conn.execute("SELECT current_setting('hnsw.ef_search')"))
+    assert seen[0].fetchone()[0] == "400"
+    assert ro_conn.info.transaction_status == psycopg.pq.TransactionStatus.IDLE
+    # and the real function leaves the connection reusable with the default restored
+    s.vector_search(ro_conn, [1.0] + [0.0] * (EMBEDDING_DIM - 1), 5)
+    assert ro_conn.info.transaction_status == psycopg.pq.TransactionStatus.IDLE
+    assert ro_conn.execute("SHOW hnsw.ef_search").fetchone()[0] == before
 
 
 def test_variant_search_passes_exact_to_every_vector_leg(monkeypatch):
@@ -419,7 +453,8 @@ def test_variant_search_passes_exact_to_every_vector_leg(monkeypatch):
         seen.append(kw.get("exact", False))
         return [_vhit(1)]
 
-    monkeypatch.setattr(s, "vector_search", fake_vector)
+    monkeypatch.setattr(s, "vector_search_many", lambda conn, vecs, k, **kw: [
+        fake_vector(conn, v, k, **kw) for v in vecs])
     s.variant_search(None, "q", 5, vecs={0: [0.0], 1: [1.0]}, include_keyword=False,
                      variants=["q", "v"], exact=True)
     s.variant_search(None, "q", 5, vecs={0: [0.0]}, include_keyword=False, variants=["q"])
