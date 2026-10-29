@@ -363,12 +363,15 @@ def document_sanctions(chunks: list[dict]) -> set[str]:
 
 def document_personal_data(chunks: list[dict]) -> set[str]:
     """source_urls of every document that rule 5 removes whole (rosters and sanctions lists)."""
-    return document_roster(chunks) | document_sanctions(chunks)
+    # sanctions_labelled is wired in by 017g-2: the domestic designated-persons PDF has `DOB:`
+    # but no `POB:`, so the DOB+POB test alone never fires on it.
+    return document_roster(chunks) | document_sanctions(chunks) | document_sanctions_labelled(chunks)
 
 
 # --- 017g-1: CANDIDATE detectors for personal data that rule 5 misses (audit only) -----------
-# NOT wired into select() or document_personal_data(): they only PROPOSE documents for a human to
-# judge (017g-2 decides what to enforce). Measured by the planner on the local index:
+# Only `document_sanctions_labelled` is enforced (017g-2, via document_personal_data); the other
+# signals only PROPOSE documents for a human, whose rulings live in personal_data_reviewed.toml.
+# Measured by the planner on the local index:
 #   - moha's domestic "Amendment_to_the_list_of_Designated_Persons" PDF uses `Name:`, `DOB:`,
 #     `Place of Birth:`, `PP. No:`, `NIC:`, `Citizenship:` - 354 `DOB:`, ZERO `POB:`, so rule 5's
 #     DOB-and-POB test never fires on it.
@@ -529,8 +532,68 @@ def load_damage_verdicts(path: str | None = None) -> dict[str, DamageVerdict]:
     return _parse_damage_verdicts(tomllib.loads(target.read_text(encoding="utf-8")))
 
 
+# --- The human verdicts on personal data (017g-2) -------------------------------------------
+# Same shape as the damage file, different meaning: only "drop" acts. See the file's header.
+PERSONAL_DATA_VERDICTS_PATH = Path(__file__).resolve().parent / "personal_data_reviewed.toml"
+_PD_ALLOWED_VERDICTS = frozenset({VERDICT_DROP, VERDICT_KEEP})
+_PD_REQUIRED_KEYS = frozenset({"url", "verdict", "reviewed", "reason"})
+_PD_OPTIONAL_KEYS = frozenset({"title", "chunks"})
+
+
+@dataclass(frozen=True)
+class PersonalDataVerdict:
+    url: str
+    verdict: str
+    reviewed: str
+    reason: str
+
+
+def _parse_personal_data_verdicts(raw: dict) -> dict[str, PersonalDataVerdict]:
+    """Validate loudly, exact key sets: a typo'd key must be an error, not a skipped drop."""
+    unexpected = set(raw) - {"document"}
+    if unexpected:
+        raise ValueError(f"unexpected top-level keys in verdict file: {sorted(unexpected)}")
+    out: dict[str, PersonalDataVerdict] = {}
+    for entry in raw.get("document", []):
+        keys = set(entry)
+        missing = _PD_REQUIRED_KEYS - keys
+        if missing:
+            raise ValueError(f"verdict entry missing {sorted(missing)}: {entry.get('url')!r}")
+        extra = keys - _PD_REQUIRED_KEYS - _PD_OPTIONAL_KEYS
+        if extra:
+            raise ValueError(f"unexpected keys {sorted(extra)} in verdict for {entry['url']!r}")
+        if entry["verdict"] not in _PD_ALLOWED_VERDICTS:
+            raise ValueError(
+                f"verdict {entry['verdict']!r} for {entry['url']!r} is not one of "
+                f"{sorted(_PD_ALLOWED_VERDICTS)}"
+            )
+        if not str(entry["reason"]).strip():
+            raise ValueError(f"empty reason in verdict for {entry['url']!r}")
+        if entry["url"] in out:
+            raise ValueError(f"duplicate verdict for {entry['url']!r}")
+        out[entry["url"]] = PersonalDataVerdict(
+            url=entry["url"],
+            verdict=entry["verdict"],
+            reviewed=str(entry["reviewed"]),
+            reason=entry["reason"],
+        )
+    return out
+
+
+@lru_cache(maxsize=1)
+def load_personal_data_verdicts(path: str | None = None) -> dict[str, PersonalDataVerdict]:
+    """Read the personal-data verdict file. Missing file = empty mapping."""
+    target = Path(path) if path else PERSONAL_DATA_VERDICTS_PATH
+    if not target.exists():
+        return {}
+    return _parse_personal_data_verdicts(tomllib.loads(target.read_text(encoding="utf-8")))
+
+
 def select(
-    chunks: list[dict], *, verdicts: dict[str, DamageVerdict] | None = None
+    chunks: list[dict],
+    *,
+    verdicts: dict[str, DamageVerdict] | None = None,
+    personal_verdicts: dict[str, PersonalDataVerdict] | None = None,
 ) -> list[Decision]:
     """Apply all five rules. One Decision per input chunk, cross-site drops first, then the rest
     in input order, so counts can be audited by rule and class.
@@ -603,7 +666,15 @@ def select(
     # surviving chunks (as rule 4 does), and every surviving chunk of a matching document goes,
     # including siblings with no pattern of their own. Overrides a hold or "keep" verdict; chunks
     # already dropped keep their original reason.
+    # Rule 5 = roster | sanctions (DOB:+POB:) | sanctions_labelled (DOB: + PP. No/NIC:/Place of
+    # Birth:, the domestic layout) | every reviewed "drop" URL. 017g-2 (2026-10-29): the reviewed
+    # list is 50 documents / 624 chunks; with the widened detector the local index went
+    # 30,451 -> 29,827 kept chunks.
     personal_docs = document_personal_data([d.chunk for d in out if d.kept])
+    # Reviewed drops (017g-2) join the pattern detectors. Only "drop" counts: a "keep" is
+    # documentation of a false positive and never rescues a document a detector catches.
+    reviewed_pd = load_personal_data_verdicts() if personal_verdicts is None else personal_verdicts
+    personal_docs |= {u for u, v in reviewed_pd.items() if v.verdict == VERDICT_DROP}
     return [
         Decision(d.chunk, False, RULE_PERSONAL_DATA)
         if d.kept and d.chunk["source_url"] in personal_docs

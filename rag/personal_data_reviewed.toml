@@ -1,0 +1,481 @@
+# Developer verdicts on documents that may publish third-party personal data (step 017g-2).
+#
+# rag/selection.py rule 5 already drops rosters (passport numbers) and UN sanctions lists by
+# pattern. 017g-1 audited what rule 5 still KEEPS and proposed candidates; this file records the
+# human ruling on each candidate that was judged, as dated data with a reason attached.
+#
+# verdict:
+#   "drop" - the document lists named people (applicants, transfer lists, sanctions entries...).
+#            Every chunk of it is removed under RULE_PERSONAL_DATA. This is the ONLY verdict that
+#            changes what is indexed.
+#   "keep" - a reviewed FALSE POSITIVE (regulation form fields, aggregate tables, firm lists, a
+#            blank form). It is documentation only: it does NOT override any detector. Privacy has
+#            no escape hatch (same as 017f), so if a detector ever matches a "keep" document it is
+#            dropped anyway. Candidates flagged only by a title keyword are not recorded here.
+#
+# Verdicts below: developer, 2026-10-29, on the planner's recommendation.
+# 50 drop documents (624 chunks); 8 keep entries (structural false positives).
+
+[[document]]
+url = "https://moha.gov.np/assets/2/Amendment_to_the_list_of_Designated_Persons_under_Regulation_4_%287%29_of_the_UN_Regulations_No._1_of_2012%281%29.PDF/file"
+verdict = "drop"
+title = "Amendment_to_the_list_of_Designated_Persons_under_Regulation_4_(7)_of_the_UN_Regulations_No._1_of_2012(1).PDF"
+chunks = 102
+reviewed = "2026-10-29"
+reason = "sanctions list (domestic layout)"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/shortlistfinal_compressed_vzyckkw.pdf"
+verdict = "drop"
+title = "18"
+chunks = 61
+reviewed = "2026-10-29"
+reason = "candidate shortlist"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/short%20liist%2078-11-13_py7ov2m.pdf"
+verdict = "drop"
+title = "12"
+chunks = 56
+reviewed = "2026-10-29"
+reason = "candidate shortlist"
+
+[[document]]
+url = "https://nepalpolice.gov.np/media/filer_public/2d/fb/2dfb5b49-2071-44d6-b555-068094f07fd1/lekha.pdf"
+verdict = "drop"
+title = "लेखा प्रमुखहरुको काज सम्बन्धमा ।"
+chunks = 52
+reviewed = "2026-10-29"
+reason = "police staff transfer (काज) list"
+
+[[document]]
+url = "https://nepalpolice.gov.np/media/filer_public/2c/31/2c31183a-c55c-47ff-8e92-70d191e3b117/8164.pdf"
+verdict = "drop"
+title = "लेखाप्रमुखहरुको काज सम्बन्धमा (मिति २०८३/०३/१५ गते) ।"
+chunks = 49
+reviewed = "2026-10-29"
+reason = "police staff transfer (काज) list"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/2082-03-1%20to%202082-03-31%20%E0%A4%AE%E0%A5%81%E0%A4%A6%E0%A5%8D%E0%A4%A6%E0%A4%BE%20%E0%A4%A6%E0%A4%B0%E0%A5%8D%E0%A4%A4%E0%A4%BE%20notice_kqmvja7.pdf"
+verdict = "drop"
+title = "17"
+chunks = 35
+reviewed = "2026-10-29"
+reason = "named individuals with payment amounts"
+
+[[document]]
+url = "https://nepalpolice.gov.np/media/filer_public/87/8c/878cb88d-ad7d-4635-a8e9-57f984aec968/sanchar-pc-2083-03-11.pdf"
+verdict = "drop"
+title = "सञ्चारतर्फको प्राविधिक प्रहरी जवानहरुको सरूवा सम्बन्धमा (मिति २०८३।०३।११ गते) ।"
+chunks = 35
+reviewed = "2026-10-29"
+reason = "police staff transfer list"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B5%E0%A5%80%E0%A4%B0%E0%A4%97%E0%A4%9E%E0%A5%8D%E0%A4%9C%20%E0%A4%AD%E0%A4%A8%E0%A5%8D%E0%A4%B8%E0%A4%BE%E0%A4%B0%20%E0%A4%95%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%AF%E0%A4%BE%E0%A4%B2%E0%A4%AF%E0%A4%95%E0%A5%8B%20%E0%A4%B8%E0%A4%B5%E0%A4%BE%E0%A4%B0%E0%A5%80%20%E0%A4%B8%E0%A4%BE%E0%A4%A7%E0%A4%A8%E0%A4%95%E0%A5%8B%20%E0%A4%B9%E0%A4%95%E0%A4%A6%E0%A4%BE%E0%A4%B5%E0%A5%80%20%E0%A4%97%E0%A4%B0%E0%A5%8D%E0%A4%A8%E0%A5%87%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A7%E0%A5%80%20%E0%A4%B8%E0%A5%82%E0%A4%9A%E0%A4%A8%E0%A4%BE%20%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A9-%E0%A5%A6%E0%A5%AC-%E0%A5%A8%E0%A5%AE_zoynkdt.pdf"
+verdict = "drop"
+title = "डाउनलोड"
+chunks = 29
+reviewed = "2026-10-29"
+reason = "police seizure log naming individuals"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17395239185181_%E0%A4%95%E0%A5%8B%E0%A4%B7%E0%A4%95%E0%A5%8B%20%E0%A4%86%20%E0%A4%B5%20%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A7%E0%A5%A4%E0%A5%AE%E0%A5%A8%20%E0%A4%95%E0%A5%8B%20%E0%A4%B5%E0%A4%BF%E0%A4%9C%E0%A5%8D%E0%A4%9E%E0%A4%BE%E0%A4%AA%E0%A4%A8%E0%A4%AE%E0%A4%BE%20%E0%A4%A6%E0%A4%B0%E0%A4%96%E0%A4%BE%E0%A4%B8%E0%A5%8D%E0%A4%A4%20%E0%A4%AB%E0%A4%BE%E0%A4%B0%E0%A4%AE%20%E0%A4%AD%E0%A4%B0%E0%A5%87%E0%A4%95%E0%A4%BE%20%E0%A4%89%E0%A4%AE%E0%A5%8D%E0%A4%AE%E0%A5%87%E0%A4%A6%E0%A4%B5%E0%A4%BE%E0%A4%B0%E0%A4%B9%E0%A4%B0%E0%A5%81%E0%A4%B2%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%87%20%E0%A4%9C%E0%A4%B0%E0%A5%81%E0%A4%B0%E0%A5%80%20%E0%A4%B8%E0%A5%82%E0%A4%9A%E0%A4%A8%E0%A4%BE.pdf"
+verdict = "drop"
+title = "कोषको आ व २०८१।८२ को विज्ञापनमा दरखास्त फारम भरेका उम्मेदवारहरुलाई जरुरी सूचना"
+chunks = 25
+reviewed = "2026-10-29"
+reason = "SSF applicant list"
+
+[[document]]
+url = "https://moha.gov.np/assets/2/Sanction_List_for_All.pdf/file"
+verdict = "drop"
+title = "Sanction_List_for_All.pdf"
+chunks = 14
+reviewed = "2026-10-29"
+reason = "sanctions list"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/Practicalnotice_zqmnhnp.pdf"
+verdict = "drop"
+title = "17"
+chunks = 13
+reviewed = "2026-10-29"
+reason = "exam candidate list"
+
+[[document]]
+url = "https://nepalpolice.gov.np/media/filer_public/09/52/0952aaab-b450-409b-a035-dfde379a1bf3/4_dsp.pdf"
+verdict = "drop"
+title = "प्रहरी नायव उपरीक्षकहरूको सरूवा/काज सम्बन्धमा।"
+chunks = 12
+reviewed = "2026-10-29"
+reason = "police staff transfer list"
+
+[[document]]
+url = "https://moha.gov.np/assets/2/SanctionList%281%29.pdf/file"
+verdict = "drop"
+title = "Sanction List अद्यावधिक"
+chunks = 10
+reviewed = "2026-10-29"
+reason = "UN sanctions letter naming individuals"
+
+[[document]]
+url = "https://moha.gov.np/assets/2/Sanction_List%283%29.pdf/file"
+verdict = "drop"
+title = "United Nations Sanction List"
+chunks = 10
+reviewed = "2026-10-29"
+reason = "UN sanctions letter naming individuals"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B5%E0%A4%BF%E0%A4%B5%E0%A4%B0%E0%A4%A3%20%E0%A4%A6%E0%A4%B0%E0%A5%8D%E0%A4%A4%E0%A4%BE%20%E0%A4%85%E0%A4%AA%E0%A4%B0%E0%A5%87%E0%A4%9F%E0%A4%B0%E0%A4%95%E0%A5%8B%20%E0%A4%A4%E0%A4%BE%E0%A4%B2%E0%A4%BF%E0%A4%AE%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A7%E0%A4%AE%E0%A4%BE_jz0bc3x.pdf"
+verdict = "drop"
+title = "16"
+chunks = 9
+reviewed = "2026-10-29"
+reason = "candidate list"
+
+[[document]]
+url = "https://nepalpolice.gov.np/media/filer_public/1b/b5/1bb56c52-34ec-44b4-a452-52eaa16d2c67/list_of_scholorship.pdf"
+verdict = "drop"
+title = "उच्च शिक्षा छात्रवृत्ति नामावली छनौट (कक्षा ११,१२)"
+chunks = 9
+reviewed = "2026-10-29"
+reason = "scholarship recipients with phone numbers"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17866307369186_%E0%A4%85%E0%A4%A8%E0%A5%8D%E0%A4%A4%E0%A4%B0%E0%A5%8D%E0%A4%B5%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%A4%E0%A4%BE%20%E0%A4%A4%E0%A4%A5%E0%A4%BE%20%E0%A4%85%E0%A4%A8%E0%A5%8D%E0%A4%AF%20%E0%A4%95%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%AF%E0%A4%95%E0%A5%8D%E0%A4%B0%E0%A4%AE%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A7%E0%A5%80%20%E0%A4%B8%E0%A5%82%E0%A4%9A%E0%A4%A8%E0%A4%BE%20!!!.pdf"
+verdict = "drop"
+title = "लोक सेवा आयोगबाट लिइएका लिखित परिक्षाको अन्तर्वार्ता सम्बन्धि सुचना"
+chunks = 9
+reviewed = "2026-10-29"
+reason = "interview candidates with parents' names"
+
+[[document]]
+url = "https://nepalpolice.gov.np/media/filer_public/8a/7b/8a7beacb-984d-4588-892a-b1c47a74ed7b/4_sp.pdf"
+verdict = "drop"
+title = "प्रहरी उपरीक्षकहरूको सरूवा/काज सम्बन्धमा।"
+chunks = 8
+reviewed = "2026-10-29"
+reason = "police staff transfer list"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17580291405997_Interview%20schedule%206,5,4.pdf"
+verdict = "drop"
+title = "अन्तर्वार्ता तथा अन्य कार्यक्रम सम्बन्धी सूचना (तह- ४,५,६) !!!"
+chunks = 7
+reviewed = "2026-10-29"
+reason = "interview schedule with candidate names"
+
+[[document]]
+url = "https://moha.gov.np/assets/2/CCF_000134.pdf/file"
+verdict = "drop"
+title = "CCF_000134.pdf"
+chunks = 6
+reviewed = "2026-10-29"
+reason = "moha staff transfer list"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/Training%20%20(2)_ytvzj58.pdf"
+verdict = "drop"
+title = "13"
+chunks = 5
+reviewed = "2026-10-29"
+reason = "training participant list"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17558785576474_interview_schedule_20820506.pdf"
+verdict = "drop"
+title = "अन्तर्वार्ता तथा अन्य कार्यक्रम सम्बन्धी सूचना (तह- ४,५ ) !!!"
+chunks = 5
+reviewed = "2026-10-29"
+reason = "interview schedule with candidate names"
+
+[[document]]
+url = "https://moha.gov.np/assets/2/CCF_000138.pdf/file"
+verdict = "drop"
+title = "CCF_000138.pdf"
+chunks = 4
+reviewed = "2026-10-29"
+reason = "moha staff transfer list"
+
+[[document]]
+url = "https://moha.gov.np/assets/2/Sanction_List760506.pdf/file"
+verdict = "drop"
+title = "Sanction List अद्यावधिक"
+chunks = 4
+reviewed = "2026-10-29"
+reason = "UN sanctions letter"
+
+[[document]]
+url = "https://nepalpolice.gov.np/media/filer_public/6c/7d/6c7df2d5-55fa-41e7-a80c-db3e67a160e6/4246.pdf"
+verdict = "drop"
+title = "जनपद प्रहरी समूहतर्फ प्रहरी उपरीक्षकहरुको सरूवा तथा काज सम्बन्धमा ।(२०८१-१०-११)"
+chunks = 4
+reviewed = "2026-10-29"
+reason = "police staff transfer list"
+
+[[document]]
+url = "https://nepalpolice.gov.np/media/filer_public/70/07/7007c005-3584-447c-a60d-ddd1861bb91c/4_digp.pdf"
+verdict = "drop"
+title = "प्रहरी नायव महानिरीक्षकहरूको सरूवा सम्बन्धमा।"
+chunks = 4
+reviewed = "2026-10-29"
+reason = "police staff transfer list"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17264912749013_interview-notice-1.pdf"
+verdict = "drop"
+title = "अन्तर्वार्ता तथा अन्य कार्यक्रम सम्बन्धी सूचना !!!"
+chunks = 4
+reviewed = "2026-10-29"
+reason = "interview schedule with candidate names"
+
+[[document]]
+url = "https://nepalpolice.gov.np/media/filer_public/0c/5d/0c5d3647-3d88-4809-bf72-ed93aa1a383f/notic_welfare.pdf"
+verdict = "drop"
+title = "नेपाल पुलिस स्कुल सामाखुशी, काठमाडौंमा रिक्त प्राचार्य पदको संक्षिप्त सूचि (Short List) प्रकाशित गरिएको (मिति २०८२/१२/२२ गते)।"
+chunks = 3
+reviewed = "2026-10-29"
+reason = "applicant names with addresses"
+
+[[document]]
+url = "https://nepalpolice.gov.np/media/filer_public/79/0c/790c5266-5bb6-4763-812c-52f47da9b3dc/07338kaj.pdf"
+verdict = "drop"
+title = "प्रहरी नायव उपरीक्षकहरुको काज सम्बन्धमा । (२०७९-१०-१९)"
+chunks = 3
+reviewed = "2026-10-29"
+reason = "police staff transfer list"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17277708875995_intern-selection-notice-20810615.pdf"
+verdict = "drop"
+title = "इन्टर्न छनौट सम्बन्धी सूचना !!!"
+chunks = 3
+reviewed = "2026-10-29"
+reason = "intern selection / waiting list"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17455899154482_notice-20820112.pdf"
+verdict = "drop"
+title = "वैकल्पिक सिफारिस सम्बन्धी सूचना !!!"
+chunks = 3
+reviewed = "2026-10-29"
+reason = "SSF recruitment recommendation"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17709076338860_1.pdf"
+verdict = "drop"
+title = "प्रारम्भिक इन्टर्न छनौट तथा अन्तर्वार्ता सम्बन्धी सूचना !!!"
+chunks = 3
+reviewed = "2026-10-29"
+reason = "SSF recruitment recommendation"
+
+[[document]]
+url = "https://moha.gov.np/assets/2/UN_Sanction_List_002.pdf/file"
+verdict = "drop"
+title = "UN_Sanction_List_002.pdf"
+chunks = 2
+reviewed = "2026-10-29"
+reason = "UN sanctions letter"
+
+[[document]]
+url = "https://nepalpolice.gov.np/media/filer_public/a0/e5/a0e5c9a7-2cc6-4173-842f-39bf4c8ea7ed/chanaut-2083-01-07.pdf"
+verdict = "drop"
+title = "निष्क्रिय प्रहरी कुुकुर स्वीकारकर्ता छनौट गरिएको सम्बन्धी सुचना"
+chunks = 2
+reviewed = "2026-10-29"
+reason = "selected adopters"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17129176729407_Intership%20Selection%20final%20notice.pdf"
+verdict = "drop"
+title = "इन्टर्न छनौट सम्बन्धी सूचना !!!"
+chunks = 2
+reviewed = "2026-10-29"
+reason = "intern selection list"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17578479094366_img-250914164130-001.pdf"
+verdict = "drop"
+title = "अन्तर्वार्ता तथा अन्य कार्यक्रम सम्बन्धी सूचना !!!"
+chunks = 2
+reviewed = "2026-10-29"
+reason = "interview candidate list"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17717486939650_intern%20chhanaut.pdf"
+verdict = "drop"
+title = "इन्टर्न छनौट सम्बन्धी सूचना"
+chunks = 2
+reviewed = "2026-10-29"
+reason = "intern selection list"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17718274637326_intern%20.pdf"
+verdict = "drop"
+title = "प्रारम्भिक इन्टर्न छनौट तथा अन्तर्वार्ता सम्बन्धी सूचना !!!"
+chunks = 2
+reviewed = "2026-10-29"
+reason = "intern interview list"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17721968776702_%E0%A4%95%E0%A5%87%E0%A4%A8%E0%A5%8D%E0%A4%A6%E0%A5%8D%E0%A4%B0%E0%A5%80%E0%A4%AF%20%E0%A4%95%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%AF%E0%A4%BE%E0%A4%B2%E0%A4%AF%E0%A4%95%E0%A5%8B%20%E0%A4%B2%E0%A4%BE%E0%A4%97%E0%A5%80%20%E0%A4%87%E0%A4%A8%E0%A5%8D%E0%A4%9F%E0%A4%B0%E0%A5%8D%E0%A4%A8%20%E0%A4%9B%E0%A4%A8%E0%A5%8C%E0%A4%9F_%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A7%E0%A5%80_%E0%A4%B8%E0%A5%82%E0%A4%9A%E0%A4%A8%E0%A4%BE%20.pdf"
+verdict = "drop"
+title = "केन्द्रीय कार्यालयका लागि इन्टर्न छनौट सम्बन्धी सूचना !!!"
+chunks = 2
+reviewed = "2026-10-29"
+reason = "intern selection list"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17851458169249_Notices-20260424111647833.pdf"
+verdict = "drop"
+title = "प्रारम्भिक इन्टर्न छनौट सम्बन्धि सूचना"
+chunks = 2
+reviewed = "2026-10-29"
+reason = "intern interview list"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17858238809835_%E0%A4%95%E0%A5%87%E0%A4%A8%E0%A5%8D%E0%A4%A6%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AF%20%E0%A4%95%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%AF%E0%A4%BE%E0%A4%B2%E0%A4%AF%E0%A4%95%E0%A5%8B%20%E0%A4%B2%E0%A4%BE%E0%A4%97%E0%A4%BF_%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%BE%E0%A4%B0%E0%A4%AE%E0%A5%8D%E0%A4%AD%E0%A4%BF%E0%A4%95%20%E0%A4%87%E0%A4%A8%E0%A5%8D%E0%A4%9F%E0%A4%B0%E0%A5%8D%E0%A4%A8%20%E0%A4%9B%E0%A4%A8%E0%A5%8C%E0%A4%9F%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A7%E0%A5%80%20%E0%A4%B8%E0%A5%82%E0%A4%9A%E0%A4%A8%E0%A4%BE.pdf"
+verdict = "drop"
+title = "केन्द्रीय कार्यालयका लागि प्रारम्भिक इन्टर्न छनौट सम्बन्धी सूचना !!!"
+chunks = 2
+reviewed = "2026-10-29"
+reason = "intern selection list"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17861156575216_intern%20ktm%20final%20.pdf"
+verdict = "drop"
+title = "केन्द्रीय कार्यालयको इन्टर्न छनौट सम्बन्धी सूचना!!!"
+chunks = 2
+reviewed = "2026-10-29"
+reason = "intern selection list"
+
+[[document]]
+url = "https://moha.gov.np/assets/2/UN_Sanction_List.pdf/file"
+verdict = "drop"
+title = "UN_Sanction_List.pdf"
+chunks = 1
+reviewed = "2026-10-29"
+reason = "UN sanctions letter"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17602680296088_Baikalpik%20sifaris.pdf"
+verdict = "drop"
+title = "सिफारिस सम्बन्धी सूचना !!!"
+chunks = 1
+reviewed = "2026-10-29"
+reason = "SSF recruitment recommendation (scan, names unreadable)"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17608687847897_%E0%A4%B5%E0%A5%88%E0%A4%95%E0%A4%B2%E0%A5%8D%E0%A4%AA%E0%A5%80%E0%A4%95%20%E0%A4%B8%E0%A4%BF%E0%A4%AB%E0%A4%BE%E0%A4%B0%E0%A4%BF%E0%A4%B8%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A7%E0%A5%80%20%E0%A4%B8%E0%A5%82%E0%A4%9A%E0%A4%A8%E0%A4%BE%20.pdf"
+verdict = "drop"
+title = "वैकल्पिक सिफारिस सम्बन्धी सूचना !!!"
+chunks = 1
+reviewed = "2026-10-29"
+reason = "SSF recruitment recommendation (scan, names unreadable)"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17663241955896_%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%B6%E0%A4%BE%E0%A4%B8%E0%A4%95%E0%A5%80%E0%A4%AF%20%E0%A4%85%E0%A4%A7%E0%A4%BF%E0%A4%95%E0%A5%83%E0%A4%A4%20.pdf"
+verdict = "drop"
+title = "वैकल्पिक उम्मेदवार सिफारिस सम्बन्धी सूचना (तह-६) !!!"
+chunks = 1
+reviewed = "2026-10-29"
+reason = "SSF recruitment recommendation (scan)"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17663242465876_%E0%A4%B5%E0%A4%B0%E0%A4%BF%E0%A4%B7%E0%A5%8D%E0%A4%A0%20%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%B6%E0%A4%BE%E0%A4%B8%E0%A4%A8%20%E0%A4%B8%E0%A4%B9%E0%A4%BE%E0%A4%AF%E0%A4%95%20.pdf"
+verdict = "drop"
+title = "वैकल्पिक उम्मेदवार सिफारिस सम्बन्धी सूचना (तह-५) !!!"
+chunks = 1
+reviewed = "2026-10-29"
+reason = "SSF recruitment recommendation (scan)"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17719405629678_%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%B6%E0%A4%BE%E0%A4%B8%E0%A4%95%20%E0%A4%B8%E0%A4%B9%E0%A4%BE%E0%A4%AF%E0%A4%95%20%E0%A4%B5%E0%A5%88%E0%A4%95%E0%A4%B2%E0%A5%8D%E0%A4%AA%E0%A4%BF%E0%A4%95%20%E0%A4%B8%E0%A5%82%E0%A4%9A%E0%A4%A8%E0%A4%BE%20.pdf"
+verdict = "drop"
+title = "प्रशासन सहायक वैकल्पिक सिफारिस सम्बन्धी सूचना!!!"
+chunks = 1
+reviewed = "2026-10-29"
+reason = "recommended candidate names"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17829035779410_%E0%A4%B5%E0%A5%88%E0%A4%95%E0%A4%B2%E0%A5%8D%E0%A4%AA%E0%A4%BF%E0%A4%95%20%E0%A4%B8%E0%A4%BF%E0%A4%AB%E0%A4%BE%E0%A4%B0%E0%A4%BF%E0%A4%B8%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A7%E0%A5%80%20%E0%A4%B8%E0%A5%82%E0%A4%9A%E0%A4%A8%E0%A4%BE%20!.pdf"
+verdict = "drop"
+title = "वैकल्पिक सिफारिस सम्बन्धी सूचना !!!"
+chunks = 1
+reviewed = "2026-10-29"
+reason = "recommended candidate names and addresses"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17909449565728_%E0%A4%AC%E0%A5%88%E0%A4%95%E0%A4%B2%E0%A5%8D%E0%A4%AA%E0%A4%BF%E0%A4%95%20%E0%A4%89%E0%A4%AE%E0%A5%8D%E0%A4%AE%E0%A5%87%E0%A4%A6%E0%A4%B5%E0%A4%BE%E0%A4%B0%20%E0%A4%B8%E0%A4%BF%E0%A4%AB%E0%A4%BE%E0%A4%B0%E0%A4%BF%E0%A4%B6%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A7%E0%A5%80%20%E0%A4%B8%E0%A5%82%E0%A4%9A%E0%A4%A8%E0%A4%BE_04af25ff-0cc0-41f5-8432-617407e1ac9b.pdf"
+verdict = "drop"
+title = "वैकल्पिक सिफारिस सम्बन्धी सूचना !!!"
+chunks = 1
+reviewed = "2026-10-29"
+reason = "recommended candidate names and addresses"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/all%20paged_mrruuhg.pdf"
+verdict = "keep"
+title = ""
+chunks = 329
+reviewed = "2026-10-29"
+reason = "DoNIDCR annual report; the 'rows' are garbled number tables (annual-report leak, not privacy)"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/Document_2020031305220_nvfu59q.pdf"
+verdict = "keep"
+title = ""
+chunks = 235
+reviewed = "2026-10-29"
+reason = "aggregate counts by country"
+
+[[document]]
+url = "https://nepalpolice.gov.np/media/filer_public/2f/05/2f052421-e448-43c2-aa17-b8b2a44079be/prhr-nymvl-2071.pdf"
+verdict = "keep"
+title = "प्रहरी नियमावली, २०७१"
+chunks = 191
+reviewed = "2026-10-29"
+reason = "Police Regulations 2071: form fields"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/Public%20details%20for%20the%20months%20of%20Kartik%2C%20Mangsir%20and%20Paush%20%202073%20BS%20related%20to%20the%20OPMCM_z1xdrvb.pdf"
+verdict = "keep"
+title = "6"
+chunks = 38
+reviewed = "2026-10-29"
+reason = "OPMCM progress report"
+
+[[document]]
+url = "https://moha.gov.np/assets/2/%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%B2_%E0%A4%A8%E0%A4%BE%E0%A4%97%E0%A4%B0%E0%A4%BF%E0%A4%95%E0%A4%A4%E0%A4%BE_%E0%A4%A8%E0%A4%BF%E0%A4%AF%E0%A4%AE%E0%A4%BE%E0%A4%B5%E0%A4%B2%E0%A5%80_%E0%A5%A8%E0%A5%A6%E0%A5%AC%E0%A5%A9%281%29.pdf/file"
+verdict = "keep"
+title = "नेपाल-नागरिकता-नियमावली-२०६३"
+chunks = 30
+reviewed = "2026-10-29"
+reason = "Citizenship Regulations 2063: form fields"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/Nirdeshan_2073_11_30_compressed_bvmghux.pdf"
+verdict = "keep"
+title = "3"
+chunks = 21
+reviewed = "2026-10-29"
+reason = "civil registration directive"
+
+[[document]]
+url = "https://nepalpolice.gov.np/media/filer_public/75/46/7546647a-d021-4647-8631-5c651c72be23/bima-nirdesika-2072-09-29.pdf"
+verdict = "keep"
+title = "सावधिक जीवन बीमाकोष संचालन कार्यविधि, २०७२"
+chunks = 17
+reviewed = "2026-10-29"
+reason = "insurance fund procedure"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/Document_2023110312550_9la2zha.pdf"
+verdict = "keep"
+title = ""
+chunks = 2
+reviewed = "2026-10-29"
+reason = "DoFE blank application form"

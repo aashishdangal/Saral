@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from urllib.parse import quote
 
 import pytest
@@ -11,6 +12,7 @@ from processing.unicode_damage import mark_initial_counts
 from rag.selection import (
     DAMAGE_VERDICTS_PATH,
     MIN_PREETI_LINES,
+    PERSONAL_DATA_VERDICTS_PATH,
     RAW_PREETI_DENSE_SHARE,
     RULE_CLASS,
     RULE_CROSS_SITE,
@@ -23,6 +25,7 @@ from rag.selection import (
     VERDICT_REOCR,
     DamageVerdict,
     _parse_damage_verdicts,
+    _parse_personal_data_verdicts,
     classify_skip,
     dedup_cross_site,
     document_damage,
@@ -31,6 +34,7 @@ from rag.selection import (
     has_service_signal,
     held_for_review,
     load_damage_verdicts,
+    load_personal_data_verdicts,
     reocr_queue,
     select,
 )
@@ -618,13 +622,15 @@ DOMESTIC_SANCTIONS = (
 )
 
 
-def test_labelled_sanctions_without_pob_is_caught_but_rule_5_misses_it():
+def test_labelled_sanctions_without_pob_is_now_dropped_by_rule_5():
+    """017g-2: the domestic layout (DOB:, no POB:) used to slip past the DOB+POB test."""
     from rag.selection import document_sanctions, document_sanctions_labelled
 
     c = pd_chunk(DOMESTIC_SANCTIONS)
     assert document_sanctions_labelled([c]) == {ROSTER_URL}
-    assert document_sanctions([c]) == set()  # the gap this detector reports
-    assert select([c], verdicts={})[0].kept  # and select() is deliberately unchanged
+    assert document_sanctions([c]) == set()  # the old strict test still misses it...
+    d = select([c], verdicts={}, personal_verdicts={})[0]  # ...but select() now drops it
+    assert d.kept is False and d.rule == RULE_PERSONAL_DATA
 
 
 def test_regulation_form_field_is_not_caught():
@@ -676,7 +682,8 @@ def test_existing_roster_and_sanctions_behaviour_unchanged():
 
     assert document_personal_data([pd_chunk(PA_THREE)]) == {ROSTER_URL}
     assert document_personal_data([pd_chunk("DOB: x POB: y")]) == {ROSTER_URL}
-    assert document_personal_data([pd_chunk("DOB: x PP. No")]) == set()
+    assert document_personal_data([pd_chunk("DOB: x PP. No")]) == {ROSTER_URL}  # 017g-2
+    assert document_personal_data([pd_chunk("DOB: x alone")]) == set()
 
 
 def test_tokens_split_across_chunks_do_not_add_up():
@@ -684,6 +691,105 @@ def test_tokens_split_across_chunks_do_not_add_up():
     decisions = select([pd_chunk("PA0000001 PA0000002", idx=0), pd_chunk("PA0000003", idx=1)],
                        verdicts={})
     assert all(d.kept for d in decisions)
+
+
+# --- 017g-2: reviewed personal-data verdicts -------------------------------------------------
+def pd_entry(**over):
+    entry = {"url": "https://example.gov.np/x.pdf", "verdict": "drop",
+             "reviewed": "2026-10-29", "reason": "r"}
+    entry.update(over)
+    return entry
+
+
+def test_personal_data_verdict_parses_a_well_formed_entry():
+    parsed = _parse_personal_data_verdicts({"document": [pd_entry(title="t", chunks=2)]})
+    assert parsed["https://example.gov.np/x.pdf"].verdict == "drop"
+
+
+@pytest.mark.parametrize(
+    ("raw", "fragment"),
+    [
+        ({"documents": []}, "unexpected top-level keys"),
+        ({"document": [{"url": "u", "verdict": "drop"}]}, "missing"),
+        ({"document": [pd_entry(note="x")]}, "unexpected keys"),
+        ({"document": [pd_entry(damage_share=0.1)]}, "unexpected keys"),
+        ({"document": [pd_entry(verdict="reocr")]}, "not one of"),
+        ({"document": [pd_entry(reason=" ")]}, "empty reason"),
+        ({"document": [pd_entry(), pd_entry()]}, "duplicate verdict"),
+    ],
+)
+def test_personal_data_verdict_file_refuses_anything_malformed(raw, fragment):
+    with pytest.raises(ValueError, match=fragment):
+        _parse_personal_data_verdicts(raw)
+
+
+def test_missing_personal_data_file_is_an_empty_mapping(tmp_path):
+    assert load_personal_data_verdicts(str(tmp_path / "nope.toml")) == {}
+
+
+def test_reviewed_drop_removes_every_chunk_of_the_document():
+    url = "https://example.gov.np/x.pdf"
+    docs = [pd_chunk("ordinary looking text", idx=i, url=url) for i in range(3)]
+    other = pd_chunk("ordinary page", url="https://example.gov.np/other.pdf")
+    reviewed = _parse_personal_data_verdicts({"document": [pd_entry()]})
+    decisions = select(docs + [other], verdicts={}, personal_verdicts=reviewed)
+    assert [d.rule for d in decisions[:3]] == [RULE_PERSONAL_DATA] * 3
+    assert decisions[3].kept
+
+
+def test_a_keep_verdict_does_not_rescue_a_document_a_detector_catches():
+    """Privacy has no escape hatch: a keep only documents a reviewed false positive."""
+    reviewed = _parse_personal_data_verdicts(
+        {"document": [pd_entry(url=ROSTER_URL, verdict="keep")]}
+    )
+    (d,) = select([pd_chunk(PA_THREE)], verdicts={}, personal_verdicts=reviewed)
+    assert d.kept is False and d.rule == RULE_PERSONAL_DATA
+
+
+def test_a_keep_verdict_alone_changes_nothing():
+    reviewed = _parse_personal_data_verdicts(
+        {"document": [pd_entry(url=ROSTER_URL, verdict="keep")]}
+    )
+    (d,) = select([pd_chunk("ordinary page")], verdicts={}, personal_verdicts=reviewed)
+    assert d.kept
+
+
+def test_the_shipped_personal_data_file_is_valid():
+    shipped = load_personal_data_verdicts()
+    assert PERSONAL_DATA_VERDICTS_PATH.exists()
+    assert sum(v.verdict == "drop" for v in shipped.values()) == 50
+    assert {v.verdict for v in shipped.values()} == {"drop", "keep"}
+    assert all(v.reason.strip() and v.reviewed == "2026-10-29" for v in shipped.values())
+    assert all(url.startswith("https://") for url in shipped)
+
+
+def _unmatched_drop_urls(verdicts, processed):
+    from rag.embed_run import load_chunks
+
+    loaded = {c["source_url"] for c in load_chunks(processed)}
+    return sorted(u for u, v in verdicts.items() if v.verdict == VERDICT_DROP and u not in loaded)
+
+
+_PROCESSED = Path(__file__).resolve().parent.parent / "data" / "processed"
+needs_data = pytest.mark.skipif(
+    not _PROCESSED.exists(), reason="data/processed is absent (gitignored); crawl+process first"
+)
+
+
+@needs_data
+def test_every_shipped_drop_url_exists_in_the_processed_chunks():
+    """select() ignores a drop URL that matches nothing, so a typo would silently re-publish a
+    document. This is the only guard."""
+    assert _unmatched_drop_urls(load_personal_data_verdicts(), _PROCESSED) == []
+
+
+@needs_data
+def test_the_unmatched_drop_guard_fails_on_a_typo():
+    """Proves the guard above can fail: a mangled copy of one shipped URL is reported."""
+    shipped = load_personal_data_verdicts()
+    url = next(u for u, v in shipped.items() if v.verdict == VERDICT_DROP)
+    typo = _parse_personal_data_verdicts({"document": [pd_entry(url=url + "-typo")]})
+    assert _unmatched_drop_urls(typo, _PROCESSED) == [url + "-typo"]
 
 
 def test_dob_and_pob_in_one_chunk_drops_the_document():

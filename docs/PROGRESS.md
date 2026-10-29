@@ -2,7 +2,15 @@
 
 Each step links to its learning note. The planner updates this file at the end of every step. Work goes straight onto `main` — no step branches, issues, or PRs (step 001 is the one exception, from before that decision). Steps can be split further when they turn out to be bigger than expected.
 
-## Status — updated 2026-10-22
+## Status — updated 2026-10-29
+
+> **Since 2026-10-22:** 018c (`POST /report`), 019d (real Home photos), 017-1 (66-question eval
+> set, URL scorer), 017-2 (labels approved; baseline vector 22/47, alias 27/47; Romanized 2/16),
+> and **017g (privacy, both halves)**: 50 more documents of third-party personal data (candidate
+> lists, sanctions lists, staff transfer lists) out of the LOCAL index, 30,451 -> 29,827 chunks.
+> **The hosted Neon DB has not been reloaded and still holds them.** Next: 017b retrieval tuning
+> on the frozen 017-2 labels — first settle approximate-search noise (now ±2 questions/rebuild).
+> The detail below is the 2026-10-22 snapshot.
 
 > ### ⚠️ THE CRAWLED CORPUS NO LONGER EXISTS
 >
@@ -1864,11 +1872,15 @@ $125`). Planner ran `validate_grounding` against that real chunk and span: the t
     - [ ] nice to have: pin the 9 reclassified ids in the smoke-snapshot test
 - [ ] **017g PRIVACY, BEFORE 017b: quarantine the roster documents 017f's detector missed.** "nagarikta" (q65) retrieves `moha.gov.np`'s UN sanctions "Designated Persons" list (ID numbers, dates of birth, addresses; the format 017f did not catch), and q09 retrieves a donidcr candidate shortlist PDF (`shortlistfinal_compressed_vzyckkw.pdf`, 61 chunks, likely applicants' names). Committed reports hold only these URLs, not text. **SPLIT 2026-10-29:**
   - [x] **017g-1 candidate audit (read-only). DONE 2026-10-29** ([note](learning/017g1-personal-data-audit.md)) — why rule 5 missed both: the moha list is Nepal's domestic layout (354 `DOB:`, **zero `POB:`**), and the shortlist is an OCR'd scan of serial | roll | name | parent | address rows with no passport number. New detectors in `rag/selection.py` (`document_sanctions_labelled`, `personal_data_signals`, `title_keyword_hit`), **not wired into `select()`** (30,451 kept / 443 personal_data, unchanged); `scripts/personal_data_candidates.py` prints counts and metadata, never chunk text. **145 candidates / 1,801 chunks**; planner's proposal: **drop 50 documents / 624 chunks** (sanctions 7, candidate lists 22, SSF recommendation notices 9, staff transfer lists 9, other 4 incl. a scholarship list with phone numbers), keep 95 false positives (regulations whose `जन्म मिति`/`बाबुको नाम` are form fields, firm shortlists, staff directory, moha nav pages). Suite 2004 passed / 1 skipped; review APPROVE
-    - [ ] **the verdict list awaits the developer's approval** — it becomes `rag/personal_data_reviewed.toml` in 017g-2
+    - [x] ~~the verdict list awaits the developer's approval~~ — approved 2026-10-29, shipped in 017g-2
     - [ ] the audit sees only what its detectors flag: a list of people with no table shape, labels or telling title would not appear
     - [ ] carried, not privacy: the DoNIDCR annual report `all paged_mrruuhg.pdf` (329 chunks) slipped past the annual-report rule, and ~43 moha "Sanction List" post pages are nav boilerplate only
     - [ ] carried: `tests/test_api.py::test_ask_cache_works_from_two_threads` is flaky (1 fail in 3 runs, no code change)
-  - [ ] **017g-2 apply the verdicts**: rule 5 drops the widened-sanctions matches plus every approved `drop`; local reload; eval rerun on the frozen 017-2 labels; q65/q09 must no longer retrieve either document. **The hosted Neon DB still holds all 50 and needs the same reload before 023**
+  - [x] **017g-2 apply the verdicts. DONE 2026-10-29** ([note](learning/017g2-personal-data-verdicts.md)) — `rag/personal_data_reviewed.toml`: **50 `drop` (624 chunks) approved by the developer**, 8 `keep` recording reviewed structural false positives. Rule 5 = roster ∪ sanctions ∪ `document_sanctions_labelled` ∪ reviewed drops; **a `keep` overrides nothing** (tested). Kept **30,451 -> 29,827**, personal_data 443 -> 1,067 chunks / 119 documents. Local DB reloaded from the vector cache: 29,827 chunks / 8,376 documents / 350.0 MB, `check_db` PASS; 0 chunks on drop URLs; no eval expected source was dropped; q65/q09's two documents appear 0 times in the new reports. Eval on the frozen labels: vector hit@5 **22 -> 23/47**, p@1 11 -> 12, MRR 0.334 -> 0.355; alias 27/47 unchanged, p@1 16 -> 15, MRR 0.436 -> 0.425. **Every per-question change (alias q49; vector q10, q49, q56) is HNSW rebuild noise, not this step**: none involves a dropped document, and exact search finds q10/q56 in all 5 slots and q49 at rank 1. Review APPROVE
+    - [ ] **carried to 017b: approximate-search noise is now up to ±2 questions per rebuild** (017a-2 measured ±1). Decide `hnsw.ef_search` or an exact re-rank of the top candidates BEFORE any constant sweep, or the sweep fits the graph, not the ranking
+    - [ ] **hosted Neon DB still holds all 50 documents (and 017f's state)** — reload `--target hosted` before 023, and say "removed locally" until then
+    - [ ] carried: `scripts/redact_reports.py` still needs widening to the full rule-5 set before it is trusted again
+    - [ ] carried: the flaky `test_ask_cache_works_from_two_threads` logs `answer cache unavailable: OperationalError` (SQLite contention)
 - [ ] **017b Retrieval tuning pass — SCHEDULED AFTER the site is visible (019–022) and BEFORE 023 deploy.** Deliberately not now: at 20 questions judged by one model, a 2-point change cannot be resolved, so tuning today would fit noise. Needs 017's 50+ questions first, and the corpus cleanup before that. Then, in one pass and on evidence: the `RRF_K` / `FUSE_FETCH` sweep (**chosen on one question split and confirmed on a held-out split**), the per-document cap 014b argued for, Devanagari→English alias expansion, dropping `keyword:0` for non-Devanagari queries, and whether alias expansion becomes the default (measure the hosted embedding cost first — **batching the variant embeddings into one call is the first thing to try**, since three serial calls on a free tier is the real objection)
   - [ ] **016c found a second, stronger reason to wait: the marks this sweep would be scored against are unreliable in BOTH directions.** q01's rank-1 chunk is marked `p` yet produced five grounded claims that fully answer the question; q02, q10 and q15 are marked `r` yet answer nothing. Their own provenance says they were judged from **"title + office_name + up to 300 characters"**, and the relevant content often sits deeper. So **hit@5 = 9/20 is an undercount of unknown size**, and sweeping `RRF_K`/`FUSE_FETCH` against these marks would fit noise in both directions. 017's 50+ questions must be judged from **full chunks**, not excerpts, or 017b inherits the same problem at a larger sample size
 

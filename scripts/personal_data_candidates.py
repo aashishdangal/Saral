@@ -18,7 +18,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from rag.embed_run import load_chunks
-from rag.selection import kept_chunks, personal_data_signals, select
+from rag.selection import (
+    VERDICT_DROP,
+    kept_chunks,
+    load_personal_data_verdicts,
+    personal_data_signals,
+    select,
+)
 
 # Thresholds: a document is a candidate when ANY of these holds. They over-flag regulation form
 # fields ON PURPOSE: measured, the Police Regulations 2071, Citizenship Regulations 2063 and
@@ -71,15 +77,15 @@ def render_md(rows: list[dict]) -> str:
             "(kept by rules 1-5)"
         ),
         "",
-        "| chunks | source_url | title | office | reasons | signals |",
-        "|---|---|---|---|---|---|",
+        "| chunks | source_url | title | office | reasons | review | signals |",
+        "|---|---|---|---|---|---|---|",
     ]
     for r in rows:
         sig = ", ".join(f"{k}={v}" for k, v in r["signals"].items() if v)
         title = str(r["title"] or "").replace("|", "/")
         lines.append(
             f"| {r['chunks']} | {r['source_url']} | {title} | {r['office_name'] or ''} | "
-            f"{','.join(r['reasons'])} | {sig} |"
+            f"{','.join(r['reasons'])} | {r.get('review', '')} | {sig} |"
         )
     return "\n".join(lines) + "\n"
 
@@ -92,7 +98,19 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--out", type=Path, default=None)
     args = p.parse_args(argv)
 
-    rows = build_candidates(load_chunks(args.processed))
+    chunks = load_chunks(args.processed)
+    rows = build_candidates(chunks)
+    reviewed = load_personal_data_verdicts()
+    for r in rows:
+        v = reviewed.get(r["source_url"])
+        r["review"] = f"reviewed-{v.verdict}" if v else "unreviewed"    # A drop URL that matches no loaded chunk is a typo or a stale crawl: say so, because a
+    # silent no-op drop would leave the document indexed.
+    loaded = {c["source_url"] for c in chunks}
+    missing = sorted(u for u, v in reviewed.items() if v.verdict == VERDICT_DROP and u not in loaded)
+    if missing:
+        print(f"WARNING: {len(missing)} drop URL(s) not in the loaded chunks:", file=sys.stderr)
+        for u in missing:
+            print(f"  {u}", file=sys.stderr)
     text = (
         json.dumps(rows, ensure_ascii=False, indent=2) + "\n"
         if args.format == "json"
