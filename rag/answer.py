@@ -37,7 +37,7 @@ PROMPTS_DIR = Path(__file__).resolve().parent / "prompts"
 PROMPT_PATH = PROMPTS_DIR / f"{PROMPT_VERSION}.md"
 # Versions that may be selected for an evaluation run. The default above changes only after a
 # new version has been judged; an allow-list also stops a version string from becoming a path.
-PROMPT_VERSIONS = ("answer_v1", "answer_v2")
+PROMPT_VERSIONS = ("answer_v1", "answer_v2", "answer_v3")
 
 # What to tell the model to write in. Per the developer's 2026-10-21 decision, Romanized
 # Nepali is answered in Devanagari: transliterating office names invites invented spellings.

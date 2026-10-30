@@ -776,6 +776,50 @@ def test_v2_prompt_renders_with_all_placeholders_filled(lang):
     assert "{{" not in p and "पहिलो पाठ" in p
 
 
+# ---------------------------------------------------------------- answer_v3 (017p)
+
+
+@pytest.mark.parametrize("lang", ["ne", "rn", "en"])
+def test_v3_prompt_renders_with_all_placeholders_filled(lang):
+    p = build_prompt("कति शुल्क लाग्छ?", [make_hit(7, "पहिलो पाठ")], lang, "answer_v3")
+    assert "{{" not in p and "पहिलो पाठ" in p and "EXAMPLE" not in p
+    assert "3. Partial coverage." in p
+
+
+def test_default_prompt_is_still_v2_and_v3_is_opt_in():
+    assert answer_mod.PROMPT_VERSION == "answer_v2"
+    assert "answer_v3" in answer_mod.PROMPT_VERSIONS
+    hits = [make_hit(7, "पहिलो पाठ")]
+    assert build_prompt("q", hits, "ne") == build_prompt("q", hits, "ne", "answer_v2")
+    assert build_prompt("q", hits, "ne", "answer_v3") != build_prompt("q", hits, "ne", "answer_v2")
+
+
+def test_v3_differs_from_v2_only_in_rule_3_rule_5_and_the_example_addition():
+    import difflib
+
+    d = answer_mod.PROMPTS_DIR
+    v2 = (d / "answer_v2.md").read_text(encoding="utf-8").splitlines()
+    v3 = (d / "answer_v3.md").read_text(encoding="utf-8").splitlines()
+    removed, added = [], []
+    for line in difflib.unified_diff(v2, v3, lineterm="", n=0):
+        if line.startswith(("---", "+++", "@@")):
+            continue
+        (removed if line.startswith("-") else added).append(line[1:])
+    # Exactly rules 3 and 5 are replaced.
+    assert len(removed) == 2
+    assert removed[0].startswith("3. No partial answers.")
+    assert removed[1].startswith("5. Write every number as digits, copied exactly")
+    # Replacements plus the English example (a blank line, the intro line, a blank line, the claim).
+    non_blank = [a for a in added if a.strip()]
+    assert non_blank[0].startswith("3. Partial coverage.")
+    assert non_blank[1].startswith("5. Write every number as digits, in Devanagari or Western")
+    extra = non_blank[2:]
+    assert extra[0] == "In an English answer the same row becomes:"
+    assert extra[1].startswith('{"text": "Service क costs Rs 100 if taken in 3 days."')
+    assert len(extra) == 2
+    assert len(added) == 2 + len(extra) + 2  # two rules, the example, two blank separator lines
+
+
 def test_unknown_prompt_version_is_rejected():
     with pytest.raises(ValueError):
         build_prompt("q", [make_hit(1, "x")], "ne", "answer_v9")
