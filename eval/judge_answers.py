@@ -39,8 +39,9 @@ DEFAULT_REPORT = ROOT / "reports" / "016b-answers.jsonl"
 DEFAULT_WORKSHEET = ROOT / "reports" / "016c-worksheet.md"
 DEFAULT_VERDICTS = ROOT / "verdicts" / "016c-claims.json"
 
-# The index the 016b run was made against. If the live counts differ, re-retrieved hits (which
-# the rejected and refusal sections depend on) may not reproduce what the model saw.
+# The index the 016b run was made against (the default for --run-counts). If the live counts
+# differ, re-retrieved hits (which the rejected and refusal sections depend on) may not
+# reproduce what the model saw.
 RUN_COUNTS = (8495, 30894)  # (documents, chunks)
 REFUSAL_K = 5
 
@@ -196,10 +197,14 @@ def _claim_lines(qid: str, question: str, n: int, claim: dict) -> list[str]:
     ]
 
 
-def _safe_retrieve(question: str, retrieve_fn, k: int):
-    """(hits, "") or ([], error type name). Type only: never echo a message into the file."""
+def _safe_retrieve(row: dict, retrieve_fn, k: int):
+    """(hits, "") or ([], error type name). Type only: never echo a message into the file.
+
+    Re-retrieves the way the row was ANSWERED (its recorded mode and k), because the hits must
+    match what the model saw. A row without `mode` is from the 016b report, which was vector."""
     try:
-        return list(retrieve_fn(normalise_question(question), k=k, mode="vector", target="local")), ""
+        return list(retrieve_fn(normalise_question(row["question"]), k=row.get("k", k),
+                                mode=row.get("mode", "vector"), target="local")), ""
     except Exception as exc:  # noqa: BLE001 - one failed row must not kill the worksheet
         return [], type(exc).__name__
 
@@ -222,7 +227,7 @@ def _hit_lines(hits, fetch_chunk) -> list[str]:
 def index_drift_warning(counts: tuple[int, int], expected: tuple[int, int] = RUN_COUNTS) -> str | None:
     if tuple(counts) == tuple(expected):
         return None
-    return (f"**WARNING: the index has moved since the 016b run.** It was run against "
+    return (f"**WARNING: the index has moved since the answer run.** It was run against "
             f"{expected[0]} documents / {expected[1]} chunks; the database now has "
             f"{counts[0]} / {counts[1]}. Re-retrieved hits below may not reproduce what the "
             f"model saw, and a served claim's chunk may have changed.")
@@ -234,7 +239,7 @@ def build_worksheet(rows: list[dict], *, fetch_chunk, retrieve_fn, counts: tuple
     out = ["# 016c worksheet: answer quality", ""]
     out.append(f"- documents: {counts[0]}")
     out.append(f"- chunks: {counts[1]}")
-    out.append(f"- the 016b run used: {expected_counts[0]} documents / {expected_counts[1]} chunks")
+    out.append(f"- the answer run used: {expected_counts[0]} documents / {expected_counts[1]} chunks")
     warning = index_drift_warning(counts, expected_counts)
     if warning:
         out += ["", warning]
@@ -262,7 +267,7 @@ def build_worksheet(rows: list[dict], *, fetch_chunk, retrieve_fn, counts: tuple
         if it["claims"] is None:
             out += [f"**rejected_raw could not be parsed ({it['error']}); no claims to show.**", ""]
             continue
-        hits, err = _safe_retrieve(row["question"], retrieve_fn, REFUSAL_K)
+        hits, err = _safe_retrieve(row, retrieve_fn, REFUSAL_K)
         for n, claim in enumerate(it["claims"], start=1):
             out += _claim_lines(row["id"], row["question"], n, claim)
         note = (f"Top-{REFUSAL_K} hits re-retrieved offline (a claim's source_ids index into this "
@@ -274,7 +279,7 @@ def build_worksheet(rows: list[dict], *, fetch_chunk, retrieve_fn, counts: tuple
     for row in items["refusals"]:
         out += [f"### {row['id']}", f"- question: {row['question']}",
                 f"- abstain_reason: {row['reason']}", ""]
-        hits, err = _safe_retrieve(row["question"], retrieve_fn, REFUSAL_K)
+        hits, err = _safe_retrieve(row, retrieve_fn, REFUSAL_K)
         out += ([f"Top-{REFUSAL_K} hits (re-retrieved offline):", ""] + _hit_lines(hits, fetch_chunk)
                 if hits else [f"re-retrieval failed ({err or 'no hits'})", ""])
     return "\n".join(out) + "\n"
@@ -417,6 +422,15 @@ def score(rows: list[dict], verdicts: dict) -> str:
 # ---------------------------------------------------------------- CLI
 
 
+def parse_run_counts(text: str) -> tuple[int, int]:
+    """'DOCS,CHUNKS' -> (docs, chunks); argparse turns the ValueError into a clean exit 2."""
+    try:
+        docs, chunks = (int(p) for p in text.split(","))
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"expected DOCS,CHUNKS as two integers, got {text!r}") from None
+    return docs, chunks
+
+
 def main(argv: list[str] | None = None, *, store=None, retrieve_fn=retrieve) -> int:
     parser = argparse.ArgumentParser(prog="python -m eval.judge_answers", description=__doc__.splitlines()[0])
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -428,6 +442,8 @@ def main(argv: list[str] | None = None, *, store=None, retrieve_fn=retrieve) -> 
     parser.add_argument("--verdicts", type=Path, default=DEFAULT_VERDICTS)
     parser.add_argument("--force", action="store_true", help="--template: overwrite an existing verdict file")
     parser.add_argument("--target", choices=["local", "hosted"], default="local")
+    parser.add_argument("--run-counts", type=parse_run_counts, default=RUN_COUNTS, metavar="DOCS,CHUNKS",
+                        help="index size the answer run used (default: the 016b run)")
     args = parser.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -456,7 +472,8 @@ def main(argv: list[str] | None = None, *, store=None, retrieve_fn=retrieve) -> 
     store = store or LocalStore(args.target)
     try:
         counts = store.counts()  # read once, at build time, and recorded in the worksheet header
-        text = build_worksheet(rows, fetch_chunk=store.fetch_chunk, retrieve_fn=retrieve_fn, counts=counts)
+        text = build_worksheet(rows, fetch_chunk=store.fetch_chunk, retrieve_fn=retrieve_fn, counts=counts,
+                               expected_counts=args.run_counts)
     finally:
         if own_store:
             store.close()
@@ -464,8 +481,8 @@ def main(argv: list[str] | None = None, *, store=None, retrieve_fn=retrieve) -> 
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(text, encoding="utf-8")
     print(f"worksheet: {out}")
-    if index_drift_warning(counts):
-        print("WARNING: index counts differ from the 016b run; see the worksheet header.")
+    if index_drift_warning(counts, args.run_counts):
+        print("WARNING: index counts differ from the answer run; see the worksheet header.")
     return 0
 
 

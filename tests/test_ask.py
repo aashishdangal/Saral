@@ -488,3 +488,34 @@ def test_report_row_records_all_retrieved_hits_after_the_existing_keys(tmp_path,
     assert rec["retrieved"][0]["source_url"] == "https://example.invalid/1"
     keys = list(rec)
     assert keys.index("sources") < keys.index("retrieved")
+
+
+def test_every_report_row_records_mode_and_k(tmp_path, monkeypatch, cache):
+    qfile, out = tmp_path / "q.jsonl", tmp_path / "out.jsonl"
+    write_questions(qfile, ids=("q01", "q02", "q03", "q04", "q05"))
+    monkeypatch.setattr(run_answers, "retrieve", lambda *a, **k: hits())
+    real = answer_question
+
+    def second_raises(question, **kw):
+        if question == QUESTION and not getattr(second_raises, "n", 0):
+            second_raises.n = 1
+            raise RuntimeError("x")
+        return real(question, **kw)
+
+    monkeypatch.setattr(run_answers, "answer_question", second_raises)
+    provider = FakeProvider(error=LLMError(ErrorKind.QUOTA_EXHAUSTED))
+    run_answers.main(["--questions", str(qfile), "--out", str(out), "--mode", "alias", "--k", "4"],
+                     provider=provider, cache=cache)
+    recs = [json.loads(line) for line in out.read_text(encoding="utf-8").splitlines()]
+    assert {r["status"] for r in recs} >= {"error", "skipped"}
+    assert all(r["mode"] == "alias" and r["k"] == 4 for r in recs)
+
+
+def test_answered_row_records_mode_and_k(tmp_path, monkeypatch, cache):
+    qfile, out = tmp_path / "q.jsonl", tmp_path / "out.jsonl"
+    write_questions(qfile, ids=("q01",))
+    monkeypatch.setattr(run_answers, "retrieve", lambda *a, **k: hits())
+    run_answers.main(["--questions", str(qfile), "--out", str(out)],
+                     provider=FakeProvider(answer_json()), cache=cache)
+    rec = json.loads(out.read_text(encoding="utf-8").splitlines()[0])
+    assert rec["status"] == "answered" and rec["mode"] == "vector" and rec["k"] == 5

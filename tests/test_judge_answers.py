@@ -269,3 +269,45 @@ def test_hit_text_is_the_fallback_when_the_chunk_lookup_misses():
     text = ja.build_worksheet(report(), fetch_chunk=lambda u, i: None, retrieve_fn=fake_retrieve,
                               counts=ja.RUN_COUNTS)
     assert "HITTEXT-1" in text and "CHUNK NOT FOUND" in text
+
+
+# ---- 017b-7a: the judge re-retrieves the way the row was answered
+
+def _calls_for(rows):
+    seen = []
+
+    def spy(question, **kw):
+        seen.append(kw)
+        return fake_retrieve(question)
+
+    ja.build_worksheet(rows, fetch_chunk=fake_fetch, retrieve_fn=spy, counts=ja.RUN_COUNTS)
+    return seen
+
+
+def test_judge_re_retrieves_with_the_rows_recorded_mode_and_k():
+    rows = [dict(r, mode="alias", k=7) for r in report()]
+    seen = _calls_for(rows)
+    assert seen and all(kw["mode"] == "alias" and kw["k"] == 7 for kw in seen)
+
+
+def test_row_without_mode_falls_back_to_vector():
+    seen = _calls_for(report())  # old 016b-style rows: no mode, no k
+    assert seen and all(kw["mode"] == "vector" and kw["k"] == ja.REFUSAL_K for kw in seen)
+
+
+def test_run_counts_flag_sets_expected_counts(tmp_path, capsys):
+    rep, out = tmp_path / "r.jsonl", tmp_path / "w.md"
+    rep.write_text("\n".join(json.dumps(r) for r in report()) + "\n", encoding="utf-8")
+    store = SimpleNamespace(counts=lambda: (1, 2), fetch_chunk=fake_fetch)
+    args = ["--worksheet", "--report", str(rep), "--out", str(out), "--run-counts", "1,2"]
+    assert ja.main(args, store=store, retrieve_fn=fake_retrieve) == 0
+    assert "WARNING" not in out.read_text(encoding="utf-8")
+    assert "WARNING" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("bad", ["12", "a,b", "1,2,3", ""])
+def test_malformed_run_counts_exits_cleanly(bad, capsys):
+    with pytest.raises(SystemExit) as exc:
+        ja.main(["--score", "--run-counts", bad])
+    assert exc.value.code == 2
+    assert "Traceback" not in capsys.readouterr().err

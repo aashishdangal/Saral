@@ -89,7 +89,7 @@ skills-lock.json
 # rosters of individuals (names, passport numbers, parents' names). Regenerate locally with
 # `python -m eval.judge_answers --worksheet`. The verdicts in eval/verdicts/ are the durable
 # artifact and carry no personal data. See step 017f.
-eval/reports/016c-worksheet.md
+eval/reports/*-worksheet.md
 
 # ===== Original full-size photos (optimised copies live in frontend/public/photos) =====
 /images/

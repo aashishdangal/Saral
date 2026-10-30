@@ -2,7 +2,13 @@
 
 Each step links to its learning note. The planner updates this file at the end of every step. Work goes straight onto `main` — no step branches, issues, or PRs (step 001 is the one exception, from before that decision). Steps can be split further when they turn out to be bigger than expected.
 
-## Status — updated 2026-10-29
+## Status — updated 2026-10-30
+
+> **Since 2026-10-29:** 017b-1 … 017b-6b (HNSW ef_search, best-cosine alias fusion, alias as the
+> API default, one round trip, connection pool) and the **hosted Neon reload** (`3b8fc82`: privacy
+> drops verified there, so the "hosted still holds them" line below is SUPERSEDED). 017b-7a ran
+> the smoke answers under alias retrieval: 6 answered (was 4), 28 claims, all unjudged. Next:
+> 017b-7b, judge them.
 
 > **Since 2026-10-22:** 018c (`POST /report`), 019d (real Home photos), 017-1 (66-question eval
 > set, URL scorer), 017-2 (labels approved; baseline vector 22/47, alias 27/47; Romanized 2/16),
@@ -1899,6 +1905,10 @@ $125`). Planner ran `validate_grounding` against that real chunk and span: the t
   - [x] **017b-6b reuse database connections in the API. DONE 2026-10-29** ([note](learning/017b6b-connection-pool.md)) — `psycopg-pool==3.3.3`; `rag/db_pool.py` pool on the DIRECT Neon string, read-only via `configure`, min 1 / max 4, opened in the API lifespan (falls back to per-request `_connect`, host guard intact). Read-only retry-once on `OperationalError` (`retrieve` and `/health`; never `/report`, never `PoolTimeout`). Emptiness check only on zero hits. Hosted alias `retrieve()` median **2,340 -> 447 ms**; HTTP `/search` against Neon 434–494 ms, all 200; first request after idle 21.7 s (Neon wake). Simulated dead socket recovered via retry; eval byte-identical; no secrets in logs. Review APPROVE. **With 6a, hosted alias retrieval ~2.4 s -> ~0.45 s**
     - [ ] psycopg_pool's `max_idle` never retires the `min_size` connection, so it is dead after every Neon suspend and the first request after idle relies on the retry. Not yet observed across a real 5-minute suspend
     - [ ] clean pool shutdown not yet confirmed in a server log (the test servers could not be stopped by the agent)
+  - [x] **017b-7a answers under alias retrieval: tooling + the run. DONE 2026-10-30** ([note](learning/017b7a-answer-run-under-alias.md)) — `eval/run_answers.py` records `mode`/`k` per row; `eval/judge_answers.py` re-retrieves with the row's mode (no `mode` -> vector, REFUSAL_K, the old behaviour) and takes `--run-counts`; `.gitignore` covers `eval/reports/*-worksheet.md`. 016c `--score` byte-identical. Suite 2062 passed / 2 skipped. Review APPROVE. Run `eval/reports/017b7-answers.jsonl` (21 smoke questions, `answer_v1` unchanged, index 8376 / 29827): **answered 4 -> 6, served claims 11 -> 28**; gains are all Romanized (q07, q09, q10); q14 lost its answer to the validator (`too_many_numbers`); 15 abstained (016b: 16). Reviewer privacy check of the JSONL: clean. **Not a quality result yet: 44 entries unjudged**
+    - [ ] **017b-7b judge the 44 entries from full chunks** (planner drafts `eval/verdicts/017b7-claims.json`, developer approves), compare with 016c (g7 p2 x2 u0 w0); any `u`/`w` blocks 023. Look at q14's rejection
+    - [ ] nice to have (review): reject zero/negative `--run-counts`; worksheet headings still say "Top-{REFUSAL_K}" and "016c"
+    - [ ] full-repo `ruff check .` has 2 pre-existing errors outside this step (`frontend/scripts/export_api_schema.py` RUF100, `processing/extract_docs_run.py:178` BLE001)
   - [ ] **016c found a second, stronger reason to wait: the marks this sweep would be scored against are unreliable in BOTH directions.** q01's rank-1 chunk is marked `p` yet produced five grounded claims that fully answer the question; q02, q10 and q15 are marked `r` yet answer nothing. Their own provenance says they were judged from **"title + office_name + up to 300 characters"**, and the relevant content often sits deeper. So **hit@5 = 9/20 is an undercount of unknown size**, and sweeping `RRF_K`/`FUSE_FETCH` against these marks would fit noise in both directions. 017's 50+ questions must be judged from **full chunks**, not excerpts, or 017b inherits the same problem at a larger sample size
 
 ### Website — 5 / 7 done
@@ -2024,6 +2034,7 @@ $125`). Planner ran `validate_grounding` against that real chunk and span: the t
 - [020 – The service page template and the first (draft) service](learning/020-service-page.md)
 - [022 – The "report wrong information" form](learning/022-report-form.md)
 - [018c – The report endpoint: storing what citizens tell us is wrong](learning/018c-report-endpoint.md)
+- [017b-7a – Answers under alias retrieval: making the run auditable](learning/017b7a-answer-run-under-alias.md)
 
 (Also still missing from this index, noted earlier and not fixed yet: 011e, 011f and 011g, whose
 note files do exist in `docs/learning/`.)

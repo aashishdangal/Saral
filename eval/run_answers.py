@@ -1,5 +1,9 @@
 r"""Run the 21 smoke questions through the full answer pipeline (step 016b-2).
 
+Every report row records the retrieval `mode` and `k` it was made with, so the judge
+(eval.judge_answers) can re-retrieve the same way. 016b ran the default (vector); step 017b-7
+ran `--mode alias --out eval/reports/017b7-answers.jsonl`.
+
     python -m eval.run_answers --dry-run          # builds prompts, makes NO model call
     python -m eval.run_answers --ids q01,q21      # spends real model calls
     python -m eval.run_answers --delay 5          # the full 21, spaced to fit the free tier
@@ -37,13 +41,15 @@ def load_questions(path: Path) -> list[dict]:
     return rows
 
 
-def _base_record(q: dict) -> dict:
+def _base_record(q: dict, mode: str, k: int) -> dict:
     return {
         "id": q["id"],
         "question": q["question"],
         "labelled_lang": q["lang"],
         "expect": q["expect"],
         "prompt_version": PROMPT_VERSION,
+        "mode": mode,
+        "k": k,
     }
 
 
@@ -72,8 +78,8 @@ class ThrottledProvider:
         return self._provider.generate(prompt)
 
 
-def skipped_record(q: dict) -> dict:
-    rec = _base_record(q)
+def skipped_record(q: dict, mode: str, k: int) -> dict:
+    rec = _base_record(q, mode, k)
     rec.update(classified_lang=None, status="skipped", from_cache=False, n_claims=0,
                problem_codes=[], problem_details=[], reason="batch stopped after repeated quota exhaustion", model="",
                latency_ms=None, claims=[], sources=[])
@@ -84,7 +90,7 @@ def run_one(q: dict, *, k: int, mode: str, target: str, provider, cache) -> dict
     """Run one question and return its report record. A raise is recorded as the exception TYPE
     only: the message of an SDK error can echo the request (the question and the retrieved
     chunks), and this report is a file that outlives the run."""
-    rec = _base_record(q)
+    rec = _base_record(q, mode, k)
     try:
         hits = retrieve(normalise_question(q["question"]), k=k, mode=mode, target=target)
         res = answer_question(q["question"], k=k, mode=mode, target=target, hits=hits,
@@ -209,7 +215,7 @@ def main(argv: list[str] | None = None, *, provider=None, cache=None, sleep=time
             streak = streak + 1 if rec["status"] == "unavailable" else 0
             if streak >= STOP_AFTER_UNAVAILABLE:
                 # Keep one row per question: the rest are recorded, not silently dropped.
-                records.extend(skipped_record(s) for s in questions[n + 1:])
+                records.extend(skipped_record(s, args.mode, args.k) for s in questions[n + 1:])
                 break
     finally:
         if own_cache:
