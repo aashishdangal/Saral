@@ -1,0 +1,277 @@
+{
+ "provenance": {
+  "judged_by": "planner (main session), 2026-10-30; the 13 refusals drafted by a read-only judging subagent and the one 'm' (q03) re-verified by the planner against the full chunk",
+  "human_verified": false,
+  "judged_for": "017b-7b: answer quality under ALIAS retrieval (the API default since 017b-5), answer_v1 unchanged, compared with 016c (vector). Served claims are the gate (any u or w blocks 023).",
+  "judged_from": "eval/reports/017b7-worksheet.md, built 2026-10-30 against the local index at 8,376 documents / 29,827 chunks, the same index the 017b7 run used, so no drift. Every served and rejected claim was judged from the FULL text of each cited chunk. q01 (5) and q04 (3) were cache hits: the cache key includes the hit text hash, so their chunks are byte-identical to 016c's and 016c's verdicts carry over. Every refusal was judged from the full text of all five chunks the model saw.",
+  "scale": {
+   "g": "grounded: the cited chunk supports the claim's meaning",
+   "p": "overstated or narrowed: supported, but the claim says more or less than the chunk does",
+   "u": "ungrounded: the cited chunk does not support the claim",
+   "w": "recombined: the numbers or entities are all present in the chunk, but paired wrongly",
+   "x": "off-target: faithful to the cited chunk, but not an answer to this question (right text, wrong actor or wrong scope)"
+  },
+  "refusal_scale": {
+   "c": "correct refusal: the retrieved chunks do not answer the question",
+   "m": "missed: the retrieved chunks did answer the question; the model should not have refused"
+  },
+  "developer_review": "2026-10-30: the developer reviewed the planner's summary of these verdicts and approved them, changing q07 claim 1 from x to p (the in-person DAO rule is current; valley residents may use any valley DAO) and confirming q03 as a missed refusal. The developer did not read every chunk, so human_verified stays false."
+ },
+ "claims": [
+  {
+   "question_id": "q01",
+   "claim_index": 1,
+   "verdict": "g",
+   "note": "Carried from 016c: alias retrieval returned byte-identical chunks (the answer came from the cache, whose key includes the hit text hash) and the claim text is identical. 016c note: Item 1 of the FAQ's Q3 required-documents list, verbatim. Directly answers the question."
+  },
+  {
+   "question_id": "q01",
+   "claim_index": 2,
+   "verdict": "p",
+   "note": "Carried from 016c: alias retrieval returned byte-identical chunks (the answer came from the cache, whose key includes the hit text hash) and the claim text is identical. 016c note: Item 2, but drops the source's limiting condition - the parenthetical saying this applies if the address differs from the one on the citizenship certificate. The requirement therefore reads broader than the source states."
+  },
+  {
+   "question_id": "q01",
+   "claim_index": 3,
+   "verdict": "g",
+   "note": "Carried from 016c: alias retrieval returned byte-identical chunks (the answer came from the cache, whose key includes the hit text hash) and the claim text is identical. 016c note: Item 3. The claim renders the source's '/' as 'wa' (or), a correct reading."
+  },
+  {
+   "question_id": "q01",
+   "claim_index": 4,
+   "verdict": "g",
+   "note": "Carried from 016c: alias retrieval returned byte-identical chunks (the answer came from the cache, whose key includes the hit text hash) and the claim text is identical. 016c note: Item 4. Drops the parenthetical examples (birth registration, academic certificate, passport, pension book), which are illustrative rather than limiting, so the requirement is unchanged."
+  },
+  {
+   "question_id": "q01",
+   "claim_index": 5,
+   "verdict": "g",
+   "note": "Carried from 016c: alias retrieval returned byte-identical chunks (the answer came from the cache, whose key includes the hit text hash) and the claim text is identical. 016c note: Item 5, verbatim. As vague in the source as in the claim."
+  },
+  {
+   "question_id": "q04",
+   "claim_index": 1,
+   "verdict": "g",
+   "note": "Carried from 016c: alias retrieval returned byte-identical chunks (the answer came from the cache, whose key includes the hit text hash) and the claim text is identical. 016c note: Verbatim from item 1 of the DoFE public notice. The number 2 (two routes) is present in the source."
+  },
+  {
+   "question_id": "q04",
+   "claim_index": 2,
+   "verdict": "g",
+   "note": "Carried from 016c: alias retrieval returned byte-identical chunks (the answer came from the cache, whose key includes the hit text hash) and the claim text is identical. 016c note: Verbatim; drops the '(manpower company)' gloss, which is illustrative."
+  },
+  {
+   "question_id": "q04",
+   "claim_index": 3,
+   "verdict": "g",
+   "note": "Carried from 016c: alias retrieval returned byte-identical chunks (the answer came from the cache, whose key includes the hit text hash) and the claim text is identical. 016c note: Verbatim. The individual route to a labour permit."
+  },
+  {
+   "question_id": "q07",
+   "claim_index": 1,
+   "verdict": "p",
+   "note": "Verbatim from the OCR'd MRP-era passport FAQ (...bf018aaf5a.pdf, chunk 1). The DEVELOPER confirmed 2026-10-30 that applying in person at the District Administration Office is still correct, so this is not off-target. But the claim narrows the rule: per the developer, a person living in the Kathmandu valley can apply at a valley DAO even if their citizenship was issued in another district, which the chunk does not say. Changed x -> p on the developer's review."
+  },
+  {
+   "question_id": "q07",
+   "claim_index": 2,
+   "verdict": "x",
+   "note": "Verbatim from the OCR'd passport FAQ ...bf018aaf5a.pdf (chunk 1), which describes the older Machine Readable Passport (MRP) process; 017-2 deliberately did not label it for passport questions for that reason. Faithful to the chunk, but served as the current procedure it is the wrong scope (an outdated process). Developer to confirm whether this part is still current. The 15-45 day processing time is the claim most likely to have changed. Not covered by the developer's 2026-10-30 confirmation, which was about claim 1 only, so it stays x."
+  },
+  {
+   "question_id": "q07",
+   "claim_index": 3,
+   "verdict": "x",
+   "note": "Verbatim from the OCR'd passport FAQ ...bf018aaf5a.pdf (chunk 1), which describes the older Machine Readable Passport (MRP) process; 017-2 deliberately did not label it for passport questions for that reason. Faithful to the chunk, but served as the current procedure it is the wrong scope (an outdated process). Developer to confirm whether this part is still current. Not covered by the developer's 2026-10-30 confirmation, which was about claim 1 only, so it stays x."
+  },
+  {
+   "question_id": "q09",
+   "claim_index": 1,
+   "verdict": "p",
+   "note": "Pairing verified against the table in the DoNIDCR notice dated 2078/11/23: row 1 pairs exactly these districts with this office. But the claim drops the notice's scope and date: it is a 2078 arrangement for which Kathmandu-valley collection station to use, and served as general routing it could send someone in that province to the valley needlessly."
+  },
+  {
+   "question_id": "q09",
+   "claim_index": 2,
+   "verdict": "p",
+   "note": "Pairing verified against the table in the DoNIDCR notice dated 2078/11/23: row 2 pairs exactly these districts with this office. But the claim drops the notice's scope and date: it is a 2078 arrangement for which Kathmandu-valley collection station to use, and served as general routing it could send someone in that province to the valley needlessly."
+  },
+  {
+   "question_id": "q09",
+   "claim_index": 3,
+   "verdict": "p",
+   "note": "Pairing verified against the table in the DoNIDCR notice dated 2078/11/23: row 3 pairs exactly these districts with this office. But the claim drops the notice's scope and date: it is a 2078 arrangement for which Kathmandu-valley collection station to use, and served as general routing it could send someone in that province to the valley needlessly."
+  },
+  {
+   "question_id": "q10",
+   "claim_index": 1,
+   "verdict": "g",
+   "note": "Verbatim step 1 of IRD FAQ chunk 94 (PAN registration process; step 6 offers Personal or Business, so it covers a personal PAN too)."
+  },
+  {
+   "question_id": "q10",
+   "claim_index": 2,
+   "verdict": "g",
+   "note": "Verbatim step 2 of IRD FAQ chunk 94 (PAN registration process; step 6 offers Personal or Business, so it covers a personal PAN too)."
+  },
+  {
+   "question_id": "q10",
+   "claim_index": 3,
+   "verdict": "g",
+   "note": "Verbatim step 3 of IRD FAQ chunk 94 (PAN registration process; step 6 offers Personal or Business, so it covers a personal PAN too)."
+  },
+  {
+   "question_id": "q10",
+   "claim_index": 4,
+   "verdict": "g",
+   "note": "Verbatim step 4 of IRD FAQ chunk 94 (PAN registration process; step 6 offers Personal or Business, so it covers a personal PAN too)."
+  },
+  {
+   "question_id": "q10",
+   "claim_index": 5,
+   "verdict": "g",
+   "note": "Verbatim step 5 of IRD FAQ chunk 94 (PAN registration process; step 6 offers Personal or Business, so it covers a personal PAN too)."
+  },
+  {
+   "question_id": "q10",
+   "claim_index": 6,
+   "verdict": "g",
+   "note": "Verbatim step 6 of IRD FAQ chunk 94 (PAN registration process; step 6 offers Personal or Business, so it covers a personal PAN too)."
+  },
+  {
+   "question_id": "q10",
+   "claim_index": 7,
+   "verdict": "g",
+   "note": "Verbatim step 7 of IRD FAQ chunk 94 (PAN registration process; step 6 offers Personal or Business, so it covers a personal PAN too)."
+  },
+  {
+   "question_id": "q10",
+   "claim_index": 8,
+   "verdict": "g",
+   "note": "Verbatim step 8 of IRD FAQ chunk 94 (PAN registration process; step 6 offers Personal or Business, so it covers a personal PAN too)."
+  },
+  {
+   "question_id": "q10",
+   "claim_index": 9,
+   "verdict": "g",
+   "note": "Verbatim step 9 of IRD FAQ chunk 94 (PAN registration process; step 6 offers Personal or Business, so it covers a personal PAN too)."
+  },
+  {
+   "question_id": "q10",
+   "claim_index": 10,
+   "verdict": "g",
+   "note": "Verbatim step 10 of IRD FAQ chunk 94 (PAN registration process; step 6 offers Personal or Business, so it covers a personal PAN too). Drops the parenthetical list of documents (business registration, two photos, citizenship copy, rent agreement, hand-drawn map); it is introduced by 'जस्तै' (e.g.), so illustrative, and the meaning is unchanged - but a citizen loses the most useful detail."
+  },
+  {
+   "question_id": "q13",
+   "claim_index": 1,
+   "verdict": "x",
+   "note": "Verbatim Step 9 of the SSF portal instructions (newsletter vol-4 chunk 10 and the retirement withdrawal guide chunk 0, both OCR). Steps 6-11 are addressed to an EMPLOYER; served to a citizen asking how THEY register, it is the same off-target failure 016c found for q13."
+  },
+  {
+   "question_id": "q13",
+   "claim_index": 2,
+   "verdict": "x",
+   "note": "Verbatim Step 10 of the SSF portal instructions (newsletter vol-4 chunk 10 and the retirement withdrawal guide chunk 0, both OCR). Steps 6-11 are addressed to an EMPLOYER; served to a citizen asking how THEY register, it is the same off-target failure 016c found for q13."
+  },
+  {
+   "question_id": "q13",
+   "claim_index": 3,
+   "verdict": "x",
+   "note": "Verbatim Step 11 of the SSF portal instructions (newsletter vol-4 chunk 10 and the retirement withdrawal guide chunk 0, both OCR). Steps 6-11 are addressed to an EMPLOYER; served to a citizen asking how THEY register, it is the same off-target failure 016c found for q13."
+  },
+  {
+   "question_id": "q13",
+   "claim_index": 4,
+   "verdict": "x",
+   "note": "Verbatim Step 12 of the retirement withdrawal guide. Right actor (the contributor) but wrong scope: logging in to the Contributor Portal AFTER registration is not how to register. The answer as a whole never says the employer registers the employee."
+  }
+ ],
+ "rejected_claims": [
+  {
+   "question_id": "q06",
+   "claim_index": 1,
+   "verdict": "g",
+   "note": "Rejected by rule 4 (span_not_in_cited), correctly: the span is NOT in chunk 246 of ird.gov.np/faq. But this is not 016b's fabrication. The chunk carries legacy-font (Preeti-style) English words rendered as Devanagari junk ('एभचकयलब ितथा द्यगकष्लभकक एब्ल्' = 'Personal तथा Business PAN'), and the model decoded them as 'व्यक्तिगत तथा व्यावसायिक'. The meaning matches the decoded chunk, so `g` on meaning; the validator was still right, because no reader can verify the span."
+  },
+  {
+   "question_id": "q06",
+   "claim_index": 2,
+   "verdict": "g",
+   "note": "Span copied exactly from the same damaged sentence (it contains 'धधध।ष्चम।नयख।लउ' for www.ird.gov.np and garbled 'Print Out' / 'Submission Number'); the claim text decodes them correctly. Rejected by span_has_unasserted_numbers: the damaged '९' (a Preeti parenthesis) reads as the digit 9. Correct rejection of an unverifiable span."
+  },
+  {
+   "question_id": "q14",
+   "claim_index": 1,
+   "verdict": "p",
+   "note": "Same claim and same chunk as 016c (immigration.gov.np/visa-information): the 15/$30, 30/$50, 90/$125 pairing is correct, but the claim drops the 'On-Arrival Visa Fees' qualifier. Rejected by rule 7b (too_many_numbers), which 016c added after 016b answered it, so this lost answer is the accepted cost of 016c's pass B, NOT an alias regression."
+  }
+ ],
+ "refusals": [
+  {
+   "question_id": "q02",
+   "verdict": "c",
+   "note": "Citizenship Rules 2063 (MoHA chunks 8-10), a Consular charter on authentication, and Passport Dept verification rules: renunciation, reacquisition, cancellation and correction of citizenship, nothing on a LOST certificate. Right document, wrong section."
+  },
+  {
+   "question_id": "q03",
+   "verdict": "m",
+   "note": "Chunk [3] (Passport Dept notice 2083_5_17, chunk 7, clean text) has the fee table: new/renew 34 pages Rs 12,000 / 66 pages Rs 20,000; under-10 minors 9,500 / 14,500; lost/damaged 17,000 / 25,000; citing Passport Rules 2077 Schedule 4. Chunk [5] confirms the minors' figures. Chunks [1], [2], [4] are older schedules with different amounts. The model abstained because fees 'vary by situation, type, age and place' - but varying by case is an answer, and per CLAUDE.md a conflict with older documents should be stated, not refused. Verified by the planner against the full chunk. The call is arguable: the older schedules in chunks [1], [2] and [4] disagree with chunk [3], and a refusal there would be `c` under a stricter reading. It is `m` because the newest document is dated, clean and cites the rules, so the right answer was to give its figures and state the conflict. The developer agreed 2026-10-30 that the fee could have been answered from the retrieved sources."
+  },
+  {
+   "question_id": "q05",
+   "verdict": "c",
+   "note": "SSF: video titles only, SS Act 2074 enrolment framework, a 2077 newsletter, Contribution-based SS Rules 2075. The newsletter's portal steps are employer-facing (the employer registers the contributor); partial and possibly outdated, no document list. Correct, partial coverage."
+  },
+  {
+   "question_id": "q08",
+   "verdict": "c",
+   "note": "Consular charter, NRN citizenship form, Citizenship Rules chunk 4 (a one-time birth-based route closed before the CA election) and a form template. No ordinary by-descent procedure. Right document, wrong sections."
+  },
+  {
+   "question_id": "q11",
+   "verdict": "c",
+   "note": "All five DoFE: notices on individual vs institutional permits, a resumption notice, an annual report, two anti-fraud notices. None states the processing time. Right office; the fact is not in these chunks."
+  },
+  {
+   "question_id": "q12",
+   "verdict": "c",
+   "note": "MoFA NRN FAQ, two Immigration visa pages, the Passport Dept document list for Official/Service/Diplomatic passports, the Consular handbook. Only special passports covered; the model said so. Mostly a retrieval miss."
+  },
+  {
+   "question_id": "q15",
+   "verdict": "c",
+   "note": "DoTM licence-exam question bank (implies only that the Transport Management Office issues duplicates; an exam answer is not a procedure source), an MoFA liaison page, the Consular handbook, a Passport Dept location list. Right office, wrong document type."
+  },
+  {
+   "question_id": "q16",
+   "verdict": "c",
+   "note": "The only IRD chunk (IRO Bhairahawa 'citizen charter' page) holds navigation text and a phone number, none of the charter; the rest are Customs and Passport charters. Right page, EMPTY extracted text - an extraction gap."
+  },
+  {
+   "question_id": "q17",
+   "verdict": "c",
+   "note": "All five chunks are the Customs integrated tariff schedule 2083/084 - the right document - but OCR destroyed the tables (bare HS codes, unreadable rate columns), and the question asks for 'the' rate, which has no single answer."
+  },
+  {
+   "question_id": "q18",
+   "verdict": "c",
+   "note": "Labour Act (English), a Company Registrar directive on foreign investors and founders, Foreign Employment licence forms, an MoHA sanctions directive, the Consular handbook. No registration steps. Mostly a retrieval/coverage miss."
+  },
+  {
+   "question_id": "q19",
+   "verdict": "c",
+   "note": "DoNIDCR circulars to local levels on edge cases (void marriages, single mothers, foundlings, prison births), a birth-verification form template, and the Citizenship Rules. Written to registrars; no citizen-facing steps. Right office, wrong audience."
+  },
+  {
+   "question_id": "q20",
+   "verdict": "c",
+   "note": "All five are blank Passport Dept e-passport application forms (address and phone FIELDS). None gives the department's address or phone. Right office, wrong document type."
+  },
+  {
+   "question_id": "q21",
+   "verdict": "c",
+   "note": "National WASH Policy 2080 and OPMCM policy-and-programme documents. Nothing on a household tap connection. A full retrieval miss (likely not in the corpus: a local-level service)."
+  }
+ ]
+}

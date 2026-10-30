@@ -7,8 +7,9 @@ Each step links to its learning note. The planner updates this file at the end o
 > **Since 2026-10-29:** 017b-1 … 017b-6b (HNSW ef_search, best-cosine alias fusion, alias as the
 > API default, one round trip, connection pool) and the **hosted Neon reload** (`3b8fc82`: privacy
 > drops verified there, so the "hosted still holds them" line below is SUPERSEDED). 017b-7a ran
-> the smoke answers under alias retrieval: 6 answered (was 4), 28 claims, all unjudged. Next:
-> 017b-7b, judge them.
+> the smoke answers under alias retrieval: 6 answered (was 4), 28 claims. **017b-7b judged them:
+> u0 w0, the gate passes** (g17 p5 x6; 1 missed refusal, q03). The off-target claims point at
+> corpus staleness (an MRP-era passport FAQ) more than at retrieval. Next: planner to propose.
 
 > **Since 2026-10-22:** 018c (`POST /report`), 019d (real Home photos), 017-1 (66-question eval
 > set, URL scorer), 017-2 (labels approved; baseline vector 22/47, alias 27/47; Romanized 2/16),
@@ -1906,8 +1907,13 @@ $125`). Planner ran `validate_grounding` against that real chunk and span: the t
     - [ ] psycopg_pool's `max_idle` never retires the `min_size` connection, so it is dead after every Neon suspend and the first request after idle relies on the retry. Not yet observed across a real 5-minute suspend
     - [ ] clean pool shutdown not yet confirmed in a server log (the test servers could not be stopped by the agent)
   - [x] **017b-7a answers under alias retrieval: tooling + the run. DONE 2026-10-30** ([note](learning/017b7a-answer-run-under-alias.md)) — `eval/run_answers.py` records `mode`/`k` per row; `eval/judge_answers.py` re-retrieves with the row's mode (no `mode` -> vector, REFUSAL_K, the old behaviour) and takes `--run-counts`; `.gitignore` covers `eval/reports/*-worksheet.md`. 016c `--score` byte-identical. Suite 2062 passed / 2 skipped. Review APPROVE. Run `eval/reports/017b7-answers.jsonl` (21 smoke questions, `answer_v1` unchanged, index 8376 / 29827): **answered 4 -> 6, served claims 11 -> 28**; gains are all Romanized (q07, q09, q10); q14 lost its answer to the validator (`too_many_numbers`); 15 abstained (016b: 16). Reviewer privacy check of the JSONL: clean. **Not a quality result yet: 44 entries unjudged**
-    - [ ] **017b-7b judge the 44 entries from full chunks** (planner drafts `eval/verdicts/017b7-claims.json`, developer approves), compare with 016c (g7 p2 x2 u0 w0); any `u`/`w` blocks 023. Look at q14's rejection
-    - [ ] nice to have (review): reject zero/negative `--run-counts`; worksheet headings still say "Top-{REFUSAL_K}" and "016c"
+  - [x] **017b-7b judge the alias answers. DONE 2026-10-30** ([note](learning/017b7b-judging-alias-answers.md)) — all 44 entries judged from FULL chunks into `eval/verdicts/017b7-claims.json` (planner drafted claims; a read-only subagent drafted refusals, q03 re-checked by the planner; reviewer independently checked q09's pairings and q03's fee table). **Developer approved 2026-10-30**, changing q07 claim 1 x -> p (in-person DAO application is current; valley residents may use any valley DAO). q01/q04 carry 016c's verdicts (cache hits: byte-identical chunks). **Served 28: g17 p5 x6, u0 w0 — gate passes** (016c: 11, g7 p2 x2). Refusals 13: c12, **m1 (q03)**. q14's loss is 016c's rule 7b, not alias. Polish: positive-only `--run-counts`, neutral worksheet title, per-row k in headings, a vacuous `or` assertion fixed. Suite 2064 passed / 3 skipped. Review APPROVE ×2
+    - [ ] **q07: the MRP-era passport FAQ `...bf018aaf5a.pdf` is what Romanized passport questions now retrieve** (claims 2–3 `x`: 15–45 days etc. not confirmed current). Needs a drop / superseded verdict — developer's call
+    - [ ] **answers show the crawl date, not the document's own date** — q09 served a 2078 valley-station notice as current routing (`p`)
+    - [ ] **q03 missed refusal:** a clean 2083 Passport Dept fee table was retrieved; `answer_v1` refuses when fees vary by case. A prompt change needs its own measured step (and re-judging)
+    - [ ] **legacy-font text still in the index:** `ird.gov.np/faq/` chunk 246 (Preeti-style English rendered as Devanagari junk) — 017c's audit missed HTML fragments like this; size the pattern before fixing
+    - [ ] q13 still serves employer-facing SSF steps to a citizen (`x`×4, as in 016c); q16's IRD Bhairahawa charter page extracted as navigation only
+    - [ ] `human_verified` stays false: the developer reviewed the summary, not every chunk
     - [ ] full-repo `ruff check .` has 2 pre-existing errors outside this step (`frontend/scripts/export_api_schema.py` RUF100, `processing/extract_docs_run.py:178` BLE001)
   - [ ] **016c found a second, stronger reason to wait: the marks this sweep would be scored against are unreliable in BOTH directions.** q01's rank-1 chunk is marked `p` yet produced five grounded claims that fully answer the question; q02, q10 and q15 are marked `r` yet answer nothing. Their own provenance says they were judged from **"title + office_name + up to 300 characters"**, and the relevant content often sits deeper. So **hit@5 = 9/20 is an undercount of unknown size**, and sweeping `RRF_K`/`FUSE_FETCH` against these marks would fit noise in both directions. 017's 50+ questions must be judged from **full chunks**, not excerpts, or 017b inherits the same problem at a larger sample size
 
@@ -2035,6 +2041,7 @@ $125`). Planner ran `validate_grounding` against that real chunk and span: the t
 - [022 – The "report wrong information" form](learning/022-report-form.md)
 - [018c – The report endpoint: storing what citizens tell us is wrong](learning/018c-report-endpoint.md)
 - [017b-7a – Answers under alias retrieval: making the run auditable](learning/017b7a-answer-run-under-alias.md)
+- [017b-7b – Judging the alias answers: faithful is not the same as correct](learning/017b7b-judging-alias-answers.md)
 
 (Also still missing from this index, noted earlier and not fixed yet: 011e, 011f and 011g, whose
 note files do exist in `docs/learning/`.)

@@ -234,9 +234,10 @@ def index_drift_warning(counts: tuple[int, int], expected: tuple[int, int] = RUN
 
 
 def build_worksheet(rows: list[dict], *, fetch_chunk, retrieve_fn, counts: tuple[int, int],
-                    expected_counts: tuple[int, int] = RUN_COUNTS) -> str:
+                    expected_counts: tuple[int, int] = RUN_COUNTS, report_name: str = "") -> str:
     items = collect(rows)
-    out = ["# 016c worksheet: answer quality", ""]
+    # Neutral title: the same builder serves every report, so name the report, not a step.
+    out = [f"# Answer-quality worksheet: {report_name}".rstrip(": "), ""]
     out.append(f"- documents: {counts[0]}")
     out.append(f"- chunks: {counts[1]}")
     out.append(f"- the answer run used: {expected_counts[0]} documents / {expected_counts[1]} chunks")
@@ -270,7 +271,7 @@ def build_worksheet(rows: list[dict], *, fetch_chunk, retrieve_fn, counts: tuple
         hits, err = _safe_retrieve(row, retrieve_fn, REFUSAL_K)
         for n, claim in enumerate(it["claims"], start=1):
             out += _claim_lines(row["id"], row["question"], n, claim)
-        note = (f"Top-{REFUSAL_K} hits re-retrieved offline (a claim's source_ids index into this "
+        note = (f"Top-{row.get('k', REFUSAL_K)} hits re-retrieved offline (a claim's source_ids index into this "
                 "list; sources is empty for a rejected row):")
         out += [note, ""]
         out += _hit_lines(hits, fetch_chunk) if hits else [f"re-retrieval failed ({err or 'no hits'})", ""]
@@ -280,7 +281,7 @@ def build_worksheet(rows: list[dict], *, fetch_chunk, retrieve_fn, counts: tuple
         out += [f"### {row['id']}", f"- question: {row['question']}",
                 f"- abstain_reason: {row['reason']}", ""]
         hits, err = _safe_retrieve(row, retrieve_fn, REFUSAL_K)
-        out += ([f"Top-{REFUSAL_K} hits (re-retrieved offline):", ""] + _hit_lines(hits, fetch_chunk)
+        out += ([f"Top-{row.get('k', REFUSAL_K)} hits (re-retrieved offline):", ""] + _hit_lines(hits, fetch_chunk)
                 if hits else [f"re-retrieval failed ({err or 'no hits'})", ""])
     return "\n".join(out) + "\n"
 
@@ -428,6 +429,8 @@ def parse_run_counts(text: str) -> tuple[int, int]:
         docs, chunks = (int(p) for p in text.split(","))
     except ValueError:
         raise argparse.ArgumentTypeError(f"expected DOCS,CHUNKS as two integers, got {text!r}") from None
+    if docs <= 0 or chunks <= 0:  # an index with no documents/chunks is a typo, not a real run
+        raise argparse.ArgumentTypeError(f"DOCS and CHUNKS must be positive integers, got {text!r}")
     return docs, chunks
 
 
@@ -473,7 +476,7 @@ def main(argv: list[str] | None = None, *, store=None, retrieve_fn=retrieve) -> 
     try:
         counts = store.counts()  # read once, at build time, and recorded in the worksheet header
         text = build_worksheet(rows, fetch_chunk=store.fetch_chunk, retrieve_fn=retrieve_fn, counts=counts,
-                               expected_counts=args.run_counts)
+                               expected_counts=args.run_counts, report_name=args.report.name)
     finally:
         if own_store:
             store.close()

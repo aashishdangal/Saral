@@ -305,9 +305,21 @@ def test_run_counts_flag_sets_expected_counts(tmp_path, capsys):
     assert "WARNING" not in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("bad", ["12", "a,b", "1,2,3", ""])
+def test_worksheet_title_names_report_and_uses_row_k():
+    rows = report()
+    for r in rows:
+        r["k"] = 7
+    text = ja.build_worksheet(rows, fetch_chunk=fake_fetch, retrieve_fn=fake_retrieve,
+                              counts=ja.RUN_COUNTS, report_name="x.jsonl")
+    assert text.startswith("# Answer-quality worksheet: x.jsonl\n")
+    assert "016c" not in text.splitlines()[0]
+    assert "Top-7 hits" in text and "Top-5 hits" not in text
+
+
+@pytest.mark.parametrize("bad", ["12", "a,b", "1,2,3", "", "0,5", "5,-1"])
 def test_malformed_run_counts_exits_cleanly(bad, capsys):
     with pytest.raises(SystemExit) as exc:
-        ja.main(["--score", "--run-counts", bad])
+        # "=" form so argparse does not read a leading/embedded dash as a flag
+        ja.main(["--score", f"--run-counts={bad}"])
     assert exc.value.code == 2
     assert "Traceback" not in capsys.readouterr().err
