@@ -19,7 +19,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any
 
-from rag.answer import PROMPT_VERSION, Decision
+from rag.answer import PROMPT_VERSION, REPAIR_PROMPT_VERSION, Decision
 from rag.search import Hit
 
 DEFAULT_PATH = Path(__file__).resolve().parent.parent / "data" / "cache" / "answers.sqlite"
@@ -44,7 +44,7 @@ def temperature_text(temperature: float) -> str:
 
 
 def cache_key(question: str, lang: Enum | str, prompt_version: str, hits: Sequence[Hit],
-              temperature: float = 0.0) -> str:
+              temperature: float = 0.0, repair_version: str = REPAIR_PROMPT_VERSION) -> str:
     """sha256 over question, language, prompt version and the retrieved chunks' identity.
 
     Each part protects against a specific failure:
@@ -53,6 +53,9 @@ def cache_key(question: str, lang: Enum | str, prompt_version: str, hits: Sequen
     - temperature: an answer made at another temperature is a different sample and must not
       be replayed. Adding it changed every key, so rows written before 017k-0 simply stop
       matching (they are not deleted; they are just never hit again).
+    - repair_version (017l): the pipeline now makes a corrective second call on a rejection, so
+      the same question can produce a different final answer than before. Changing the repair
+      prompt must not replay answers made under the old one.
     - (source_url, chunk_index) per hit, IN ORDER: after a corpus reload that removes or
       changes chunks, an answer built on chunks that are gone must miss. We do NOT use
       chunk_id: db/load_chunks.py TRUNCATEs and reloads, which reassigns it, so it would
@@ -76,6 +79,7 @@ def cache_key(question: str, lang: Enum | str, prompt_version: str, hits: Sequen
         lang_value,
         prompt_version,
         temperature_text(temperature),
+        repair_version,
         [[h.source_url, h.chunk_index, _text_hash(h.text)] for h in hits],
     ]
     blob = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))

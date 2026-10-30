@@ -119,6 +119,8 @@ def run_one(q: dict, *, k: int, mode: str, target: str, provider, cache,
         reason=res.decision.reason,
         model=res.model,
         latency_ms=res.latency_ms,
+        attempts=res.attempts,  # 2 = a repair call was made (017l)
+        first_problem_codes=res.first_problem_codes,
         claims=[{"text": c["text"], "source_ids": c["source_ids"], "span": c["span"]} for c in claims],
         sources=[source_dict(i, h) for i, h in cited_sources(res)],
         # ALL k hits in retrieval rank order (source_id = rank). `sources` is empty for a rejected

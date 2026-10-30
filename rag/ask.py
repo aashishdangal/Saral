@@ -14,12 +14,19 @@ import json
 import sys
 import unicodedata
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any
 
 from rag.aliases import expand_query
-from rag.answer import PROMPT_VERSION, Decision, build_prompt, decide, decide_answer
+from rag.answer import (
+    PROMPT_VERSION,
+    Decision,
+    build_prompt,
+    build_repair_prompt,
+    decide,
+    decide_answer,
+)
 from rag.answer_cache import AnswerCache
 from rag.db_pool import run_read_with_retry
 from rag.embed_run import VectorCache
@@ -74,11 +81,19 @@ class AskResult:
     status: str  # one of STATUSES
     from_cache: bool
     model: str  # "" when no model was called
-    latency_ms: int | None  # None when no model was called
+    # Sum of the model calls' own time (first + repair); backoff sleeps between retries are NOT
+    # included. None when no model was called.
+    latency_ms: int | None
     # The model's raw reply, set whenever a live call was made (None for a cache hit, a retrieval
     # abstention or "unavailable"). For the EVAL report only, to diagnose validation failures.
     # render() never shows it: a rejected answer must not reach a citizen.
     raw_text: str | None = None
+    # 017l repair loop. attempts is 2 when a repair call was made; first_problem_codes and
+    # first_raw_text describe attempt 1 and are empty/None when no repair happened. Like raw_text
+    # they are for the eval and for debugging only and never reach the API response.
+    attempts: int = 1
+    first_problem_codes: list[str] = field(default_factory=list)
+    first_raw_text: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """JSON-safe view. Chunk text is left out on purpose: it is bulky and already public at
@@ -237,23 +252,46 @@ def answer_question(
 
     # 5. Exactly one live call. RetryingProvider retries only quota errors, inside itself.
     prompt = build_prompt(question, hits, lang, prompt_version)
+    client = provider or get_client()
     try:
-        resp = RetryingProvider(provider or get_client()).generate(prompt)
+        resp = RetryingProvider(client).generate(prompt)
     except LLMError as err:
         if err.kind is ErrorKind.QUOTA_EXHAUSTED:
             return _abstain(question, lang, hits, "rate limited", status="unavailable")
         raise
 
-    # 6. One call, no corrective retry (developer's decision 2026-10-21): the honest one-call
-    # pass rate has to be measured before deciding whether a repair loop is worth its quota.
+    # 6. Judge the reply. If the VALIDATOR rejected it (problems, or unparseable), make exactly one
+    # repair call and judge again with the same validator (017l; the one-call pass rate was
+    # measured first, per the 2026-10-21 decision). A clean model abstention has no problems and
+    # a served answer is already fine, so neither is ever retried.
     decision = decide_answer(resp.text, hits, lang)
+    attempts, first_codes, first_raw = 1, [], None
+    latency = resp.latency_ms
+    if not decision.serve and decision.problems:
+        attempts, first_codes, first_raw = 2, [p.rule for p in decision.problems], resp.text
+        repair_prompt = build_repair_prompt(prompt, resp.text, decision.problems)
+        try:
+            # Deliberately NOT wrapped in RetryingProvider: a single attempt. The repair is optional
+            # (a failure falls back to the validated first rejection), but backoff on both calls
+            # could sleep ~28 s plus a cold start, against the frontend's 60 s ask timeout.
+            repair = client.generate(repair_prompt)
+        except LLMError:
+            # The first call DID succeed, so a failed repair (429, outage) must not
+            # turn into an error page: keep the first rejection and abstain, exactly as before
+            # 017l. This differs from a failed FIRST call (503/unavailable) on purpose: there the
+            # user has nothing, here we hold a validated "no".
+            return AskResult(question, lang, hits, decision, "abstained", False, resp.model,
+                             latency, resp.text, attempts, first_codes, first_raw)
+        decision = decide_answer(repair.text, hits, lang)
+        resp = repair
+        latency = (latency or 0) + (repair.latency_ms or 0)  # total model time for the question
     if decision.serve:
         if cache is not None:
             cache.put(question, lang, hits, decision, resp.model)  # only served answers get here
         return AskResult(question, lang, hits, decision, "answered", False, resp.model,
-                         resp.latency_ms, resp.text)
+                         latency, resp.text, attempts, first_codes, first_raw)
     return AskResult(question, lang, hits, decision, "abstained", False, resp.model,
-                     resp.latency_ms, resp.text)
+                     latency, resp.text, attempts, first_codes, first_raw)
 
 
 # ---------------------------------------------------------------- rendering

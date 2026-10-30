@@ -96,6 +96,26 @@ def build_prompt(question: str, hits: Sequence[Hit], lang: QueryLanguage | str,
     return re.sub(r"\{\{([A-Z_]+)\}\}", lambda m: values[m.group(1)], template)
 
 
+REPAIR_PROMPT_VERSION = "repair_v1"
+
+
+def build_repair_prompt(original_prompt: str, previous_raw: str, problems: Sequence[Problem]) -> str:
+    """The one corrective call (017l). It carries the ORIGINAL prompt verbatim (so the sources and
+    every rule are in force again), the model's own previous reply, and the validator's problems
+    as a plain list. Nothing here tells the model to "pass the check": it is asked to be faithful."""
+    template = (PROMPTS_DIR / f"{REPAIR_PROMPT_VERSION}.md").read_text(encoding="utf-8")
+    # Cap each detail: an "unparseable" detail comes from a parser message and could in principle
+    # echo model output; the previous answer is already in the prompt, so a short hint is enough.
+    listed = "\n".join(f"- {p.rule}: {p.detail[:200]}" for p in problems) or "- (none listed)"
+    values = {
+        "ORIGINAL_PROMPT": original_prompt,
+        "PREVIOUS_ANSWER": previous_raw,
+        "PROBLEMS": listed,
+    }
+    # Single regex pass, as in build_prompt: text inside a value is never substituted again.
+    return re.sub(r"\{\{([A-Z_]+)\}\}", lambda m: values[m.group(1)], template)
+
+
 # ---------------------------------------------------------------- parsing
 
 _FENCE = re.compile(r"^\s*```[a-zA-Z]*\s*\n?(.*?)\n?\s*```\s*$", re.DOTALL)

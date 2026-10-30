@@ -382,7 +382,7 @@ def test_ask_validation_failure_hides_problems_and_rejected_text(ask_env):
     )
     prov = ask_env(FakeProvider(rejected))
     r = post_ask()
-    assert prov.calls == 1 and r.status_code == 200
+    assert prov.calls == 2 and r.status_code == 200  # first reply + the one repair (017l)
     assert r.json()["status"] == "abstained" and r.json()["claims"] == []
     assert "REJECTED-SECRET-TEXT" not in r.text
     assert "problems" not in r.json()

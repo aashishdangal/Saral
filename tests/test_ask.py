@@ -126,7 +126,7 @@ def test_ungrounded_answer_abstains_and_is_not_cached(cache):
     assert res.status == "abstained"
     assert "span_not_in_cited" in [p.rule for p in res.decision.problems]
     assert "span_not_in_cited" in render(res)
-    assert provider.calls == 1  # no corrective retry
+    assert provider.calls == 2  # one repair call (017l), then the normal abstention
     assert cache.count() == 0
 
 

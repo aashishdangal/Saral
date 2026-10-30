@@ -18,8 +18,8 @@ Each step links to its learning note. The planner updates this file at the end o
 > one pairing per claim; default still v1) and found single answer runs are noise: no sampling
 > temperature is set. **017k-0 set it to 0** (also in the live API): answered/abstained is now
 > identical across two runs (21/21), but v1 answers only 2/21 — one bad claim rejects a whole
-> answer. Hosted not reloaded. Next: 017k-2 (v1 vs v2 at temperature 0) and the developer's
-> decision on the all-or-nothing rejection policy.
+> answer. **017l: the developer chose "retry once"** — one validator-guided repair (5 retries, 1
+> served: q14, 0 wrong claims). Hosted not reloaded. Next: 017k-2 (v1+retry vs v2+retry).
 
 > **Since 2026-10-22:** 018c (`POST /report`), 019d (real Home photos), 017-1 (66-question eval
 > set, URL scorer), 017-2 (labels approved; baseline vector 22/47, alias 27/47; Romanized 2/16),
@@ -1940,10 +1940,12 @@ $125`). Planner ran `validate_grounding` against that real chunk and span: the t
     - [ ] **open decision (developer): "under 10 years" is a qualifier, not a pairing, but rule 7b counts it** — and one rejected claim rejects the whole answer
     - [ ] nice to have (review): v2's Nepali format example also appears in the English/Romanized prompts
   - [x] **017k-0 temperature as config, and the run-to-run noise measured. DONE 2026-10-30** ([note](learning/017k0-temperature-and-run-noise.md)) — `LLM_TEMPERATURE` in `rag/llm.py` (unset/empty -> 0; non-numeric, NaN, inf or outside [0, 2] -> config error naming only the variable), passed via `GenerateContentConfig`, kept out of `generate(prompt)`. `.env.example` gets an empty placeholder. **The live API now answers at temperature 0** (developer approved); a bad value makes /ask 503, never a silent wrong temperature. The answer-cache key includes the temperature; `run_answers --no-cache`; records store temperature. Suite 2104 passed / 3 skipped (+ the two known timing flakes, pass alone). Review APPROVE. **Noise, v1 ×2 live at temperature 0** (`eval/reports/017k0-v1-run1.jsonl`, `-run2.jsonl`): status identical **21/21**, claims 19/21 (only q10, q13 answered: wording differs; q13 2 vs 4 claims), reason wording 9/21. So whether a question is answered is now repeatable; exact wording is not. **Answered fell to 2/21**, not by noise: q01 writes the same good 5-claim answer in both runs but ONE span slips and one bad claim rejects all five; q09 run 1 dropped the `abstain_reason` key
-    - [ ] **open decision (developer): the all-or-nothing rejection policy** is now the biggest cost (q01 loses 4 good claims to 1 bad span). Options to weigh later: serve only the claims that pass, or retry once — each changes what a citizen can be shown
+    - [x] ~~**open decision: the all-or-nothing rejection policy**~~ — **developer chose "retry once" (C) on 2026-10-30** over "keep it" (A) and "serve only passing claims" (B); built in 017l
     - [ ] model glitch in an eval artifact: q02's abstain reason contains a Cyrillic fragment. Not shown to citizens (fixed per-language message since 018b)
     - [ ] nice to have (review): the API's `_open_cache` log line should say a bad `LLM_TEMPERATURE` is the cause
-  - [ ] **017k-2 rerun v1 and v2 deterministically, judge v2 from full chunks, promote only if it wins**
+  - [x] **017l one validator-guided repair retry. DONE 2026-10-30** ([note](learning/017l-one-repair-retry.md)) — developer's decision C. On a REJECTION with problems (validator failures or unparseable output), one repair call with versioned `rag/prompts/repair_v1.md` (original prompt + previous answer + problem list, as data; "fix exactly these, change nothing else; remove what can't be fixed faithfully; abstain if nothing is left"), then the SAME validator decides. Never on a clean abstention or a served answer; at most 2 calls; the repair is a single attempt with no backoff (worst case stays near the old ~14 s, not ~28 s, against the 60 s frontend timeout); an LLMError on the repair -> the first rejection becomes the abstention. Cache key includes `repair_v1`; API response unchanged. Suite 2119 passed / 2 skipped. Review APPROVE. Measured (v1, temperature 0, no cache, `eval/reports/017l-v1-retry.jsonl`): **5 retries, 1 passed (q14), 5 extra calls; answered 2 -> 3.** q14's three visa-fee claims judged by the planner from the full chunk: pairings correct, all `p` ("visitor visa" drops "On-Arrival"), as 016c. **0 `u`, 0 `w`.** q03 and q06 repaired into honest abstentions; q01 repeats its span slip; q09 unparseable then `missing_key`
+    - [ ] q01 cannot reproduce one exact span even when told what's wrong — worth looking at the span itself (punctuation `/ ` or OCR spacing) before blaming the model
+  - [ ] **017k-2 rerun v1+retry and v2+retry at temperature 0, judge v2 from full chunks, promote only if it wins**
     - [ ] full-repo `ruff check .` has 2 pre-existing errors outside this step (`frontend/scripts/export_api_schema.py` RUF100, `processing/extract_docs_run.py:178` BLE001)
   - [ ] **016c found a second, stronger reason to wait: the marks this sweep would be scored against are unreliable in BOTH directions.** q01's rank-1 chunk is marked `p` yet produced five grounded claims that fully answer the question; q02, q10 and q15 are marked `r` yet answer nothing. Their own provenance says they were judged from **"title + office_name + up to 300 characters"**, and the relevant content often sits deeper. So **hit@5 = 9/20 is an undercount of unknown size**, and sweeping `RRF_K`/`FUSE_FETCH` against these marks would fit noise in both directions. 017's 50+ questions must be judged from **full chunks**, not excerpts, or 017b inherits the same problem at a larger sample size
 
@@ -2077,6 +2079,7 @@ $125`). Planner ran `validate_grounding` against that real chunk and span: the t
 - [017j – Numbers written in words: a validator only sees what it parses](learning/017j-numbers-written-in-words.md)
 - [017k-1 – Prompt v2 and a noisy A/B: prompt and validator are one system](learning/017k1-prompt-v2-and-a-noisy-ab.md)
 - [017k-0 – Temperature and run noise: measure the noise before the effect](learning/017k0-temperature-and-run-noise.md)
+- [017l – One repair retry: the same checker decides both times](learning/017l-one-repair-retry.md)
 
 (Also still missing from this index, noted earlier and not fixed yet: 011e, 011f and 011g, whose
 note files do exist in `docs/learning/`.)
