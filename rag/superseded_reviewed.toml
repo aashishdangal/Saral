@@ -1,0 +1,20 @@
+# Developer verdicts on documents that are OUTDATED, i.e. superseded by a newer rule or process
+# (step 017h). Read by rag/selection.py rule 6.
+#
+# Staleness is a human ruling, not something a detector can find: an old brochure reads exactly
+# like a current one. So every entry here is a person saying "this was replaced", dated, with the
+# reason attached, and the chunks count recorded so a re-crawl that changes it is noticed.
+#
+# verdict:
+#   "drop" - the document is outdated. Every chunk of it is removed under RULE_SUPERSEDED. This is
+#            the ONLY verdict that changes what is indexed.
+#   "keep" - reviewed and judged still current. Documentation only: it changes nothing, and exists
+#            so the same document is not re-litigated.
+
+[[document]]
+url = "https://verification1.nepalpassport.gov.np/uploads/Ll_LV_75m_Y_Mpj_Box1_Guw_Tql_FV_8h3vgw5_metac_G_Fzc3_Bvcn_Qt_Yn_Jv_Y2h1cm_Uuc_G_Rm_bf018aaf5a.pdf"
+verdict = "drop"
+title = "Passport Brochure"
+chunks = 15
+reviewed = "2026-10-30"
+reason = "MRP-era passport brochure (Machine Readable Passport process and fee schedules); superseded by the e-passport citizen charter 2083 and Passport Rules 2077/2081; 017b-7b found it behind q07's outdated answer and q03's conflicting fees"

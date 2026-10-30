@@ -9,7 +9,9 @@ Each step links to its learning note. The planner updates this file at the end o
 > drops verified there, so the "hosted still holds them" line below is SUPERSEDED). 017b-7a ran
 > the smoke answers under alias retrieval: 6 answered (was 4), 28 claims. **017b-7b judged them:
 > u0 w0, the gate passes** (g17 p5 x6; 1 missed refusal, q03). The off-target claims point at
-> corpus staleness (an MRP-era passport FAQ) more than at retrieval. Next: planner to propose.
+> corpus staleness (an MRP-era passport FAQ) more than at retrieval. **017h dropped that brochure**
+> (rule 6, `superseded`; local 29,812 chunks): q07 now refuses honestly; q03 still refuses because
+> a second document repeats the old fee table. Hosted not reloaded. Next: planner to propose.
 
 > **Since 2026-10-22:** 018c (`POST /report`), 019d (real Home photos), 017-1 (66-question eval
 > set, URL scorer), 017-2 (labels approved; baseline vector 22/47, alias 27/47; Romanized 2/16),
@@ -1908,12 +1910,16 @@ $125`). Planner ran `validate_grounding` against that real chunk and span: the t
     - [ ] clean pool shutdown not yet confirmed in a server log (the test servers could not be stopped by the agent)
   - [x] **017b-7a answers under alias retrieval: tooling + the run. DONE 2026-10-30** ([note](learning/017b7a-answer-run-under-alias.md)) — `eval/run_answers.py` records `mode`/`k` per row; `eval/judge_answers.py` re-retrieves with the row's mode (no `mode` -> vector, REFUSAL_K, the old behaviour) and takes `--run-counts`; `.gitignore` covers `eval/reports/*-worksheet.md`. 016c `--score` byte-identical. Suite 2062 passed / 2 skipped. Review APPROVE. Run `eval/reports/017b7-answers.jsonl` (21 smoke questions, `answer_v1` unchanged, index 8376 / 29827): **answered 4 -> 6, served claims 11 -> 28**; gains are all Romanized (q07, q09, q10); q14 lost its answer to the validator (`too_many_numbers`); 15 abstained (016b: 16). Reviewer privacy check of the JSONL: clean. **Not a quality result yet: 44 entries unjudged**
   - [x] **017b-7b judge the alias answers. DONE 2026-10-30** ([note](learning/017b7b-judging-alias-answers.md)) — all 44 entries judged from FULL chunks into `eval/verdicts/017b7-claims.json` (planner drafted claims; a read-only subagent drafted refusals, q03 re-checked by the planner; reviewer independently checked q09's pairings and q03's fee table). **Developer approved 2026-10-30**, changing q07 claim 1 x -> p (in-person DAO application is current; valley residents may use any valley DAO). q01/q04 carry 016c's verdicts (cache hits: byte-identical chunks). **Served 28: g17 p5 x6, u0 w0 — gate passes** (016c: 11, g7 p2 x2). Refusals 13: c12, **m1 (q03)**. q14's loss is 016c's rule 7b, not alias. Polish: positive-only `--run-counts`, neutral worksheet title, per-row k in headings, a vacuous `or` assertion fixed. Suite 2064 passed / 3 skipped. Review APPROVE ×2
-    - [ ] **q07: the MRP-era passport FAQ `...bf018aaf5a.pdf` is what Romanized passport questions now retrieve** (claims 2–3 `x`: 15–45 days etc. not confirmed current). Needs a drop / superseded verdict — developer's call
+    - [x] ~~**q07: the MRP-era passport FAQ `...bf018aaf5a.pdf` is what Romanized passport questions now retrieve**~~ — dropped in 017h (developer, 2026-10-30)
     - [ ] **answers show the crawl date, not the document's own date** — q09 served a 2078 valley-station notice as current routing (`p`)
     - [ ] **q03 missed refusal:** a clean 2083 Passport Dept fee table was retrieved; `answer_v1` refuses when fees vary by case. A prompt change needs its own measured step (and re-judging)
     - [ ] **legacy-font text still in the index:** `ird.gov.np/faq/` chunk 246 (Preeti-style English rendered as Devanagari junk) — 017c's audit missed HTML fragments like this; size the pattern before fixing
     - [ ] q13 still serves employer-facing SSF steps to a citizen (`x`×4, as in 016c); q16's IRD Bhairahawa charter page extracted as navigation only
     - [ ] `human_verified` stays false: the developer reviewed the summary, not every chunk
+- [x] **017h superseded documents: rule 6 and the MRP-era passport brochure. DONE 2026-10-30** ([note](learning/017h-superseded-documents.md)) — `rag/superseded_reviewed.toml` (dated `drop` / `keep` verdicts with reasons; only `drop` changes the index) and selection rule 6 `superseded` after rule 5 (earlier drop reasons kept, so counts stay additive). One entry, **approved by the developer after the planner listed all 15 chunks** and found every topic but one (renewal: new number / old visa) covered by current documents (Rules 2077/2081, Act 2076, Procedure 2078, charter 2083). Local DB **29,827 -> 29,812 chunks**, 8,375 documents, 349.7 MB, all load checks PASS. Suite 2075 passed / 2 skipped. Review APPROVE. URL eval alias: **hit@5 30 -> 31 /47**, MRR 0.494 -> 0.505, Romanized 8 -> 9; only 5 passport questions moved, each explained (`eval/reports/017-alias.*` updated). **q07 now abstains honestly instead of serving 3 outdated MRP claims.** q03 still abstains — **the hypothesis was false:** the "Proactive Disclosure" document `_64d2d4ca93.pdf` carries a COPY of the same old fee schedule at rank 2
+  - [ ] **hosted Neon still holds the brochure** — reload `--target hosted` before 023 (with 017g's state already there)
+  - [ ] **Proactive Disclosure `_64d2d4ca93.pdf` (26 chunks, mixed content) repeats the old fee schedule** (chunk 24 and neighbours) — drop whole or only its fee chunks? Developer's call; rule 6 drops whole documents only
+  - [ ] nice to have (review): `chunks = 15` in the toml is documentation only; nothing checks it against the real count after a re-crawl
     - [ ] full-repo `ruff check .` has 2 pre-existing errors outside this step (`frontend/scripts/export_api_schema.py` RUF100, `processing/extract_docs_run.py:178` BLE001)
   - [ ] **016c found a second, stronger reason to wait: the marks this sweep would be scored against are unreliable in BOTH directions.** q01's rank-1 chunk is marked `p` yet produced five grounded claims that fully answer the question; q02, q10 and q15 are marked `r` yet answer nothing. Their own provenance says they were judged from **"title + office_name + up to 300 characters"**, and the relevant content often sits deeper. So **hit@5 = 9/20 is an undercount of unknown size**, and sweeping `RRF_K`/`FUSE_FETCH` against these marks would fit noise in both directions. 017's 50+ questions must be judged from **full chunks**, not excerpts, or 017b inherits the same problem at a larger sample size
 
@@ -2042,6 +2048,7 @@ $125`). Planner ran `validate_grounding` against that real chunk and span: the t
 - [018c – The report endpoint: storing what citizens tell us is wrong](learning/018c-report-endpoint.md)
 - [017b-7a – Answers under alias retrieval: making the run auditable](learning/017b7a-answer-run-under-alias.md)
 - [017b-7b – Judging the alias answers: faithful is not the same as correct](learning/017b7b-judging-alias-answers.md)
+- [017h – Superseded documents: a dated human ruling, not a detector](learning/017h-superseded-documents.md)
 
 (Also still missing from this index, noted earlier and not fixed yet: 011e, 011f and 011g, whose
 note files do exist in `docs/learning/`.)

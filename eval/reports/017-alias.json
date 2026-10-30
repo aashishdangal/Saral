@@ -86,20 +86,8 @@
       "split": "tune",
       "expect": "answerable",
       "status": "scored",
-      "first_relevant_rank": 5,
+      "first_relevant_rank": 3,
       "hits": [
-        {
-          "source_url": "https://verification1.nepalpassport.gov.np/uploads/Ll_LV_75m_Y_Mpj_Box1_Guw_Tql_FV_8h3vgw5_metac_G_Fzc3_Bvcn_Qt_Yn_Jv_Y2h1cm_Uuc_G_Rm_bf018aaf5a.pdf",
-          "chunk_index": 12,
-          "score": 0.7649,
-          "relevant": false
-        },
-        {
-          "source_url": "https://verification1.nepalpassport.gov.np/uploads/Ll_LV_75m_Y_Mpj_Box1_Guw_Tql_FV_8h3vgw5_metac_G_Fzc3_Bvcn_Qt_Yn_Jv_Y2h1cm_Uuc_G_Rm_bf018aaf5a.pdf",
-          "chunk_index": 11,
-          "score": 0.7596,
-          "relevant": false
-        },
         {
           "source_url": "https://verification1.nepalpassport.gov.np/uploads/2083_5_17_1f414175c3.pdf",
           "chunk_index": 7,
@@ -117,6 +105,18 @@
           "chunk_index": 3,
           "score": 0.734,
           "relevant": true
+        },
+        {
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/_64d2d4ca93.pdf",
+          "chunk_index": 7,
+          "score": 0.7275,
+          "relevant": false
+        },
+        {
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/_3d4c0b22b2.pdf",
+          "chunk_index": 32,
+          "score": 0.7258,
+          "relevant": false
         }
       ]
     },
@@ -246,24 +246,12 @@
       "split": "holdout",
       "expect": "answerable",
       "status": "scored",
-      "first_relevant_rank": null,
+      "first_relevant_rank": 4,
       "hits": [
         {
           "source_url": "https://verification1.nepalpassport.gov.np/uploads/_3d4c0b22b2.pdf",
           "chunk_index": 26,
           "score": 0.57,
-          "relevant": false
-        },
-        {
-          "source_url": "https://verification1.nepalpassport.gov.np/uploads/Ll_LV_75m_Y_Mpj_Box1_Guw_Tql_FV_8h3vgw5_metac_G_Fzc3_Bvcn_Qt_Yn_Jv_Y2h1cm_Uuc_G_Rm_bf018aaf5a.pdf",
-          "chunk_index": 1,
-          "score": 0.5692,
-          "relevant": false
-        },
-        {
-          "source_url": "https://verification1.nepalpassport.gov.np/uploads/Ll_LV_75m_Y_Mpj_Box1_Guw_Tql_FV_8h3vgw5_metac_G_Fzc3_Bvcn_Qt_Yn_Jv_Y2h1cm_Uuc_G_Rm_bf018aaf5a.pdf",
-          "chunk_index": 3,
-          "score": 0.5589,
           "relevant": false
         },
         {
@@ -273,9 +261,21 @@
           "relevant": false
         },
         {
-          "source_url": "https://verification1.nepalpassport.gov.np/uploads/Ll_LV_75m_Y_Mpj_Box1_Guw_Tql_FV_8h3vgw5_metac_G_Fzc3_Bvcn_Qt_Yn_Jv_Y2h1cm_Uuc_G_Rm_bf018aaf5a.pdf",
-          "chunk_index": 5,
-          "score": 0.5423,
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/13_xlv20s9_cc8d8e6054.pdf",
+          "chunk_index": 24,
+          "score": 0.5401,
+          "relevant": false
+        },
+        {
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/2083_5_17_1f414175c3.pdf",
+          "chunk_index": 6,
+          "score": 0.5398,
+          "relevant": true
+        },
+        {
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/13_xlv20s9_cc8d8e6054.pdf",
+          "chunk_index": 23,
+          "score": 0.5398,
           "relevant": false
         }
       ]
@@ -1153,9 +1153,9 @@
           "relevant": true
         },
         {
-          "source_url": "https://verification1.nepalpassport.gov.np/uploads/Ll_LV_75m_Y_Mpj_Box1_Guw_Tql_FV_8h3vgw5_metac_G_Fzc3_Bvcn_Qt_Yn_Jv_Y2h1cm_Uuc_G_Rm_bf018aaf5a.pdf",
-          "chunk_index": 6,
-          "score": 0.7087,
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/13_xlv20s9_cc8d8e6054.pdf",
+          "chunk_index": 17,
+          "score": 0.6993,
           "relevant": false
         }
       ]
@@ -1169,21 +1169,9 @@
       "first_relevant_rank": null,
       "hits": [
         {
-          "source_url": "https://verification1.nepalpassport.gov.np/uploads/Ll_LV_75m_Y_Mpj_Box1_Guw_Tql_FV_8h3vgw5_metac_G_Fzc3_Bvcn_Qt_Yn_Jv_Y2h1cm_Uuc_G_Rm_bf018aaf5a.pdf",
-          "chunk_index": 1,
-          "score": 0.587,
-          "relevant": false
-        },
-        {
           "source_url": "https://verification1.nepalpassport.gov.np/uploads/_3d4c0b22b2.pdf",
           "chunk_index": 26,
           "score": 0.5841,
-          "relevant": false
-        },
-        {
-          "source_url": "https://verification1.nepalpassport.gov.np/uploads/Ll_LV_75m_Y_Mpj_Box1_Guw_Tql_FV_8h3vgw5_metac_G_Fzc3_Bvcn_Qt_Yn_Jv_Y2h1cm_Uuc_G_Rm_bf018aaf5a.pdf",
-          "chunk_index": 3,
-          "score": 0.5724,
           "relevant": false
         },
         {
@@ -1196,6 +1184,18 @@
           "source_url": "https://verification1.nepalpassport.gov.np/uploads/_3d4c0b22b2.pdf",
           "chunk_index": 24,
           "score": 0.5672,
+          "relevant": false
+        },
+        {
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/_3d4c0b22b2.pdf",
+          "chunk_index": 5,
+          "score": 0.5634,
+          "relevant": false
+        },
+        {
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/_d584ecb991.pdf",
+          "chunk_index": 4,
+          "score": 0.5629,
           "relevant": false
         }
       ]
@@ -2526,18 +2526,12 @@
       "split": "tune",
       "expect": "answerable",
       "status": "scored",
-      "first_relevant_rank": 3,
+      "first_relevant_rank": 2,
       "hits": [
         {
           "source_url": "https://verification1.nepalpassport.gov.np/uploads/13_xlv20s9_cc8d8e6054.pdf",
           "chunk_index": 24,
           "score": 0.5537,
-          "relevant": false
-        },
-        {
-          "source_url": "https://verification1.nepalpassport.gov.np/uploads/Ll_LV_75m_Y_Mpj_Box1_Guw_Tql_FV_8h3vgw5_metac_G_Fzc3_Bvcn_Qt_Yn_Jv_Y2h1cm_Uuc_G_Rm_bf018aaf5a.pdf",
-          "chunk_index": 13,
-          "score": 0.5431,
           "relevant": false
         },
         {
@@ -2557,6 +2551,12 @@
           "chunk_index": 26,
           "score": 0.5379,
           "relevant": false
+        },
+        {
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/_2b55d5bdcb.pdf",
+          "chunk_index": 5,
+          "score": 0.5376,
+          "relevant": true
         }
       ]
     },
@@ -2726,9 +2726,9 @@
     ],
     "overall": {
       "n": 47,
-      "hit_at_k": 30,
+      "hit_at_k": 31,
       "p_at_1": 18,
-      "mrr": 0.49361702127659574
+      "mrr": 0.5053191489361702
     },
     "by_lang": {
       "en": {
@@ -2741,27 +2741,27 @@
         "n": 15,
         "hit_at_k": 12,
         "p_at_1": 8,
-        "mrr": 0.6355555555555555
+        "mrr": 0.6444444444444444
       },
       "rn": {
         "n": 16,
-        "hit_at_k": 8,
+        "hit_at_k": 9,
         "p_at_1": 5,
-        "mrr": 0.3854166666666667
+        "mrr": 0.4114583333333333
       }
     },
     "by_split": {
       "holdout": {
         "n": 22,
-        "hit_at_k": 11,
+        "hit_at_k": 12,
         "p_at_1": 9,
-        "mrr": 0.45454545454545453
+        "mrr": 0.4659090909090909
       },
       "tune": {
         "n": 25,
         "hit_at_k": 19,
         "p_at_1": 9,
-        "mrr": 0.528
+        "mrr": 0.54
       }
     },
     "diversity": {

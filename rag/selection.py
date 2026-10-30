@@ -4,7 +4,7 @@ One data file is read: `damaged_reviewed.toml`, the developer's verdicts on dama
 (017a-2). Everything else here is pure logic over chunk dicts. `select()` takes a `verdicts`
 argument so a test never needs the file, and loading it is cached.
 
-Five independent rules, applied in this order (the order matters for the counts, because each
+Six independent rules, applied in this order (the order matters for the counts, because each
 rule is counted on what survives the one before it):
 
   1. `dedup_cross_site`  -- one canonical copy of a document that several sites publish.
@@ -12,6 +12,7 @@ rule is counted on what survives the one before it):
   3. `document_damage`   -- drop documents whose text layer is Preeti damage (step 017a).
   4. `document_raw_preeti` -- drop non-OCR documents that are unconverted Preeti (step 017c-2).
   5. `document_personal_data` -- drop documents that are rosters or sanctions lists (step 017f).
+  6. `superseded`        -- drop documents a human ruled outdated (step 017h).
 
 NOTHING IS DELETED. A dropped chunk stays in chunks.jsonl and can be embedded later by
 changing a rule here; this module only decides what goes into the (size-limited) hosted DB.
@@ -43,6 +44,7 @@ RULE_CLASS = "class"
 RULE_DAMAGE = "damage"
 RULE_RAW_PREETI = "raw_preeti"
 RULE_PERSONAL_DATA = "personal_data"
+RULE_SUPERSEDED = "superseded"
 
 # --- Rule 2: skip-list classes ------------------------------------------------------------
 # CLAUDE.md's skip list names news, galleries, tenders, events and staff transfer notices;
@@ -87,7 +89,7 @@ class Decision:
 
     chunk: dict
     kept: bool
-    # RULE_CROSS_SITE, RULE_CLASS, RULE_DAMAGE, RULE_RAW_PREETI or RULE_PERSONAL_DATA when dropped
+    # RULE_CROSS_SITE, RULE_CLASS, RULE_DAMAGE, RULE_RAW_PREETI, RULE_PERSONAL_DATA or RULE_SUPERSEDED
     rule: str | None = None
     skip_class: str | None = None  # set only for RULE_CLASS
     # Kept, but only because a human has to look: the document is above DAMAGE_THRESHOLD and its
@@ -589,13 +591,69 @@ def load_personal_data_verdicts(path: str | None = None) -> dict[str, PersonalDa
     return _parse_personal_data_verdicts(tomllib.loads(target.read_text(encoding="utf-8")))
 
 
+# --- The human verdicts on superseded documents (017h) --------------------------------------
+# Same file shape as the personal-data one, different meaning: see superseded_reviewed.toml.
+# Mirrored rather than shared so the personal-data parser's behaviour cannot change by accident.
+SUPERSEDED_VERDICTS_PATH = Path(__file__).resolve().parent / "superseded_reviewed.toml"
+
+
+@dataclass(frozen=True)
+class SupersededVerdict:
+    url: str
+    verdict: str
+    reviewed: str
+    reason: str
+
+
+def _parse_superseded_verdicts(raw: dict) -> dict[str, SupersededVerdict]:
+    """Validate loudly, exact key sets: a typo'd key must be an error, not a skipped drop."""
+    unexpected = set(raw) - {"document"}
+    if unexpected:
+        raise ValueError(f"unexpected top-level keys in verdict file: {sorted(unexpected)}")
+    out: dict[str, SupersededVerdict] = {}
+    for entry in raw.get("document", []):
+        keys = set(entry)
+        missing = _PD_REQUIRED_KEYS - keys
+        if missing:
+            raise ValueError(f"verdict entry missing {sorted(missing)}: {entry.get('url')!r}")
+        extra = keys - _PD_REQUIRED_KEYS - _PD_OPTIONAL_KEYS
+        if extra:
+            raise ValueError(f"unexpected keys {sorted(extra)} in verdict for {entry['url']!r}")
+        if entry["verdict"] not in _PD_ALLOWED_VERDICTS:
+            raise ValueError(
+                f"verdict {entry['verdict']!r} for {entry['url']!r} is not one of "
+                f"{sorted(_PD_ALLOWED_VERDICTS)}"
+            )
+        if not str(entry["reason"]).strip():
+            raise ValueError(f"empty reason in verdict for {entry['url']!r}")
+        if entry["url"] in out:
+            raise ValueError(f"duplicate verdict for {entry['url']!r}")
+        out[entry["url"]] = SupersededVerdict(
+            url=entry["url"],
+            verdict=entry["verdict"],
+            reviewed=str(entry["reviewed"]),
+            reason=entry["reason"],
+        )
+    return out
+
+
+@lru_cache(maxsize=1)
+def load_superseded_verdicts(path: str | None = None) -> dict[str, SupersededVerdict]:
+    """Read the superseded verdict file. Missing file = empty mapping."""
+    target = Path(path) if path else SUPERSEDED_VERDICTS_PATH
+    if not target.exists():
+        return {}
+    return _parse_superseded_verdicts(tomllib.loads(target.read_text(encoding="utf-8")))
+
+
 def select(
     chunks: list[dict],
     *,
     verdicts: dict[str, DamageVerdict] | None = None,
     personal_verdicts: dict[str, PersonalDataVerdict] | None = None,
+    superseded_verdicts: dict[str, SupersededVerdict] | None = None,
 ) -> list[Decision]:
-    """Apply all five rules. One Decision per input chunk, cross-site drops first, then the rest
+    """Apply all six rules. One Decision per input chunk, cross-site drops first, then the rest
     in input order, so counts can be audited by rule and class.
 
     The damage share is computed over the chunks that survive rule 2, not over every chunk.
@@ -675,11 +733,24 @@ def select(
     # documentation of a false positive and never rescues a document a detector catches.
     reviewed_pd = load_personal_data_verdicts() if personal_verdicts is None else personal_verdicts
     personal_docs |= {u for u, v in reviewed_pd.items() if v.verdict == VERDICT_DROP}
-    return [
+    after_5 = [
         Decision(d.chunk, False, RULE_PERSONAL_DATA)
         if d.kept and d.chunk["source_url"] in personal_docs
         else d
         for d in out
+    ]
+
+    # Rule 6 (017h): a reviewed "superseded" document leaves whole. Whether a document is
+    # outdated is a HUMAN ruling, not a detector: an old brochure's text looks exactly like a
+    # current one's, so only a dated verdict can say it was replaced. Runs last, over chunks still
+    # kept; chunks an earlier rule dropped keep their original reason. Only "drop" acts.
+    reviewed_old = load_superseded_verdicts() if superseded_verdicts is None else superseded_verdicts
+    old_docs = {u for u, v in reviewed_old.items() if v.verdict == VERDICT_DROP}
+    return [
+        Decision(d.chunk, False, RULE_SUPERSEDED)
+        if d.kept and d.chunk["source_url"] in old_docs
+        else d
+        for d in after_5
     ]
 
 

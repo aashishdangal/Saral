@@ -41,6 +41,7 @@ from rag.selection import (
     RULE_DAMAGE,
     RULE_PERSONAL_DATA,
     RULE_RAW_PREETI,
+    RULE_SUPERSEDED,
     Decision,
     held_for_review,
     kept_chunks,
@@ -276,6 +277,9 @@ def _print_selection(total: int, decisions: list[Decision]) -> list[dict]:
     # here, and test_selection_report_subtotals_add_up_to_kept caught it. Every new rule needs one.
     personal = sum(1 for d in decisions if d.rule == RULE_PERSONAL_DATA)
     print(f"dropped, personal data:    {personal}")
+    # 017h. Rule 6; same lesson as above, every new rule needs its line.
+    superseded = sum(1 for d in decisions if d.rule == RULE_SUPERSEDED)
+    print(f"dropped, superseded:       {superseded}")
     print(f"kept:                      {len(kept)}")
     print(f"tokens kept:               {sum(c.get('token_count') or 0 for c in kept)}")
     if review:

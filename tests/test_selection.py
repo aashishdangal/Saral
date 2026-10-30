@@ -19,13 +19,16 @@ from rag.selection import (
     RULE_DAMAGE,
     RULE_PERSONAL_DATA,
     RULE_RAW_PREETI,
+    RULE_SUPERSEDED,
     SKIP_CLASS_PATTERNS,
+    SUPERSEDED_VERDICTS_PATH,
     VERDICT_DROP,
     VERDICT_KEEP,
     VERDICT_REOCR,
     DamageVerdict,
     _parse_damage_verdicts,
     _parse_personal_data_verdicts,
+    _parse_superseded_verdicts,
     classify_skip,
     dedup_cross_site,
     document_damage,
@@ -35,6 +38,7 @@ from rag.selection import (
     held_for_review,
     load_damage_verdicts,
     load_personal_data_verdicts,
+    load_superseded_verdicts,
     reocr_queue,
     select,
 )
@@ -865,3 +869,63 @@ def test_a_chunk_dropped_by_an_earlier_rule_keeps_that_reason():
     # each chunk has exactly one reason.
     (d,) = select([pd_chunk(PA_THREE, title="Tender notice")], verdicts={})
     assert d.kept is False and d.rule == RULE_CLASS
+
+
+# --- 017h: reviewed superseded verdicts (rule 6) ---------------------------------------------
+OLD_URL = "https://example.gov.np/old.pdf"
+
+
+def sup_entry(**over):
+    entry = {"url": OLD_URL, "verdict": "drop", "reviewed": "2026-10-30", "reason": "r"}
+    entry.update(over)
+    return entry
+
+
+def test_superseded_drop_removes_every_chunk_including_siblings():
+    docs = [chunk(url=OLD_URL, h="old", idx=i) for i in range(3)]
+    other = chunk(url="https://example.gov.np/new.pdf", h="new")
+    reviewed = _parse_superseded_verdicts({"document": [sup_entry()]})
+    decisions = select(docs + [other], verdicts={}, personal_verdicts={}, superseded_verdicts=reviewed)
+    assert [d.rule for d in decisions[:3]] == [RULE_SUPERSEDED] * 3
+    assert decisions[3].kept
+
+
+def test_superseded_keeps_the_reason_of_an_earlier_drop():
+    dropped = chunk(url=OLD_URL, h="a", title="Tender notice")
+    sibling = chunk(url=OLD_URL, h="a", idx=1)
+    reviewed = _parse_superseded_verdicts({"document": [sup_entry()]})
+    decisions = select([dropped, sibling], verdicts={}, personal_verdicts={}, superseded_verdicts=reviewed)
+    assert decisions[0].rule == RULE_CLASS  # rule 2 got there first
+    assert decisions[1].rule == RULE_SUPERSEDED
+
+
+def test_superseded_keep_verdict_changes_nothing():
+    reviewed = _parse_superseded_verdicts({"document": [sup_entry(verdict="keep")]})
+    (d,) = select([chunk(url=OLD_URL)], verdicts={}, personal_verdicts={}, superseded_verdicts=reviewed)
+    assert d.kept
+
+
+@pytest.mark.parametrize(
+    ("raw", "fragment"),
+    [
+        ({"documents": []}, "unexpected top-level keys"),
+        ({"document": [sup_entry(note="x")]}, "unexpected keys"),
+        ({"document": [sup_entry(verdict="reocr")]}, "not one of"),
+        ({"document": [sup_entry(reason=" ")]}, "empty reason"),
+        ({"document": [sup_entry(), sup_entry()]}, "duplicate verdict"),
+    ],
+)
+def test_superseded_file_refuses_anything_malformed(raw, fragment):
+    with pytest.raises(ValueError, match=fragment):
+        _parse_superseded_verdicts(raw)
+
+
+def test_missing_superseded_file_is_an_empty_mapping(tmp_path):
+    assert load_superseded_verdicts(str(tmp_path / "nope.toml")) == {}
+
+
+def test_the_shipped_superseded_file_has_the_passport_brochure_as_drop():
+    shipped = load_superseded_verdicts()
+    assert SUPERSEDED_VERDICTS_PATH.exists()
+    brochure = [v for u, v in shipped.items() if u.endswith("bf018aaf5a.pdf")]
+    assert len(brochure) == 1 and brochure[0].verdict == "drop"
