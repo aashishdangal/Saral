@@ -176,6 +176,66 @@ def _numbers(text: str) -> set[str]:
     return set(_number_list(text))
 
 
+# Rule 7d vocabulary: numbers written as WORDS, which every digit rule above cannot see
+# ("चौतिस पृष्ठ" = 34 pages is invisible to rules 5 and 7a-7c). Each word goes through _norm so
+# the set is in the same folded form as the text it is compared with (NFC, ब->व) and nobody
+# hand-writes the folded spelling.
+# "छ" (6) and "सत्र" (17) are deliberately EXCLUDED: "छ" is also the copula "is"
+# ("शुल्क रु. ५० छ") and appears in nearly every Nepali sentence; "सत्र" is also the ordinary
+# word "session" (शैक्षिक सत्र, budget session), common in government text. Either would
+# reject legitimate claims.
+# Accepted collisions (all fail closed: a lost answer, never a wrong one):
+# - "एक" is also the indefinite article ("एक पटक"); kept because in government text it means 1
+#   almost everywhere. English "one"/"ten" have the same trade-off.
+# - After the fold, तीन->तिन ("those") and तीस->तिस are rare as standalone tokens.
+# Only spellings we are sure of are listed: a missing word only lowers coverage, a wrong one
+# could reject a legitimate claim.
+_NUMBER_WORDS_RAW = """
+एक दुई तीन चार पाँच सात आठ नौ दश दस
+एघार बाह्र तेह्र चौध पन्ध्र सोह्र अठार उन्नाइस बीस
+एक्काइस बाइस तेइस चौबिस पच्चिस छब्बिस सत्ताइस अठ्ठाइस उनन्तिस तीस
+एकतिस बत्तिस तेत्तिस चौतिस पैंतिस छत्तिस सैंतिस अठतिस उनान्चालिस चालिस
+एकचालिस बयालिस त्रिचालिस चवालिस पैंतालिस छयालिस सतचालिस अठचालिस उनान्पचास पचास
+एकाउन्न बाउन्न त्रिपन्न चौवन्न पचपन्न छपन्न सन्ताउन्न अन्ठाउन्न उनान्साठी साठी
+एकसट्ठी बासट्ठी त्रिसट्ठी चौसट्ठी पैंसट्ठी छैसट्ठी छैसट्टी सतसट्ठी अठसट्ठी उनान्सत्तरी सत्तरी
+एकहत्तर बहत्तर त्रिहत्तर चौहत्तर पचहत्तर छयहत्तर सतहत्तर अठहत्तर उनान्असी असी
+एकासी बयासी त्रियासी चौरासी पचासी छयासी सतासी अठासी उनान्नब्बे नब्बे
+एकान्नब्बे बयान्नब्बे त्रियान्नब्बे चौरान्नब्बे पन्चान्नब्बे छयान्नब्बे सन्तान्नब्बे अन्ठान्नब्बे उनान्सय
+सय हजार लाख करोड अर्ब
+zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen
+fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty
+ninety hundred thousand lakh crore million billion
+"""
+
+
+# Spelling fold used ONLY for number-word detection (rule 7d). Government Nepali writes the same
+# number word with long or short vowels and with chandrabindu/anusvara (चौँतीस / चौतिस /
+# चौंतिस), and listing every variant by hand would never be complete. It is NOT part of
+# _norm on purpose: it can only WIDEN what counts as a number word (more words get compared),
+# and it never touches rule 4's substring test or rules 5/7a-c, which keep using plain _norm.
+# Long vowels are shortened and BOTH nasal marks (ँ ं) are dropped, so चौँतीस, चौंतीस and चौतिस
+# all fold to the same string. Halant is left alone: removing it would change word shapes.
+_FOLD = str.maketrans({"ी": "ि", "ू": "ु", "ई": "इ", "ऊ": "उ", "ँ": None, "ं": None})
+
+
+def _fold_number_word(word: str) -> str:
+    return word.translate(_FOLD)
+
+
+NUMBER_WORDS = frozenset(_fold_number_word(_norm(w)) for w in _NUMBER_WORDS_RAW.split())
+
+# Whitespace plus the punctuation that separates words in Nepali/English prose. Hyphen is
+# included so "thirty-four" becomes two words. Not \W: Devanagari vowel signs are not
+# alphanumeric, so \W would cut words in half.
+_WORD_SPLIT = re.compile(r"[\s।॥,.;:!?/\\()\[\]{}\"'“”‘’|\-–—]+")
+
+
+def _word_tokens(text: str) -> set[str]:
+    # Whole tokens only. Known limit: inflected forms ("सातौं", "दुईवटा") are different tokens
+    # and are NOT matched; that only lowers coverage, it never causes a false rejection.
+    return {_fold_number_word(t) for t in _WORD_SPLIT.split(_norm(text).lower()) if t}
+
+
 def _is_int(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)  # bool is an int subclass
 
@@ -295,6 +355,21 @@ def validate_grounding(answer: Any, hits: Sequence[Hit], lang: QueryLanguage | s
         counts = Counter(_number_list(claim["text"]))
         for number in sorted(n for n, c in counts.items() if c > 1):
             problems.append(Problem("ambiguous_number_reuse", f"claim {i}: number {number} is asserted more than once, so its pairing cannot be verified"))
+        # Rule 7d, number in words: a number spelled out in the claim that the span does not
+        # contain cannot be checked against anything. We reject rather than convert words to
+        # digits because conversion is unsafe: compounds ("पाँच हजार") need real parsing, and
+        # words collide with ordinary ones ("छ"). Failing closed is the cheap, safe option.
+        # A word copied from the span is fine: the source itself wrote it.
+        span_words = _word_tokens(claim["span"])
+        # Detection uses folded tokens, but humans read the report, so show the word as the
+        # claim wrote it (first occurrence). setdefault keeps the first.
+        original: dict[str, str] = {}
+        for tok in _WORD_SPLIT.split(_norm(claim["text"]).lower()):
+            if tok:
+                original.setdefault(_fold_number_word(tok), tok)
+        for word in sorted((_word_tokens(claim["text"]) & NUMBER_WORDS) - span_words):
+            shown = original.get(word, word)
+            problems.append(Problem("number_in_words", f"claim {i}: states a number in words ({shown!r}) that the span does not contain, so it cannot be checked"))
     return problems
 
 

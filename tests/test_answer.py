@@ -362,6 +362,91 @@ def test_label_reused_as_value_is_rejected_rule_7c():
     assert "ambiguous_number_reuse" in got
 
 
+# ---------------------------------------------------------------- rule 7d: numbers in words
+
+
+def test_number_word_not_in_span_is_rejected_rule_7d():
+    # Without 7d this passed: "चौतिस" (34) is invisible to every digit rule, so the wrong
+    # pairing "34 pages costs 20,000" got through.
+    hits = [make_hit(1, "रु. २०,०००/- ३४ ६६")]
+    ans = good(claims=[claim(text="चौतिस पृष्ठको रू. २०,०००", span="रु. २०,०००/-")])
+    assert "number_in_words" in rules(check(ans, hits))
+
+
+def test_number_word_copied_from_span_is_fine():
+    hits = [make_hit(1, "फोटो दुई प्रति चाहिन्छ")]
+    ans = good(claims=[claim(text="फोटो दुई प्रति चाहिन्छ", span="फोटो दुई प्रति")])
+    assert "number_in_words" not in rules(check(ans, hits))
+
+
+def test_chha_as_a_verb_is_not_a_number_word():
+    hits = [make_hit(1, "कार्यालय खुला छ")]
+    ans = good(claims=[claim(text="कार्यालय खुला छ", span="कार्यालय खुला छ")])
+    assert check(ans, hits) == []
+
+
+def test_q03_claim_zero_from_017i_flags_both_words():
+    text = "नयाँ वा नवीकरण राहदानीको लागि चौतिस पृष्ठको रू. १२,०००/- र छैसट्टी पृष्ठको रू. २०,०००/- दस्तुर लाग्छ।"
+    span = "नयाँ (New)/ नवीकरण (Renew) ३४ रु. १२,०००/- ६६ रु. २०,०००/-"
+    hits = [make_hit(1, span)]
+    problems = [p for p in check(good(claims=[claim(text=text, span=span)]), hits) if p.rule == "number_in_words"]
+    assert len(problems) == 2
+    joined = " ".join(p.detail for p in problems)
+    # The detail shows the words as the claim wrote them, not the detection fold.
+    assert "'चौतिस'" in joined and "'छैसट्टी'" in joined
+    assert "छैसट्टि'" not in joined
+
+
+def test_satra_session_is_not_a_number_word():
+    hits = [make_hit(1, "शैक्षिक सत्र सुरु भएपछि आवेदन दिनुपर्छ")]
+    ans = good(claims=[claim(text="शैक्षिक सत्र सुरु भएपछि आवेदन दिनुपर्छ", span="सुरु भएपछि आवेदन दिनुपर्छ")])
+    assert "number_in_words" not in rules(check(ans, hits))
+
+
+def test_spelling_variant_number_word_is_rejected():
+    hits = [make_hit(1, "रु. २०,०००/- ३४")]
+    ans = good(claims=[claim(text="चौँतीस पृष्ठको रू. २०,०००", span="रु. २०,०००/-")])
+    assert "number_in_words" in rules(check(ans, hits))
+
+
+def test_both_spellings_of_forty_are_detected():
+    for word in ("चालीस", "चालिस"):
+        hits = [make_hit(1, "रु. १०")]
+        ans = good(claims=[claim(text=f"{word} दिन रु. १०", span="रु. १०")])
+        assert "number_in_words" in rules(check(ans, hits)), word
+
+
+def test_same_number_word_in_two_spellings_counts_as_copied():
+    hits = [make_hit(1, "चौँतीस पृष्ठ रु. १०")]
+    ans = good(claims=[claim(text="चौतिस पृष्ठ रु. १०", span="चौँतीस पृष्ठ रु. १०")])
+    assert "number_in_words" not in rules(check(ans, hits))
+
+
+def test_blind_spot_is_caught_only_by_rule_7d():
+    # Shows 7d is the only guard: the wrong pairing "34 pages costs 20,000" (the span has only
+    # the fee) trips no other rule, so every problem returned here is number_in_words.
+    hits = [make_hit(1, "रु. २०,०००/- ३४ ६६")]
+    ans = good(claims=[claim(text="चौतिस पृष्ठको रू. २०,०००", span="रु. २०,०००/-")])
+    got = rules(check(ans, hits))
+    assert got and set(got) == {"number_in_words"}
+
+
+def test_english_hyphenated_number_word_is_rejected():
+    hits = [make_hit(1, "Passport 34 pages costs 12000")]
+    ans = good(language="en", claims=[claim(text="thirty-four pages", span="Passport 34 pages")])
+    got = [p for p in check(ans, hits, lang="en") if p.rule == "number_in_words"]
+    assert len(got) == 2  # "thirty" and "four" are both number words
+
+
+def test_number_word_matched_after_ba_va_fold():
+    # "नब्बे" (90) contains ब, which _norm rewrites to व. The word list is built through _norm
+    # too, so the normalised word must still be in the set and be flagged in a claim.
+    assert answer_mod._norm("नब्बे") in answer_mod.NUMBER_WORDS
+    hits = [make_hit(1, "रु. १०")]
+    ans = good(claims=[claim(text="नब्बे दिन रु. १०", span="रु. १०")])
+    assert "number_in_words" in rules(check(ans, hits))
+
+
 # ---------------------------------------------------------------- ब/व orthography (016c pass D)
 
 

@@ -13,7 +13,9 @@ Each step links to its learning note. The planner updates this file at the end o
 > (rule 6, `superseded`; local 29,812 chunks): q07 now refuses honestly; q03 still refuses because
 > a second document repeats the old fee table. **017i dropped that one too** (local 29,786): q03 now
 > answers correctly from the 2083 charter, but the validator rejects it because the model wrote
-> 34/66 as Nepali number words. Hosted not reloaded. Next: the validator's number-word gap.
+> 34/66 as Nepali number words. **017j closed that gap as a safety fix** (rule 7d: numbers in
+> words are rejected unless the source wrote them). Hosted not reloaded. Next: a prompt version
+> asking for digits and one pairing per claim, so q03 can be served.
 
 > **Since 2026-10-22:** 018c (`POST /report`), 019d (real Home photos), 017-1 (66-question eval
 > set, URL scorer), 017-2 (labels approved; baseline vector 22/47, alias 27/47; Romanized 2/16),
@@ -1923,8 +1925,11 @@ $125`). Planner ran `validate_grounding` against that real chunk and span: the t
   - [x] ~~**Proactive Disclosure `_64d2d4ca93.pdf` repeats the old fee schedule**~~ — dropped whole in 017i (developer, 2026-10-30)
   - [ ] nice to have (review): `chunks = 15` in the toml is documentation only; nothing checks it against the real count after a re-crawl
 - [x] **017i drop the last copy of the old passport fee table. DONE 2026-10-30** ([note](learning/017i-last-copy-of-a-stale-table.md)) — data only: a second `drop` in `rag/superseded_reviewed.toml` for the Passport Dept "Proactive Disclosure" `_64d2d4ca93.pdf` (26 chunks; an RTI disclosure "Last updated July 29, 2020": staff lists, FY 2076/77 statistics, procurement, achievements, the pre-2077 fee schedule). Searched by CONTENT first: after 017h the old table's wording matched only this document; the current 12,000 / 20,000 table is in 3 current documents. Its only unique item, a 2020 "10–20 days in the Terai" statistic, is stale by nature. **Developer approved the whole-document drop.** Local DB **29,812 -> 29,786 chunks**, 8,374 documents, 349.4 MB, all checks PASS; subtotals reconcile (19,606 + 29,786 = 49,392). Suite 2075 passed / 2 skipped. Review APPROVE. URL eval alias: hit@5 31/47 unchanged, MRR 0.505 -> 0.509 (`eval/reports/017-alias.*` updated). **q03 no longer refuses — the conflicting table WAS the cause:** the model answered with 5 claims from the 2083 charter, every fee pairing correct. **But the grounding validator rejected it** (`span_has_unasserted_numbers` ×9): the claims say चौतिस / छैसट्टी / एक वर्ष (34, 66, 1 year) in WORDS where the span has digits ३४ / ६६ / १, and the validator only recognises digits
-  - [ ] **NEXT: the validator's number check does not recognise Nepali number words** — a false rejection of a correct answer (it fails closed, so never a wrong fee). Teach it number words or require digits in claims; measured, with tests, and q03 re-judged
+  - [x] ~~**the validator's number check does not recognise Nepali number words**~~ — 017j found it was a SAFETY gap, not only a false rejection, and closed it
   - [ ] hosted Neon reload now covers both superseded drops (and 017g's state) — before 023
+- [x] **017j rule 7d `number_in_words`: the validator stops trusting numbers written in words. DONE 2026-10-30** ([note](learning/017j-numbers-written-in-words.md)) — rules 5 and 7a–7c parse only DIGITS, so a number stated in words was invisible: claim "चौतिस पृष्ठको रू. २०,०००" (a WRONG pairing) with span "रु. २०,०००/-" passed every rule (now a test proving 7d is the only guard). 7d rejects a number word in a claim that the span does not contain — fail closed, no word->number conversion. Excluded "छ" (also "is") and "सत्र" (also "session"); accepted and documented "एक" (also "a"), English one/ten. A detection-only vowel/nasal fold covers spelling variants (चौँतीस / चौतिस) and never touches `_norm` or rules 4/5/7a–c. 138 words. **Offline over all 49 real claims (016b, 017b7, 017h, 017i incl. rejected): nothing ever served is newly flagged**; only 017i's q03 claims (चौतिस, छैसट्टी, दश, एक). 7 new tests fail with the rule removed. Suite 2084 passed / 3 skipped (+ known cache flake, passes alone); 016c/017b7 scores unchanged; `answer_v1` untouched. Review APPROVE
+  - [ ] **NEXT: q03 is still not served, and digits alone would not fix it** — claim 0 pairs TWO fees (34 pages Rs 12,000 and 66 pages Rs 20,000) = 4 numbers, which rule 7b rejects by design. Serving it needs the PROMPT to ask for digits copied from the source and one pairing per claim: a new prompt version, measured with an answer run and re-judging
+  - [ ] known limit: inflected number words ("सातौं", "दुईवटा") are not matched (whole tokens only)
     - [ ] full-repo `ruff check .` has 2 pre-existing errors outside this step (`frontend/scripts/export_api_schema.py` RUF100, `processing/extract_docs_run.py:178` BLE001)
   - [ ] **016c found a second, stronger reason to wait: the marks this sweep would be scored against are unreliable in BOTH directions.** q01's rank-1 chunk is marked `p` yet produced five grounded claims that fully answer the question; q02, q10 and q15 are marked `r` yet answer nothing. Their own provenance says they were judged from **"title + office_name + up to 300 characters"**, and the relevant content often sits deeper. So **hit@5 = 9/20 is an undercount of unknown size**, and sweeping `RRF_K`/`FUSE_FETCH` against these marks would fit noise in both directions. 017's 50+ questions must be judged from **full chunks**, not excerpts, or 017b inherits the same problem at a larger sample size
 
@@ -2055,6 +2060,7 @@ $125`). Planner ran `validate_grounding` against that real chunk and span: the t
 - [017b-7b – Judging the alias answers: faithful is not the same as correct](learning/017b7b-judging-alias-answers.md)
 - [017h – Superseded documents: a dated human ruling, not a detector](learning/017h-superseded-documents.md)
 - [017i – The last copy of a stale table: one fix exposes the next bottleneck](learning/017i-last-copy-of-a-stale-table.md)
+- [017j – Numbers written in words: a validator only sees what it parses](learning/017j-numbers-written-in-words.md)
 
 (Also still missing from this index, noted earlier and not fixed yet: 011e, 011f and 011g, whose
 note files do exist in `docs/learning/`.)
