@@ -56,7 +56,7 @@ from rag.ask import (
     source_dict,
 )
 from rag.language import QueryLanguage
-from rag.llm import ErrorKind, LLMError, LLMProvider
+from rag.llm import ErrorKind, LLMError, LLMProvider, temperature_from_env
 from rag.search import Hit, _connect, check_k
 
 load_dotenv()  # same .env the rest of the project reads; never printed
@@ -263,7 +263,8 @@ def _open_cache() -> AnswerCache | None:
     The cache is an optimisation, so if it cannot be opened we answer without it rather than fail.
     """
     try:
-        return AnswerCache(ANSWER_CACHE_PATH)
+        # The temperature is part of the cache key, so it must match the one the client uses.
+        return AnswerCache(ANSWER_CACHE_PATH, temperature=temperature_from_env())
     except Exception as exc:  # noqa: BLE001 - sqlite errors can carry the file path
         log.error("ask: answer cache unavailable: %s", type(exc).__name__)
         return None

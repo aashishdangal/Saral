@@ -24,7 +24,14 @@ from rag.answer_cache import AnswerCache
 from rag.db_pool import run_read_with_retry
 from rag.embed_run import VectorCache
 from rag.language import QueryLanguage, classify_query_language
-from rag.llm import ErrorKind, LLMError, LLMProvider, RetryingProvider, get_client
+from rag.llm import (
+    ErrorKind,
+    LLMError,
+    LLMProvider,
+    RetryingProvider,
+    get_client,
+    temperature_from_env,
+)
 from rag.search import (
     QUERY_CACHE_PATH,
     Hit,
@@ -356,7 +363,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_ERROR
 
-    cache = None if args.no_cache else AnswerCache()
+    try:
+        cache = None if args.no_cache else AnswerCache(temperature=temperature_from_env())
+    except LLMError as err:  # a bad LLM_TEMPERATURE: kind and fix only
+        print(f"error: {err.kind.value}: {err.fix}", file=sys.stderr)
+        return EXIT_ERROR
     try:
         result = answer_question(
             args.question, k=args.k, mode=args.mode, target=args.target, cache=cache

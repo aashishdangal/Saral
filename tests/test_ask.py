@@ -233,7 +233,7 @@ def test_render_survives_out_of_range_id():
 
 def test_json_output_parses_and_carries_status(monkeypatch, capsys, cache):
     monkeypatch.setattr(ask, "retrieve", lambda *a, **k: hits())
-    monkeypatch.setattr(ask, "AnswerCache", lambda: cache)
+    monkeypatch.setattr(ask, "AnswerCache", lambda **kw: cache)
     monkeypatch.setattr(cache, "close", lambda: None)
     monkeypatch.setattr(ask, "get_client", lambda: FakeProvider(answer_json()))
     assert main([QUESTION, "--json"]) == 0

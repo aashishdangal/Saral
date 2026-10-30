@@ -25,7 +25,7 @@ from rag.answer import PROMPT_VERSION, PROMPT_VERSIONS, build_prompt
 from rag.answer_cache import AnswerCache
 from rag.ask import MODES, answer_question, cited_sources, normalise_question, retrieve, source_dict
 from rag.language import classify_query_language
-from rag.llm import LLMError, get_client
+from rag.llm import LLMConfig, LLMError, get_client, temperature_from_env
 from rag.search import check_k
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -41,8 +41,10 @@ def load_questions(path: Path) -> list[dict]:
     return rows
 
 
-def _base_record(q: dict, mode: str, k: int, prompt_version: str = PROMPT_VERSION) -> dict:
+def _base_record(q: dict, mode: str, k: int, prompt_version: str = PROMPT_VERSION,
+                 temperature: float = 0.0) -> dict:
     return {
+        "temperature": temperature,  # the value actually used for this run
         "id": q["id"],
         "question": q["question"],
         "labelled_lang": q["lang"],
@@ -78,8 +80,9 @@ class ThrottledProvider:
         return self._provider.generate(prompt)
 
 
-def skipped_record(q: dict, mode: str, k: int, prompt_version: str = PROMPT_VERSION) -> dict:
-    rec = _base_record(q, mode, k, prompt_version)
+def skipped_record(q: dict, mode: str, k: int, prompt_version: str = PROMPT_VERSION,
+                   temperature: float = 0.0) -> dict:
+    rec = _base_record(q, mode, k, prompt_version, temperature)
     rec.update(classified_lang=None, status="skipped", from_cache=False, n_claims=0,
                problem_codes=[], problem_details=[], reason="batch stopped after repeated quota exhaustion", model="",
                latency_ms=None, claims=[], sources=[])
@@ -87,11 +90,11 @@ def skipped_record(q: dict, mode: str, k: int, prompt_version: str = PROMPT_VERS
 
 
 def run_one(q: dict, *, k: int, mode: str, target: str, provider, cache,
-            prompt_version: str = PROMPT_VERSION) -> dict:
+            prompt_version: str = PROMPT_VERSION, temperature: float = 0.0) -> dict:
     """Run one question and return its report record. A raise is recorded as the exception TYPE
     only: the message of an SDK error can echo the request (the question and the retrieved
     chunks), and this report is a file that outlives the run."""
-    rec = _base_record(q, mode, k, prompt_version)
+    rec = _base_record(q, mode, k, prompt_version, temperature)
     try:
         hits = retrieve(normalise_question(q["question"]), k=k, mode=mode, target=target)
         res = answer_question(q["question"], k=k, mode=mode, target=target, hits=hits,
@@ -170,6 +173,8 @@ def main(argv: list[str] | None = None, *, provider=None, cache=None, sleep=time
     parser.add_argument("--delay", type=float, default=0.0,
                         help="seconds to wait before each live model call (not the first)")
     parser.add_argument("--prompt-version", choices=list(PROMPT_VERSIONS), default=PROMPT_VERSION)
+    parser.add_argument("--no-cache", action="store_true",
+                        help="neither read nor write the answer cache: every question is a live call")
     parser.add_argument("--dry-run", action="store_true", help="build prompts only; make no model call")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     parser.add_argument("--questions", type=Path, default=QUESTIONS_PATH, help="override the question file")
@@ -202,12 +207,25 @@ def main(argv: list[str] | None = None, *, provider=None, cache=None, sleep=time
                 print(f"{q['id']}: error={type(exc).__name__}")
         return 0
 
-    own_cache = cache is None
-    cache = cache if cache is not None else AnswerCache(prompt_version=args.prompt_version)
+    # One config read gives both the client and the cache key the SAME temperature. With an
+    # injected provider (tests) the config may be absent, so fall back to the env value alone.
+    try:
+        config = None if provider is not None else LLMConfig.from_env()
+        temperature = config.temperature if config else temperature_from_env()
+    except LLMError as err:  # kind and fix only, never the chained cause (see rag.ask.main)
+        print(f"error: {err.kind.value}: {err.fix}", file=sys.stderr)
+        return 1
+
+    # --no-cache: no AnswerCache is created at all (answer_question accepts cache=None).
+    own_cache = cache is None and not args.no_cache
+    if args.no_cache:
+        cache = None
+    elif cache is None:
+        cache = AnswerCache(prompt_version=args.prompt_version, temperature=temperature)
     try:
         try:
-            provider = provider or get_client()  # one client for the whole run
-        except LLMError as err:  # kind and fix only, never the chained cause (see rag.ask.main)
+            provider = provider or get_client(config)  # one client for the whole run
+        except LLMError as err:
             print(f"error: {err.kind.value}: {err.fix}", file=sys.stderr)
             return 1
         provider = ThrottledProvider(provider, args.delay, sleep)
@@ -215,12 +233,12 @@ def main(argv: list[str] | None = None, *, provider=None, cache=None, sleep=time
         streak = 0
         for n, q in enumerate(questions):
             rec = run_one(q, k=args.k, mode=args.mode, target=args.target, provider=provider, cache=cache,
-                          prompt_version=args.prompt_version)
+                          prompt_version=args.prompt_version, temperature=temperature)
             records.append(rec)
             streak = streak + 1 if rec["status"] == "unavailable" else 0
             if streak >= STOP_AFTER_UNAVAILABLE:
                 # Keep one row per question: the rest are recorded, not silently dropped.
-                records.extend(skipped_record(s, args.mode, args.k, args.prompt_version) for s in questions[n + 1:])
+                records.extend(skipped_record(s, args.mode, args.k, args.prompt_version, temperature) for s in questions[n + 1:])
                 break
     finally:
         if own_cache:

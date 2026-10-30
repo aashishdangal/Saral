@@ -54,11 +54,38 @@ class LLMError(Exception):
         super().__init__(message)
 
 
+def parse_temperature(raw: str | None) -> float:
+    """LLM_TEMPERATURE text -> float. Unset/empty means 0.0.
+
+    Why 0: the same citizen question should get the same answer, and evals need repeatable
+    runs. 0 means "nearly always the same", NOT "correct": the model can still be wrong, and
+    hosted models are not bit-for-bit deterministic. Gemini accepts [0, 2].
+    The message names the variable but never echoes a secret (the value is not one)."""
+    text = (raw or "").strip()
+    if not text:
+        return 0.0
+    try:
+        value = float(text)
+    except ValueError:
+        raise LLMError(ErrorKind.MISSING_CONFIG, "LLM_TEMPERATURE must be a number between 0 and 2.") from None
+    # NaN fails every comparison, so test it by `not (lo <= v <= hi)`; that also rejects inf.
+    if not (0.0 <= value <= 2.0):
+        raise LLMError(ErrorKind.MISSING_CONFIG, "LLM_TEMPERATURE must be a number between 0 and 2.")
+    return value
+
+
+def temperature_from_env() -> float:
+    """Just the temperature, for callers (the answer cache) that must not need an API key."""
+    load_dotenv()
+    return parse_temperature(os.getenv("LLM_TEMPERATURE"))
+
+
 @dataclass
 class LLMConfig:
     provider: str
     model: str
     api_key: str
+    temperature: float = 0.0
 
     @classmethod
     def from_env(cls) -> LLMConfig:
@@ -69,11 +96,13 @@ class LLMConfig:
         missing = [n for n, v in (("LLM_PROVIDER", provider), ("LLM_MODEL", model), ("LLM_API_KEY", api_key)) if not v]
         if missing:
             raise LLMError(ErrorKind.MISSING_CONFIG, f"Not set: {', '.join(missing)}.")
-        return cls(provider=provider, model=model, api_key=api_key)
+        temperature = parse_temperature(os.getenv("LLM_TEMPERATURE"))
+        return cls(provider=provider, model=model, api_key=api_key, temperature=temperature)
 
     def __repr__(self) -> str:
         # Why: dataclass's default repr would print the key into logs and tracebacks.
-        return f"LLMConfig(provider={self.provider!r}, model={self.model!r}, api_key=<hidden>)"
+        return (f"LLMConfig(provider={self.provider!r}, model={self.model!r}, "
+                f"temperature={self.temperature!r}, api_key=<hidden>)")
 
 
 @dataclass
@@ -132,12 +161,21 @@ class GeminiProvider:
         from google import genai
 
         self._model = config.model
+        self._temperature = config.temperature
         self._client = genai.Client(api_key=config.api_key)
 
     def generate(self, prompt: str) -> LLMResponse:
+        from google.genai import types
+
         start = time.perf_counter()
         try:
-            resp = self._client.models.generate_content(model=self._model, contents=prompt)
+            # Temperature lives in config, not in generate(prompt), so the Provider protocol
+            # stays vendor-neutral.
+            resp = self._client.models.generate_content(
+                model=self._model,
+                contents=prompt,
+                config=types.GenerateContentConfig(temperature=self._temperature),
+            )
         except Exception as exc:  # classified and re-raised as LLMError
             raise classify_error(exc) from exc
         usage = getattr(resp, "usage_metadata", None)

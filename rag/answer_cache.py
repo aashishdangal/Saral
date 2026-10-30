@@ -37,12 +37,22 @@ def _text_hash(text: str) -> str:
     return hashlib.sha256(unicodedata.normalize("NFC", text).encode("utf-8")).hexdigest()
 
 
-def cache_key(question: str, lang: Enum | str, prompt_version: str, hits: Sequence[Hit]) -> str:
+def temperature_text(temperature: float) -> str:
+    """Stable text form of a temperature for the key: repr(float(t)), so 0, 0.0 and "0" all
+    give '0.0' and 0.7 always gives '0.7'."""
+    return repr(float(temperature))
+
+
+def cache_key(question: str, lang: Enum | str, prompt_version: str, hits: Sequence[Hit],
+              temperature: float = 0.0) -> str:
     """sha256 over question, language, prompt version and the retrieved chunks' identity.
 
     Each part protects against a specific failure:
     - question, lang: a different question or answer language needs a different answer.
     - prompt_version: after a prompt fix, old-prompt answers must not keep being served.
+    - temperature: an answer made at another temperature is a different sample and must not
+      be replayed. Adding it changed every key, so rows written before 017k-0 simply stop
+      matching (they are not deleted; they are just never hit again).
     - (source_url, chunk_index) per hit, IN ORDER: after a corpus reload that removes or
       changes chunks, an answer built on chunks that are gone must miss. We do NOT use
       chunk_id: db/load_chunks.py TRUNCATEs and reloads, which reassigns it, so it would
@@ -65,6 +75,7 @@ def cache_key(question: str, lang: Enum | str, prompt_version: str, hits: Sequen
         _norm_question(question),
         lang_value,
         prompt_version,
+        temperature_text(temperature),
         [[h.source_url, h.chunk_index, _text_hash(h.text)] for h in hits],
     ]
     blob = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
@@ -72,10 +83,12 @@ def cache_key(question: str, lang: Enum | str, prompt_version: str, hits: Sequen
 
 
 class AnswerCache:
-    def __init__(self, path: Path = DEFAULT_PATH, prompt_version: str = PROMPT_VERSION):
+    def __init__(self, path: Path = DEFAULT_PATH, prompt_version: str = PROMPT_VERSION,
+                 temperature: float = 0.0):
         path.parent.mkdir(parents=True, exist_ok=True)
         self.path = path
         self.prompt_version = prompt_version
+        self.temperature = temperature
         self.db = sqlite3.connect(path)
         # WAL: a kill mid-write leaves the last committed state intact, never a torn row.
         self.db.execute("PRAGMA journal_mode=WAL")
@@ -91,7 +104,7 @@ class AnswerCache:
         self.db.commit()
 
     def get(self, question: str, lang: Enum | str, hits: Sequence[Hit]) -> dict[str, Any] | None:
-        key = cache_key(question, lang, self.prompt_version, hits)
+        key = cache_key(question, lang, self.prompt_version, hits, self.temperature)
         row = self.db.execute("SELECT answer_json FROM answers WHERE key = ?", (key,)).fetchone()
         return json.loads(row[0]) if row else None
 
@@ -102,7 +115,7 @@ class AnswerCache:
         would deny the question a fresh chance."""
         if not decision.serve or decision.answer is None:
             return False
-        key = cache_key(question, lang, self.prompt_version, hits)
+        key = cache_key(question, lang, self.prompt_version, hits, self.temperature)
         lang_value = lang.value if isinstance(lang, Enum) else str(lang)
         with self.db:
             self.db.execute(

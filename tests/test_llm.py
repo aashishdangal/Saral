@@ -95,6 +95,7 @@ def _provider_with(fake_models):
     # Bypass __init__ so no real genai.Client is ever created.
     provider = object.__new__(GeminiProvider)
     provider._model = "fake-model"
+    provider._temperature = 0.0
     provider._client = SimpleNamespace(models=fake_models)
     return provider
 
