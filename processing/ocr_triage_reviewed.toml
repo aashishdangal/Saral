@@ -1,0 +1,1193 @@
+# OCR triage verdicts for the documents rules 3 (damage) and 4 (raw Preeti) drop (step 017e-1).
+# Approved by the developer 2026-10-30 on the planner's recommendation. 132 documents: 20 "ocr"
+# (526 pages, ~29 min at 009's measured 3.3 s/page), 112 "skip", each with its reason, so a skipped
+# document is a recorded decision and not an oversight (CLAUDE.md: OCR only high-value documents).
+# Read by 017d-1 to build the OCR work list. Keyed by source_url + content_hash.
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%AD%E0%A4%A8%E0%A5%8D%E0%A4%B8%E0%A4%BE%E0%A4%B0%20%E0%A4%AE%E0%A5%82%E0%A4%B2%E0%A5%8D%E0%A4%AF%E0%A4%BE%E0%A4%82%E0%A4%95%E0%A4%A8%20%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A6%E0%A5%87%E0%A4%B6%E0%A4%BF%E0%A4%95%E0%A4%BE%202079_epuzcac.pdf"
+content_hash = "2ddea37563e27844dd0ab9c5e2df1c4d329c1d5b032a63396e3740e509340b18"
+title = "2"
+pages = 106
+rule = "damage"
+verdict = "ocr"
+reason = "high-value: on CLAUDE.md's keep-list (form, procedure, service rules or citizen how-to)"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%A8%E0%A4%BF%E0%A4%95%E0%A4%BE%E0%A4%B8%E0%A5%80%20%E0%A4%B5%E0%A4%BE%20%E0%A4%AA%E0%A5%88%E0%A4%A0%E0%A4%BE%E0%A4%B0%E0%A5%80%20%E0%A4%B8%E0%A4%99%E0%A5%8D%E0%A4%95%E0%A5%87%E0%A4%A4%20%E0%A4%A8%E0%A4%AE%E0%A5%8D%E0%A4%AC%E0%A4%B0%20%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%A6%E0%A4%BE%E0%A4%A8%20%E0%A4%97%E0%A4%B0%E0%A5%8D%E0%A4%A8%E0%A5%87%20%E0%A4%95%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%AF%E0%A4%B5%E0%A4%BF%E0%A4%A7%E0%A4%BF%20%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%AF_%E0%A4%9A%E0%A5%8C%E0%A4%A5%E0%A5%8B%20%E0%A4%B8%E0%A4%82%E0%A4%B6%E0%A5%8B%E0%A4%A7%E0%A4%A8_2rdosqv.pdf"
+content_hash = "ec25be6d2aad926431b55d41ab658359c19be853d98b045624f85c58239b222d"
+title = "निर्देशिका / कार्यविधि"
+pages = 17
+rule = "damage"
+verdict = "ocr"
+reason = "high-value: on CLAUDE.md's keep-list (form, procedure, service rules or citizen how-to)"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B0%E0%A4%BE%E0%A4%B7%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AF%20%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%9A%E0%A4%AF%E0%A4%AA%E0%A4%A4%E0%A5%8D%E0%A4%B0%20%E0%A4%A4%E0%A4%A5%E0%A4%BE%20%E0%A4%AA%E0%A4%9E%E0%A5%8D%E0%A4%9C%E0%A5%80%E0%A4%95%E0%A4%B0%E0%A4%A3%20%E0%A4%A8%E0%A4%BF%E0%A4%AF%E0%A4%AE%E0%A4%BE%E0%A4%B5%E0%A4%B2%E0%A5%80%2C%20%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%AD_kjkozd5.pdf"
+content_hash = "451e80d98eefc30cd277940bd38d9e67a5030ecea15c60fbe67c5ccbda7bc356"
+title = ""
+pages = 92
+rule = "damage"
+verdict = "ocr"
+reason = "high-value: on CLAUDE.md's keep-list (form, procedure, service rules or citizen how-to)"
+
+[[document]]
+url = "https://moha.gov.np/assets/2/NDRRMA_%E0%A4%95%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%AF%E0%A4%B5%E0%A4%BF%E0%A4%A7%E0%A4%BF_%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A9%E0%A5%A4%E0%A5%A8%E0%A5%A4%E0%A5%A8%E0%A5%A8.pdf/file"
+content_hash = "6c94ec3822bf46bd8bfbc4170c10db2bd26f27f437ff129dcce19cf003e4dea3"
+title = "NDRRMA_कार्यविधि_२०८३।२।२२.pdf"
+pages = 11
+rule = "damage"
+verdict = "skip"
+reason = "prior drop verdict kept (017a-2)"
+
+[[document]]
+url = "https://moha.gov.np/directory"
+content_hash = "3adf89911efcf7a46eb8ce4f2e48b9f0fc1e819e39b788e3b055359124e2a9d1"
+title = "टेलिफोन निर्देशिका"
+pages = 0
+rule = "raw_preeti"
+verdict = "skip"
+reason = "HTML page: OCR does not apply"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%AC%E0%A4%BE%E0%A4%B2%E0%A4%AC%E0%A4%BE%E0%A4%B2%E0%A4%BF%E0%A4%95%E0%A4%BE-%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A7%E0%A5%80-%E0%A4%A8%E0%A4%BF%E0%A4%AF%E0%A4%AE%E0%A4%BE%E0%A4%B5%E0%A4%B2%E0%A5%80%2C-%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%AE-1696497543_gsdatdi.pdf"
+content_hash = "c59afc0f8d4b6e5b3b45f440921bdfc48ef1591df143a17770bbdc98eb5d061a"
+title = "ऐन र नियमावली"
+pages = 76
+rule = "raw_preeti"
+verdict = "ocr"
+reason = "high-value: on CLAUDE.md's keep-list (form, procedure, service rules or citizen how-to)"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B8%E0%A4%BE%E0%A4%AE%E0%A4%BE%E0%A4%9C%E0%A4%BF%E0%A4%95%20%E0%A4%B8%E0%A5%81%E0%A4%B0%E0%A4%95%E0%A5%8D%E0%A4%B7%E0%A4%BE%20%E0%A4%A8%E0%A4%BF%E0%A4%AF%E0%A4%AE%E0%A4%BE%E0%A4%B5%E0%A4%B2%E0%A5%80%2C%20%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%AC_2c0i2jg.pdf"
+content_hash = "dcd10a571ea0461bc80e3e1107e5a0a4add5609e047dfd60f7885ad2a5c90d14"
+title = "सामाजिक सुरक्षा ऐन र नियमावली"
+pages = 23
+rule = "damage"
+verdict = "ocr"
+reason = "high-value: on CLAUDE.md's keep-list (form, procedure, service rules or citizen how-to)"
+
+[[document]]
+url = "https://nepalpolice.gov.np/media/filer_public/b2/a3/b2a3e048-f2d2-4100-9e46-b070c9f6ea6a/polygraph-directive-2071-01-05.pdf"
+content_hash = "474af4dd730eb0bd9bb242fab86b5f2b4713955a99aca2ee212bbbc8d8294fcf"
+title = "नेपाल प्रहरी पोलिग्राफ निर्देशिका, २०७०"
+pages = 13
+rule = "damage"
+verdict = "skip"
+reason = "internal or official-facing (guidelines, org chart, procurement list, code of conduct, committee criteria)"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/16430174964960_labor-regulation-2075.pdf"
+content_hash = "cd8ee60ea62420309256978272fefeb044d589f6fe2d7b8b7a653a431123e7e3"
+title = "श्रम नियमावली, २०७५"
+pages = 66
+rule = "damage"
+verdict = "ocr"
+reason = "high-value: on CLAUDE.md's keep-list (form, procedure, service rules or citizen how-to)"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17840233347582_%E0%A4%AF%E0%A5%8B%E0%A4%97%E0%A4%A6%E0%A4%BE%E0%A4%A8%E0%A4%95%E0%A4%B0%E0%A5%8D%E0%A4%A4%E0%A4%BE%20%E0%A4%B8%E0%A4%BE%E0%A4%AA%E0%A4%9F%E0%A5%80%20%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A6%E0%A5%87%E0%A4%B6%E0%A4%BF%E0%A4%95%20%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%AF%20%E0%A4%A6%E0%A5%8B%E0%A4%B8%E0%A5%8D%E0%A4%B0%E0%A5%8B%20%E0%A4%B8%E0%A4%82%E0%A4%B6%E0%A5%8B%E0%A4%A7%E0%A4%A8%20%E0%A4%B8%E0%A4%B9%E0%A4%BF%E0%A4%A4.pdf"
+content_hash = "a4b5dac8995c84e6082cca5bb85c8b8a743ac471ae1f3ca69b63c4ae3552d748"
+title = "योगदानकर्ता सापटी निर्देशिका (दोस्रो संशोधन सहित), २०७९"
+pages = 62
+rule = "damage"
+verdict = "ocr"
+reason = "high-value: on CLAUDE.md's keep-list (form, procedure, service rules or citizen how-to)"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/16186712884523_employer-and-employees-registration-procedure-2075.pdf"
+content_hash = "f063ee1720cc5febd1feef28c59e600d68aac785f16dadc9583b56c975a929c1"
+title = "रोजगारदाता र श्रमिकको सूचीकरण सम्बन्धि कार्यविधि, २०७५"
+pages = 47
+rule = "raw_preeti"
+verdict = "ocr"
+reason = "high-value: on CLAUDE.md's keep-list (form, procedure, service rules or citizen how-to)"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/16612255117987_sapati%20magh%20faram.pdf"
+content_hash = "19131d04ae9de3a07a3413514adcee6ab0c98b2db2533daeb689529c871e0437"
+title = "सापटी माग फारम"
+pages = 6
+rule = "damage"
+verdict = "ocr"
+reason = "high-value: on CLAUDE.md's keep-list (form, procedure, service rules or citizen how-to)"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/16436478989396_9%20lum_sum_withdraw_form.pdf"
+content_hash = "f94ab63661cf9f13e8a7ff64d1662e32b565d914f97fef4da4a2a072582a9da5"
+title = "अवकाश भुक्तानी फारम"
+pages = 2
+rule = "damage"
+verdict = "ocr"
+reason = "high-value: on CLAUDE.md's keep-list (form, procedure, service rules or citizen how-to)"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17482532608453_HSP%20LIve%20Form%20-%20Annex%202.pdf"
+content_hash = "e2d8f087912b81e27b5bc7ac901ef45e89010f3b7fb6f98c58f93d529794a6ae"
+title = "सेवा प्रदायक स्वास्थ्य संस्थाले Live Credentials को लागि भर्ने फारम"
+pages = 2
+rule = "damage"
+verdict = "skip"
+reason = "prior drop verdict kept (017a-2)"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17264811684326_Valuator%20Form%20new.pdf"
+content_hash = "7f640ed15cc65fbe72b14a8786884e754133422cd04dcf96c015f81aa312e113"
+title = "मुल्यांकनकर्ताको रुपमा सूचिकृत हुन निवेदनको ढांचा"
+pages = 1
+rule = "damage"
+verdict = "skip"
+reason = "prior drop verdict kept (017a-2)"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/files/STEAM%20ToR_qtqnxar.pdf"
+content_hash = "1589acbf78298c08dc3e40d45a961632ca75d3ad26bdbc49bcf21b91687b40d2"
+title = "STEAM सामाग्री निर्माण प्रतियोगिता कार्यक्रमको टि.ओ.आर. (TOR), २०८२"
+pages = 2
+rule = "damage"
+verdict = "skip"
+reason = "event, competition or notice to institutions"
+
+[[document]]
+url = "https://nepalpolice.gov.np/media/filer_public/a2/1c/a21c2910-79bb-4dac-8abd-12add273fbbb/school-notice-2080-10-03.pdf"
+content_hash = "507d0bea06fa767a72b505e562561ac16e987e899ebefeeea39578b98f1c75ed"
+title = "प्राचार्य नियुक्तिका लागि दरखास्त आव्हान सम्बन्धी सूचना र दरखास्त फाराम ।"
+pages = 5
+rule = "raw_preeti"
+verdict = "skip"
+reason = "recruitment, vacancy, selection or exam"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B0%E0%A4%BE%E0%A4%B7%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%E0%A4%AA%E0%A4%A4%E0%A4%BF%E0%A4%B2%E0%A5%87%20%E0%A4%B8%E0%A4%82%E0%A4%98%E0%A5%80%E0%A4%AF%20%E0%A4%B8%E0%A4%82%E0%A4%B8%E0%A4%A6%E0%A4%95%E0%A5%8B%20%20%E0%A4%AC%E0%A5%88%E0%A4%A0%E0%A4%95%E0%A4%B2%E0%A4%BE%E0%A4%88%20%E0%A4%97%E0%A4%B0%E0%A5%8D%E0%A4%A8%E0%A5%81%E0%A4%AD%E0%A4%8F%E0%A4%95%E0%A5%8B%20%20%E0%A4%B8%E0%A4%82%E0%A4%AF%E0%A5%81%E0%A4%A4%E0%A5%8D%E0%A4%A4%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AC%E0%A5%8B%E0%A4%A7%E0%A4%A8_3qj4j0d.pdf"
+content_hash = "e482575bcecc3b28bf2f3d3b6ce687cc220c81fdbc5caa96acef1bcc33f9422b"
+title = "नेपाल सरकारका नीति तथा कार्यक्रमहरु"
+pages = 84
+rule = "damage"
+verdict = "skip"
+reason = "policy, policy review or policy-and-programme speech: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%B2%20%E0%A4%B8%E0%A4%B0%E0%A4%95%E0%A4%BE%E0%A4%B0%E0%A4%95%E0%A5%8B%20%E0%A4%A8%E0%A5%80%E0%A4%A4%E0%A4%BF%20%E0%A4%A4%E0%A4%A5%E0%A4%BE%20%E0%A4%95%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%AF%E0%A4%95%E0%A5%8D%E0%A4%B0%E0%A4%AE%20%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A6-%E0%A5%AE%E0%A5%A7_0ivkxnh.pdf"
+content_hash = "d640f40f39010bae09f7f63ab886937cafaac3984f418f421ac69a5dada8fc57"
+title = "नेपाल सरकारका नीति तथा कार्यक्रमहरु"
+pages = 72
+rule = "damage"
+verdict = "skip"
+reason = "policy, policy review or policy-and-programme speech: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%B2%20%E0%A4%B8%E0%A4%B0%E0%A4%95%E0%A4%BE%E0%A4%B0%E0%A4%95%E0%A5%8B%20%E0%A4%86%E0%A4%B0%E0%A5%8D%E0%A4%A5%E0%A4%BF%E0%A4%95%20%E0%A4%B5%E0%A4%B0%E0%A5%8D%E0%A4%B7%20%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A8-%E0%A5%AE%E0%A5%A9%20%E0%A4%95%E0%A5%8B%20%E0%A4%A8%E0%A5%80%E0%A4%A4%E0%A4%BF%20%E0%A4%A4%E0%A4%A5%E0%A4%BE%20%E0%A4%95%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%AF%E0%A4%95%E0%A5%8D%E0%A4%B0%E0%A4%AE_3kqa7mz.pdf"
+content_hash = "be643f534b7e3d42344803f7dc6f63bde03f281f0d8be008d3383fc3a74ee00a"
+title = "नेपाल सरकारका नीति तथा कार्यक्रमहरु"
+pages = 60
+rule = "damage"
+verdict = "skip"
+reason = "policy, policy review or policy-and-programme speech: not service information"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17151630836962_newsletter%20baishak.pdf"
+content_hash = "e89c89f71cea242b5a910863c8dc938dc59343287343e012de236fe5fed4a190"
+title = "सामाजिक सुरक्षा खबर २०८१ बैशाख अंक"
+pages = 10
+rule = "damage"
+verdict = "skip"
+reason = "report, survey, statistics or newsletter"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/16774887559931_Special%20Loan%20From%20Mobile%20App.pdf"
+content_hash = "fb10cd2028c86beef71665775dc383305361f72a38d2eb5a45cc1d4dc61e18a1"
+title = "मोबाइल एप बाट विशेष सापटीको लागि निवेदन दिने तरिका"
+pages = 7
+rule = "damage"
+verdict = "ocr"
+reason = "high-value: on CLAUDE.md's keep-list (form, procedure, service rules or citizen how-to)"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17031474695731_4.%E0%A4%B5%E0%A4%BF%E0%A4%B5%E0%A4%BF%E0%A4%A7%20%E0%A4%B8%E0%A5%87%E0%A4%B5%E0%A4%BE%20%E0%A4%95%20%E0%A4%87%20%E0%A4%B8%E0%A4%AE%E0%A5%82%E0%A4%B9%20-%20%E0%A4%9A%E0%A5%8C%E0%A4%A5%E0%A5%8B%20%E0%A4%A4%E0%A4%B9%20-%20I%20Paper.pdf"
+content_hash = "89cb9aa993f97c716e66adb17f4f527ed5e9a2ff0ecd6a0e4d1962d383e0ed11"
+title = "विविध सेवा, कम्प्युटर इन्जिनिरिङ समूह, तह ४, प्रथम पत्र"
+pages = 4
+rule = "damage"
+verdict = "skip"
+reason = "prior drop verdict kept (017a-2)"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17031494009509_6.%E0%A4%B5%E0%A4%BF%E0%A4%B5%E0%A4%BF%E0%A4%A7%20%E0%A4%B8%E0%A5%87%E0%A4%B5%E0%A4%BE%20%E0%A4%95%20%E0%A4%87%20%E0%A4%B8%E0%A4%AE%E0%A5%82%E0%A4%B9%20-%20%E0%A4%9B%E0%A5%88%E0%A4%9F%E0%A5%8C%20%E0%A4%A4%E0%A4%B9%20-%20I%20Paper.pdf"
+content_hash = "625608de1aae4e7c807ef076b333a69e9e6b1bfdd5a8cf1778edf1c051d6c360"
+title = "विविध सेवा, कम्प्युटर इन्जिनियरिङ समूह तह ६ को प्रथम पत्र"
+pages = 4
+rule = "damage"
+verdict = "skip"
+reason = "prior drop verdict kept (017a-2)"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17031499258307_7.%E0%A4%B5%E0%A4%BF%E0%A4%B5%E0%A4%BF%E0%A4%A7%20%E0%A4%B8%E0%A5%87%E0%A4%B5%E0%A4%BE%20%E0%A4%95%20%E0%A4%87%20%E0%A4%B8%E0%A4%AE%E0%A5%82%E0%A4%B9%20-%20%E0%A4%B8%E0%A4%BE%E0%A4%A4%E0%A5%8C%20%E0%A4%A4%E0%A4%B9%20-%20I%20Paper.pdf"
+content_hash = "f6758a02715e4afd21bbfcea1a138733bbd6b2200616bd7e5667adb0244c03a1"
+title = "विविध सेवा, कम्प्युटर इन्जिनियरिङ समूह तह ७ को प्रथम पत्र"
+pages = 4
+rule = "damage"
+verdict = "skip"
+reason = "prior drop verdict kept (017a-2)"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17691581044920_%E0%A4%B5%E0%A4%BF%E0%A4%B5%E0%A4%BF%E0%A4%A7%20%E0%A4%B8%E0%A5%87%E0%A4%B5%E0%A4%BE%20%E0%A4%95%E0%A4%AE%E0%A5%8D%E0%A4%AA%E0%A5%8D%E0%A4%AF%E0%A5%82%E0%A4%9F%E0%A4%B0%20%E0%A4%87%E0%A4%A8%E0%A5%8D%E0%A4%9C%E0%A4%BF%E0%A4%A8%E0%A4%BF%E0%A4%AF%E0%A4%B0%E0%A4%BF%E0%A4%97%E0%A4%82%20%E0%A4%B8%E0%A4%AE%E0%A5%82%E0%A4%B9%20-%20%E0%A4%AA%E0%A4%BE%E0%A4%9A%E0%A5%8C%20%E0%A4%A4%E0%A4%B9%20-%20%E0%A4%AA%E0%A4%B9%E0%A4%BF%E0%A4%B2%E0%A5%8B%20%E0%A4%AA%E0%A4%A4%E0%A5%8D%E0%A4%B0%20(1).pdf"
+content_hash = "9beba7dd0b1ae621bab16cd6d74c2e99c743b41a336a962fe6e23fc21addd148"
+title = "विविध सेवा, कम्प्युटर इन्जिनियरिङ समूह तह ५ को प्रथम पत्र - खुला र आन्तरिक"
+pages = 4
+rule = "damage"
+verdict = "skip"
+reason = "prior drop verdict kept (017a-2)"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/16436462726906_second-quaterly-report-2077.pdf"
+content_hash = "236f8d1b65b81a5a77a14e0749f3c28574f197d24f8d4be3c579c78042f368c9"
+title = "२०७७ श्रावण - असोज त्रैमासिक प्रतिबेदन"
+pages = 3
+rule = "raw_preeti"
+verdict = "skip"
+reason = "report, survey, statistics or newsletter"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17457318268940_educattion%20loan.pdf"
+content_hash = "32186cf3a543143cb4762176e75988b29dd0be55541a9baeb02d71621204f8d2"
+title = "शैक्षिक सापटी सम्बन्धि जानकारी"
+pages = 2
+rule = "damage"
+verdict = "ocr"
+reason = "high-value: on CLAUDE.md's keep-list (form, procedure, service rules or citizen how-to)"
+
+[[document]]
+url = "https://ssf.gov.np/images/news/17904786159546_Simara%20office%20shift%20Notice%20Final..pdf"
+content_hash = "65752f031d24a3e53151a5832e5e6141607db747329c426585456634bafeae01"
+title = "कोषको सिमरा कार्यालय स्थानान्तरण सम्बन्धि अत्यन्त जरुरी सूचना !!!"
+pages = 1
+rule = "damage"
+verdict = "ocr"
+reason = "high-value: on CLAUDE.md's keep-list (form, procedure, service rules or citizen how-to)"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/files/%E0%A4%B8%E0%A4%82%E0%A4%97%E0%A4%A0%E0%A4%A8%20%E0%A4%B8%E0%A4%82%E0%A4%B0%E0%A4%9A%E0%A4%A8%E0%A4%BE%20%E0%A5%A8_jlx17xy.pdf"
+content_hash = "0fac8838d7f07618981106c89e3d5dc6ea5e4c6c3100dcfab592326f5a2588af"
+title = "संगठन संरचना"
+pages = 88
+rule = "damage"
+verdict = "skip"
+reason = "internal or official-facing (guidelines, org chart, procurement list, code of conduct, committee criteria)"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%AD%E0%A4%A8%E0%A5%8D%E0%A4%B8%E0%A4%BE%E0%A4%B0%20%E0%A4%8F%E0%A4%9C%E0%A5%87%E0%A4%A8%E0%A5%8D%E0%A4%9F%E0%A4%95%E0%A5%8B%20%E0%A4%86%E0%A4%9A%E0%A4%BE%E0%A4%B0%20%E0%A4%B8%E0%A4%82%E0%A4%B9%E0%A4%BF%E0%A4%A4%E0%A4%BE%2C2079_zufsp0i.pdf"
+content_hash = "2bf9291c3babb7b8b256df518b9b27169438e920d3587f08240be90dd24a403e"
+title = "3"
+pages = 5
+rule = "damage"
+verdict = "skip"
+reason = "internal or official-facing (guidelines, org chart, procurement list, code of conduct, committee criteria)"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/Document_2023101808570_ydswgx7.pdf"
+content_hash = "21604fb856d7ffd377715c85251831e5e391973844a5bc0ab17b0986722815ae"
+title = ""
+pages = 1
+rule = "damage"
+verdict = "ocr"
+reason = "high-value: on CLAUDE.md's keep-list (form, procedure, service rules or citizen how-to)"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/CRVS%20survey%20Report_Nepal%20_q3gzqyj.pdf"
+content_hash = "a8e2b22e270c2962380d489abf0db8ccfb80bc6a448e906ba11a393f33d64d35"
+title = ""
+pages = 96
+rule = "damage"
+verdict = "skip"
+reason = "report, survey, statistics or newsletter"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%9B%E0%A4%A8%E0%A5%8C%E0%A4%9F%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AC%E0%A4%A8%E0%A5%8D%E0%A4%A7%E0%A5%80%20%E0%A4%86%E0%A4%A7%E0%A4%BE%E0%A4%B0%E0%A4%B9%E0%A4%B0%E0%A5%81%20for%20kathmandu_wg4bkev.pdf"
+content_hash = "66ff67c9f5870746c4d571f5cec5b3fd42d18df7f2d1a0ccb66a3dade8e6467b"
+title = "19"
+pages = 8
+rule = "damage"
+verdict = "skip"
+reason = "recruitment, vacancy, selection or exam"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%A1%E0%A4%BF%E0%A4%9C%E0%A4%BF%E0%A4%9F%E0%A4%BE%E0%A4%87%E0%A4%9C%E0%A5%87%E0%A4%B8%E0%A4%A8%20%E0%A4%B0%20%E0%A4%A6%E0%A4%B0%E0%A5%8D%E0%A4%A4%E0%A4%BE%20%E0%A4%B6%E0%A4%BF%E0%A4%B5%E0%A4%BF%E0%A4%B0%20%E0%A4%B8%E0%A4%82%E0%A4%9A%E0%A4%BE%E0%A4%B2%E0%A4%A8%E0%A4%95%E0%A5%8B%20%E0%A4%B2%E0%A4%BE%E0%A4%97%E0%A5%80%20%E0%A4%AC%E0%A4%9C%E0%A5%87%E0%A4%9F%20%E0%A4%AE%E0%A4%BE%E0%A4%97_n9uoke6.pdf"
+content_hash = "313879d22f06b1579021dd07cbdf9eab96e1e5eeebe2e2ad53b2c4b8b8de5ec3"
+title = "5"
+pages = 4
+rule = "damage"
+verdict = "skip"
+reason = "event, competition or notice to institutions"
+
+[[document]]
+url = "https://immigration.gov.np/download-notice-file/Notices-202608041537423010.pdf"
+content_hash = "9c4642a540c14f9edf26c006829363da9907abca4737acca203819d329cb95cb"
+title = ""
+pages = 112
+rule = "damage"
+verdict = "skip"
+reason = "report, survey, statistics or newsletter"
+
+[[document]]
+url = "https://immigration.gov.np/download-notice-file/Notices-202605061339167754.pdf"
+content_hash = "bb5f975c40741ac4335eb95a58c18ea122e9a218fcba8a4baca356590a6a2aa2"
+title = "3"
+pages = 1
+rule = "damage"
+verdict = "ocr"
+reason = "high-value: on CLAUDE.md's keep-list (form, procedure, service rules or citizen how-to)"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/1_qvye3pm.pdf"
+content_hash = "e39c02c24d55a79eb09e99144693a49f30eb51c4baa1d144f107d308e7425585"
+title = "डाउनलोड"
+pages = 28
+rule = "damage"
+verdict = "skip"
+reason = "report, survey, statistics or newsletter"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/2049289650_e9bgboj.pdf"
+content_hash = "99df8ab38ca1b55dcf79ce7a93217e82a93916f9653245deaeb3e07afd63b828"
+title = "डाउनलोड"
+pages = 20
+rule = "damage"
+verdict = "skip"
+reason = "report, survey, statistics or newsletter"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/app/public/288/posts/1712154002_82.PDF"
+content_hash = "e3fd9c287c22458d8295cada8b745cbf600189cc8743a07a3e3da65d3f919654"
+title = "https://giwmscdnone.gov.np/media/app/public/288/posts/1712154002_82.PDF"
+pages = 10
+rule = "raw_preeti"
+verdict = "skip"
+reason = "recruitment, vacancy, selection or exam"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/app/public/288/posts/1710136436_55.pdf"
+content_hash = "b419b8767a32fb8f47025803a507a9b0f6373e2e6f45c222ed4d3bf5f7eb84a2"
+title = "1710136436_55.pdf.pdf"
+pages = 7
+rule = "damage"
+verdict = "skip"
+reason = "event, competition or notice to institutions"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/files/%E0%A4%A8%E0%A4%BF%E0%A4%B5%E0%A5%87%E0%A4%A6%E0%A4%A8%E0%A4%95%E0%A5%8B%20%E0%A4%A2%E0%A4%BE%E0%A4%81%E0%A4%9A%E0%A4%BE_6ipn59n.pdf"
+content_hash = "c097a06cee785864360585cb6adb70856f4fdda5c45a04831c128c8fd4e4648d"
+title = "अनुदान सहयोग प्राप्त गर्नको लागि दिनु पर्ने निवेदनको ढाँचा"
+pages = 4
+rule = "damage"
+verdict = "ocr"
+reason = "high-value: on CLAUDE.md's keep-list (form, procedure, service rules or citizen how-to)"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/files/ApplicationForm_pyjqlip.pdf"
+content_hash = "fec98b9293c0474d7ed23e4e2ee38267ee6dd90077b7d6589927f3dc54473714"
+title = "अनुदान सहयोग प्राप्त गर्नको लागि दिनु पर्ने निवेदनको ढाँचा"
+pages = 4
+rule = "damage"
+verdict = "ocr"
+reason = "high-value: on CLAUDE.md's keep-list (form, procedure, service rules or citizen how-to)"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/app/public/288/posts/1718784197_33.pdf"
+content_hash = "7afe63b242a6f4e03602bc2900be113f8071445c2a699be8450b52824150e4e4"
+title = "1718784197_33.pdf.pdf"
+pages = 1
+rule = "damage"
+verdict = "skip"
+reason = "event, competition or notice to institutions"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/Standing-List-for-Fiscal-Year-2074-2075-Revised_demmyla.pdf"
+content_hash = "90f5f221940a24b0ffcd113c6b8ba402c37b554c2e37ecc1c6403fd9f6c401f2"
+title = "12"
+pages = 35
+rule = "raw_preeti"
+verdict = "skip"
+reason = "internal or official-facing (guidelines, org chart, procurement list, code of conduct, committee criteria)"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/Standing-List-for-Fiscal-Year-2074-2075_zuwolbu.pdf"
+content_hash = "6cf4abd11c75265fd31570a671b527bc83b72e39735cd481aa7d1c53a2bd330b"
+title = "12"
+pages = 35
+rule = "raw_preeti"
+verdict = "skip"
+reason = "internal or official-facing (guidelines, org chart, procurement list, code of conduct, committee criteria)"
+
+[[document]]
+url = "https://moha.gov.np/assets/2/%E0%A4%98%E0%A4%BE%E0%A4%87%E0%A4%A4%E0%A5%87_%E0%A4%AD%E0%A4%8F%E0%A4%95%E0%A4%BE_%E0%A4%B5%E0%A5%8D%E0%A4%AF%E0%A4%95%E0%A5%8D%E0%A4%A4%E0%A4%BF%E0%A4%B9%E0%A4%B0%E0%A5%82%E0%A4%95%E0%A5%8B_%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%BE%E0%A4%B0%E0%A4%AE%E0%A5%8D%E0%A4%AD%E0%A4%BF%E0%A4%95_%E0%A4%B5%E0%A4%BF%E0%A4%B5%E0%A4%B0%E0%A4%A3%281%29.pdf/file"
+content_hash = "0fd3e39885b1284b7b8b8d687b02b5039ae5b28f2b45721293df49abb131cbe6"
+title = "घाइते_भएका_व्यक्तिहरूको_प्रारम्भिक_विवरण(1).pdf"
+pages = 132
+rule = "damage"
+verdict = "skip"
+reason = "third-party personal data: never OCR'd (privacy, 017f/017g)"
+
+[[document]]
+url = "https://moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/Drug_Users_Survey_2076.pdf"
+content_hash = "159086a77b36dda9689ba4ff4c8c2992bdfcdd4d5caba9a8c3f360c75c0e1ee0"
+title = "View"
+pages = 93
+rule = "raw_preeti"
+verdict = "skip"
+reason = "report, survey, statistics or newsletter"
+
+[[document]]
+url = "https://moha.gov.np/upload/e66443e81e8cc9c4fa5c099a1fb1bb87/files/Sanction_List(2).pdf"
+content_hash = "241a9dba5840adfcbb6f6eafa85c7065c19706daf074869f25891466c9a511d7"
+title = "Download"
+pages = 11
+rule = "raw_preeti"
+verdict = "skip"
+reason = "third-party personal data: never OCR'd (privacy, 017f/017g)"
+
+[[document]]
+url = "https://moha.gov.np/assets/2/Sanction_List760506.pdf/file"
+content_hash = "41e2506da34e5758e23bffdcf0fbd13dab1ddb6475c103e906b25d670d4e3576"
+title = "Sanction List अद्यावधिक"
+pages = 5
+rule = "raw_preeti"
+verdict = "skip"
+reason = "third-party personal data: never OCR'd (privacy, 017f/017g)"
+
+[[document]]
+url = "https://moha.gov.np/assets/2/%E0%A4%98%E0%A4%BE%E0%A4%87%E0%A4%A4%E0%A5%87_%E0%A4%AD%E0%A4%8F%E0%A4%95%E0%A4%BE_%E0%A4%B5%E0%A5%8D%E0%A4%AF%E0%A4%95%E0%A5%8D%E0%A4%A4%E0%A4%BF%E0%A4%B9%E0%A4%B0%E0%A5%82%E0%A4%95%E0%A5%8B_%E0%A4%A5%E0%A4%AA_%E0%A5%AD%E0%A5%AD.pdf/file"
+content_hash = "d9f8e30e9e734f6e635974d587135f68eb04528aea5906a2c88cacb2bf077463"
+title = "घाइते_भएका_व्यक्तिहरूको_थप_७७.pdf"
+pages = 4
+rule = "damage"
+verdict = "skip"
+reason = "third-party personal data: never OCR'd (privacy, 017f/017g)"
+
+[[document]]
+url = "https://moha.gov.np/assets/2/%E0%A4%85%E0%A4%A8%E0%A5%81%E0%A4%B8%E0%A5%82%E0%A4%9A%E0%A5%80_%E0%A5%A7_%E0%A4%AB%E0%A4%BE%E0%A4%B0%E0%A4%BE%E0%A4%AE_%E0%A4%B8%E0%A4%B0%E0%A5%8D%E0%A4%B5%E0%A4%B8%E0%A4%BE%E0%A4%A7%E0%A4%BE%E0%A4%B0%E0%A4%A3%281%29.pdf/file"
+content_hash = "368569b286e66694efa9901836ffcfde648e297644ae0cef3e2b937a0dcdc3a6"
+title = "अनुसूची_१_फाराम_सर्वसाधारण(1).pdf"
+pages = 2
+rule = "damage"
+verdict = "ocr"
+reason = "high-value: on CLAUDE.md's keep-list (form, procedure, service rules or citizen how-to)"
+
+[[document]]
+url = "https://moha.gov.np/assets/2/Smart_gate_pass_User_Manual.pdf/file"
+content_hash = "f7dfa9240a67beedd49b6ad43b49f4be950c222969c83c2355c5a36f66d090fa"
+title = "Smart_gate_pass_User_Manual.pdf"
+pages = 2
+rule = "damage"
+verdict = "ocr"
+reason = "high-value: on CLAUDE.md's keep-list (form, procedure, service rules or citizen how-to)"
+
+[[document]]
+url = "https://moha.gov.np/assets/2/13_HIV_and_Mental_Health_Final_220526_poster.pdf/file"
+content_hash = "63a1e5158d15fabc3950a1297eae5f665f58af4f6a8257ea032500c70c616580"
+title = "13_HIV_and_Mental_Health_Final_220526_poster.pdf"
+pages = 1
+rule = "raw_preeti"
+verdict = "skip"
+reason = "health poster or pamphlet: not a government service procedure"
+
+[[document]]
+url = "https://moha.gov.np/assets/2/2_Drugs_over_dose_RN_Final_220526_pamphlet_poster_letter_size_increase.pdf/file"
+content_hash = "2f6856f38e88ee135f32c6872f74338383dfe966b8c7bc458eddcd3a3aef6775"
+title = "ड्रग्स (लागु औषध) ओभरडोज (Drugs Overdose) ज्यान जान सक्ने गम्भीर अवस्था"
+pages = 1
+rule = "damage"
+verdict = "skip"
+reason = "health poster or pamphlet: not a government service procedure"
+
+[[document]]
+url = "https://moha.gov.np/en/directory"
+content_hash = "7c27566ecde77b9778a3176f592d8da3524f875f05df31e3684b739f1241f557"
+title = "Telephone Directory"
+pages = 0
+rule = "raw_preeti"
+verdict = "skip"
+reason = "HTML page: OCR does not apply"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/zfn5kbHvORAp0CiLn4UtAlRAuH8Fca1hTItGKGP0-1625474611_riidtpc.pdf"
+content_hash = "d85a15f1ba92ba7067f7ea08316dd677d0f395e9222b716e3f7594928ae64275"
+title = "नमुना अभिलेख"
+pages = 9
+rule = "damage"
+verdict = "skip"
+reason = "internal or official-facing (guidelines, org chart, procurement list, code of conduct, committee criteria)"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/T5kxUZlxYH2BUPjcVNViGknsmb6k3cYSJYrahymb-1625482930_kz9irmp.pdf"
+content_hash = "96a218d06dceb67b5b2e87aa1aed3ccafb55bc7468f7c4146b7c87578594b662"
+title = "मापदण्ड"
+pages = 4
+rule = "damage"
+verdict = "skip"
+reason = "internal or official-facing (guidelines, org chart, procurement list, code of conduct, committee criteria)"
+
+[[document]]
+url = "https://nepalpolice.gov.np/media/filer_public/9e/1b/9e1b87cd-1597-4658-8345-9c84a81d4215/dna_guidelines.pdf"
+content_hash = "161fbd7d92d333a4592f3c5132dff921a03ac029d316b888ea9ee0ed56a7cf23"
+title = "DNA प्रमाण को संग्रह र संरक्षण को लागी दिशानिर्देश"
+pages = 24
+rule = "damage"
+verdict = "skip"
+reason = "internal or official-facing (guidelines, org chart, procurement list, code of conduct, committee criteria)"
+
+[[document]]
+url = "https://nepalpolice.gov.np/media/filer_public/c8/b4/c8b4fac0-87ec-468e-b642-b5d6d3e7815f/jawan-final-2079-11-18.pdf"
+content_hash = "7feb75dec92cfb2966ed5972c7dc3c66292bd5851f7459903e0c7dc4318d5586"
+title = "प्राविधिक प्रहरी जवान (क्लिक गर्नुहोस्)"
+pages = 8
+rule = "raw_preeti"
+verdict = "skip"
+reason = "recruitment, vacancy, selection or exam"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/Laganikarta_merged_jf6mjza.pdf"
+content_hash = "769426eb455d87d4fd2e22130e96a756f6ae4ba40aea551fed9038473e216634"
+title = "6"
+pages = 5
+rule = "damage"
+verdict = "ocr"
+reason = "high-value: on CLAUDE.md's keep-list (form, procedure, service rules or citizen how-to)"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/Report_hprat6w.pdf"
+content_hash = "6ee33b7649b83172cfc9613c20e7798a8a837804c3dca5c5ff2d27b58f6698e2"
+title = "4"
+pages = 193
+rule = "raw_preeti"
+verdict = "skip"
+reason = "report, survey, statistics or newsletter"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B0%E0%A4%BE%E0%A4%B7%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AF%20%E0%A4%B8%E0%A5%8D%E0%A4%9F%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%9F%E0%A4%85%E0%A4%AA%20%E0%A4%89%E0%A4%A6%E0%A5%8D%E0%A4%AF%E0%A4%AE%20%E0%A4%A8%E0%A5%80%E0%A4%A4%E0%A4%BF%2C%20%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A7_aowvofl.pdf"
+content_hash = "ef33ccd22b13ce7ab1b9501cef5e03c500259a257fdf06bdfcfa62dbd2b87deb"
+title = "2"
+pages = 38
+rule = "raw_preeti"
+verdict = "skip"
+reason = "policy, policy review or policy-and-programme speech: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B8%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%B5%E0%A4%9C%E0%A4%A8%E0%A4%BF%E0%A4%95%20%E0%A4%B8%E0%A4%82%E0%A4%B8%E0%A5%8D%E0%A4%A5%E0%A4%BE%E0%A4%A8%E0%A4%95%E0%A5%8B%20%E0%A4%B5%E0%A5%8D%E0%A4%AF%E0%A4%B5%E0%A4%B8%E0%A5%8D%E0%A4%A5%E0%A4%BE%E0%A4%AA%E0%A4%A8%20%E0%A4%A4%E0%A4%A5%E0%A4%BE%20%E0%A4%B8%E0%A5%81%E0%A4%B6%E0%A4%BE%E0%A4%B8%E0%A4%A8%20%E0%A4%A8%E0%A5%80%E0%A4%A4%E0%A4%BF%20%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A8_y8j1fh1.pdf"
+content_hash = "3c49a0df0081c15abeb6f380184e9d147964083a14e9dc7575e9cdd3ee67be69"
+title = "2"
+pages = 37
+rule = "damage"
+verdict = "skip"
+reason = "policy, policy review or policy-and-programme speech: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%A8%E0%A4%A6%E0%A5%80%20%E0%A4%A4%E0%A4%A5%E0%A4%BE%20%E0%A4%9C%E0%A4%B2%20%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%AA%E0%A4%A8%E0%A5%8D%E0%A4%A8%20%E0%A4%B5%E0%A4%BF%E0%A4%AA%E0%A4%A6%E0%A5%8D%20%E0%A4%B5%E0%A5%8D%E0%A4%AF%E0%A4%B5%E0%A4%B8%E0%A5%8D%E0%A4%A5%E0%A4%BE%E0%A4%AA%E0%A4%A8%20%E0%A4%B0%E0%A4%BE%E0%A4%B7%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AF%20%E0%A4%A8%E0%A5%80%E0%A4%A4%E0%A4%BF%2C%20%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A6_xzp0ep8.pdf"
+content_hash = "69a1a76a44087789de2741a32cc3ca07f5986bb45730be112fc40a37c3ddf3f6"
+title = "4"
+pages = 36
+rule = "damage"
+verdict = "skip"
+reason = "policy, policy review or policy-and-programme speech: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%97%E0%A5%8D%E0%A4%B0%E0%A4%BE%E0%A4%AE%E0%A5%80%E0%A4%A3%20%E0%A4%96%E0%A4%BE%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%A8%E0%A5%80%20%E0%A4%86%E0%A4%AA%E0%A5%81%E0%A4%B0%E0%A5%8D%E0%A4%A4%E0%A4%BF%20%E0%A4%A4%E0%A4%A5%E0%A4%BE%20%E0%A4%B8%E0%A4%B0%E0%A4%B8%E0%A4%AB%E0%A4%BE%E0%A4%88%20%E0%A4%A8%E0%A5%80%E0%A4%A4%E0%A4%BF%2C%20%E0%A5%A8%E0%A5%A6%E0%A5%AC%E0%A5%A6_zngrbw0.pdf"
+content_hash = "481b463e73e77db5eb31d3099b5e605753ede8c73aad3e013042013ec05e6d88"
+title = "नीति परिक्षण प्रतिवेदन"
+pages = 34
+rule = "damage"
+verdict = "skip"
+reason = "policy, policy review or policy-and-programme speech: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B5%E0%A4%BF%E0%A4%9C%E0%A5%8D%E0%A4%9E%E0%A4%BE%E0%A4%A8%20%E0%A4%A4%E0%A4%A5%E0%A4%BE%20%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%B5%E0%A4%BF%E0%A4%A7%E0%A4%BF%20%E0%A4%A8%E0%A5%80%E0%A4%A4%E0%A4%BF%2C%20%E0%A5%A8%E0%A5%A6%E0%A5%AC%E0%A5%A7_sojst2i.pdf"
+content_hash = "12e0a937b9f0e730ae3c664bcc5dda58fea27cd5c5e29bac4ec3941834f1283d"
+title = "नीति परिक्षण प्रतिवेदन"
+pages = 28
+rule = "damage"
+verdict = "skip"
+reason = "policy, policy review or policy-and-programme speech: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B0%E0%A4%BE%E0%A4%B7%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AF-%E0%A4%AA%E0%A4%B6%E0%A5%81%E0%A4%AA%E0%A4%A8%E0%A5%8D%E0%A4%9B%E0%A5%80-%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%9C%E0%A4%A8%E0%A4%A8-%E0%A4%A8%E0%A5%80%E0%A4%A4%E0%A4%BF-%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%AE_nopywlu.pdf"
+content_hash = "6e65d939ae11746a418a067e15ef617f84608aad3a239745f16976dfc1a16bfa"
+title = "5"
+pages = 25
+rule = "damage"
+verdict = "skip"
+reason = "policy, policy review or policy-and-programme speech: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%95%E0%A5%83%E0%A4%B7%E0%A4%BF-%E0%A4%9C%E0%A5%88%E0%A4%B5%E0%A4%BF%E0%A4%95-%E0%A4%B5%E0%A4%BF%E0%A4%B5%E0%A4%BF%E0%A4%A7%E0%A4%A4%E0%A4%BE-%E0%A4%A8%E0%A5%80%E0%A4%A4%E0%A4%BF-%E0%A5%A8%E0%A5%A6%E0%A5%AC%E0%A5%A9-%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%A5%E0%A4%AE-%E0%A4%B8%E0%A4%82%E0%A4%B6%E0%A5%8B%E0%A4%A7%E0%A4%A8-%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%A7_y1kln2h.pdf"
+content_hash = "7f29732bd9f6e8e6cd6c76872ea6fb55faeab7371d37b0c9bbd1dddeb86db947"
+title = "11"
+pages = 24
+rule = "raw_preeti"
+verdict = "skip"
+reason = "policy, policy review or policy-and-programme speech: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B0%E0%A4%BE%E0%A4%B7%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AF%20%E0%A4%95%E0%A5%83%E0%A4%B7%E0%A4%BF%20%E0%A4%A8%E0%A5%80%E0%A4%A4%E0%A4%BF%2C%20%E0%A5%A8%E0%A5%A6%E0%A5%AC%E0%A5%A7_q2zawfm.pdf"
+content_hash = "ede98df7f0ee91c7664ae95baf27cacc0c908a94090215f2e156d2ae07faac9b"
+title = "नीति परिक्षण प्रतिवेदन"
+pages = 24
+rule = "damage"
+verdict = "skip"
+reason = "policy, policy review or policy-and-programme speech: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B0%E0%A4%BE%E0%A4%B7%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AF-%E0%A4%AA%E0%A4%B6%E0%A5%81-%E0%A4%B8%E0%A5%8D%E0%A4%B5%E0%A4%BE%E0%A4%B8%E0%A5%8D%E0%A4%A5%E0%A5%8D%E0%A4%AF-%E0%A4%A8%E0%A5%80%E0%A4%A4%E0%A4%BF-%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%AE_qjxmnl4.pdf"
+content_hash = "dc7c4995950a8b095399b240345627cefb271939518004a658e93cdd5a6b7b06"
+title = "5"
+pages = 14
+rule = "damage"
+verdict = "skip"
+reason = "policy, policy review or policy-and-programme speech: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A5%A7%E0%A5%AA.%E0%A4%B0%E0%A4%BE%E0%A4%B7%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AF%20%E0%A4%95%E0%A5%83%E0%A4%B7%E0%A4%BF%20%E0%A4%B5%E0%A4%A8%20%E0%A4%A8%E0%A5%80%E0%A4%A4%E0%A4%BF%2C%20%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%AC_olnlz4k.pdf"
+content_hash = "fc5130ef56fd746de740d222850c1b2449dc26c81eab292776f13cad3fd5ec97"
+title = "8"
+pages = 14
+rule = "damage"
+verdict = "skip"
+reason = "policy, policy review or policy-and-programme speech: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%AD%20%E0%A4%AE%E0%A4%82%E0%A4%B8%E0%A4%BF%E0%A4%B0%20%E0%A4%AE%E0%A4%B9%E0%A4%BF%E0%A4%A8%E0%A4%BE_1g4jvqp.pdf"
+content_hash = "1118c9ac71705ff7069766933321e9d7cbb6618d00cd4bbe1f450f6457075026"
+title = "11"
+pages = 14
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%A6%E0%A5%82%E0%A4%B0%E0%A4%B8%E0%A4%9E%E0%A5%8D%E0%A4%9A%E0%A4%BE%E0%A4%B0%20%E0%A4%A8%E0%A5%80%E0%A4%A4%E0%A4%BF%20%E2%80%93%20%E0%A5%A8%E0%A5%A6%E0%A5%AC%E0%A5%A6_shnuunw.pdf"
+content_hash = "ca3a3d14e38e4e70e7b08e9cac46c50b23455371f6a7453d256f02c31e1dfa86"
+title = "16"
+pages = 13
+rule = "damage"
+verdict = "skip"
+reason = "policy, policy review or policy-and-programme speech: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/CABINET-2082-BAISAKH_d1mmxdv.pdf"
+content_hash = "a0cd99ffd0680d1828779f3b65651d37fe079c1370928b5d5748da8356320d5d"
+title = "16"
+pages = 13
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%AC%20%E0%A4%9C%E0%A5%87%E0%A4%A0%20%E0%A4%AE%E0%A4%B9%E0%A4%BF%E0%A4%A8%E0%A4%BE%E0%A4%95%E0%A5%8B%20%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF%E0%A4%B9%E0%A4%B0%E0%A5%81_hfmq3fg.pdf"
+content_hash = "c3612429c5793e3658175a9d4d4c6bfd160755d513d2094b11b86442463fc561"
+title = "14"
+pages = 12
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%AC%20%E0%A4%AC%E0%A5%87%E0%A4%B6%E0%A4%BE%E0%A4%96%20%E0%A4%AE%E0%A4%B9%E0%A4%BF%E0%A4%A8%E0%A4%BE%E0%A4%95%E0%A4%BE%20%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF%E0%A4%B9%E0%A4%B0%E0%A5%81_8rr7zye.pdf"
+content_hash = "ed4868fa25e27879221a75c7fa21a3f38e8554aea87036d2a5e0b73ef34c6e12"
+title = "14"
+pages = 11
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%AC%20%E0%A4%B8%E0%A4%BE%E0%A4%B2%20%E0%A4%9A%E0%A5%88%E0%A4%A4%E0%A5%8D%E0%A4%B0%20%E0%A4%AE%E0%A4%B9%E0%A4%BF%E0%A4%A8%E0%A4%BE%E0%A4%95%E0%A5%8B%20%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF%E0%A4%B9%E0%A4%B0%E0%A5%81_chthejo.pdf"
+content_hash = "2e56ae5de871cd4e0d1f0d4afa5e7ec3ab11e9628e7ce1b46bbcb41040a8c108"
+title = "12"
+pages = 11
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%AE%20%E0%A4%9C%E0%A5%8D%E0%A4%AF%E0%A5%87%E0%A4%B7%E0%A5%8D%E0%A4%A0%20%E0%A4%AE%E0%A4%B9%E0%A4%BF%E0%A4%A8%E0%A4%BE%E0%A4%95%E0%A4%BE%20%E0%A4%AE%E0%A4%A8%E0%A5%8D%E0%A4%A4%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%B7%E0%A4%A6%E0%A4%95%E0%A4%BE%20%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF%E0%A4%B9%E0%A4%B0%E0%A5%81_tipxd4y.pdf"
+content_hash = "27771428e741851c90a35bd9f64693cf7c6bd60444a6c8f6b02217db7bb13a34"
+title = "10"
+pages = 11
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/CABINET-2080-Magh_omnfyhv.pdf"
+content_hash = "8c6e0390ed9ed01655c011ddbaf77d2ae99ce714a3460d885c150d88b5a5763f"
+title = "21"
+pages = 11
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/CABINET-2081-BHADRA_nzwdgb7.pdf"
+content_hash = "2a4747cff9f26505ac1bea1458646e94c6791b8d4f743770e6e0d9c4e20b66be"
+title = "19"
+pages = 11
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%B2%20%E0%A4%B8%E0%A4%B0%E0%A4%95%E0%A4%BE%E0%A4%B0%20%E0%A4%AE%E0%A4%A8%E0%A5%8D%E0%A4%A4%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%B7%E0%A4%A6%E0%A4%95%E0%A4%BE%20%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%AD%20%E0%A4%95%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%A4%E0%A4%BF%E0%A4%95%20%E0%A4%AE%E0%A4%B9%E0%A4%BF%E0%A4%A8%E0%A4%BE%E0%A4%95%E0%A4%BE%20%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF%E0%A4%B9%E0%A4%B0%E0%A5%81_3zxttx8.pdf"
+content_hash = "40c8610c387c3705833ed3723e57f7ecadda08b393d138d47f5e8f3be5ce627e"
+title = "11"
+pages = 10
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B0%E0%A4%BE%E0%A4%B7%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AF%20%E0%A4%9A%E0%A4%B2%E0%A4%9A%E0%A4%BF%E0%A4%A4%E0%A5%8D%E0%A4%B0%20%E0%A4%A8%E0%A5%80%E0%A4%A4%E0%A4%BF%20%2C%20%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%A7_jmkr7rd.pdf"
+content_hash = "1ee209531134d5e708961e4a6289ea3f87dce28a1e799453c915a4bcbab4867a"
+title = "11"
+pages = 10
+rule = "damage"
+verdict = "skip"
+reason = "policy, policy review or policy-and-programme speech: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B8%E0%A4%82%E0%A4%B5%E0%A4%A4%E0%A5%8D%20%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%AE%20%E0%A4%B8%E0%A4%BE%E0%A4%B2%20%E0%A4%85%E0%A4%B8%E0%A5%8B%E0%A4%9C%20%E0%A4%AE%E0%A4%B9%E0%A4%BF%E0%A4%A8%E0%A4%BE%E0%A4%95%E0%A4%BE%20%E0%A4%AE%E0%A4%A8%E0%A5%8D%E0%A4%A4%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%B7%E0%A4%A6%E0%A5%8D%E0%A4%95%E0%A4%BE%20%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF%E0%A4%B9%E0%A4%B0%E0%A5%81_nosqvzl.pdf"
+content_hash = "499e58ae69f4516fbc6274b1fc19dd0276acc5b2567d8658dac43b3dcfd7ac89"
+title = "9"
+pages = 10
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B8%E0%A4%82%E0%A4%B5%E0%A4%A4%E0%A5%8D%20%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%AE%20%E0%A4%B8%E0%A4%BE%E0%A4%B2%20%E0%A4%95%E0%A4%BE%E0%A4%A4%E0%A5%8D%E0%A4%A4%E0%A4%BF%E0%A4%95%20%E0%A4%AE%E0%A4%B9%E0%A4%BF%E0%A4%A8%E0%A4%BE%E0%A4%95%E0%A4%BE%20%E0%A4%AE%E0%A4%A8%E0%A5%8D%E0%A4%A4%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%B7%E0%A4%A6%E0%A5%8D%E0%A4%95%E0%A4%BE%20%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF%E0%A4%B9%E0%A4%B0%E0%A5%81_elldeew.pdf"
+content_hash = "4fcad8eb73dfa179d99fda8a0c330e31d6ba69e3e8feb064bfb57107be2d0070"
+title = "9"
+pages = 10
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/CABINET%202082%20ASOJ_7uide2h.pdf"
+content_hash = "0bebfc5091826fe12e31eac4d9650a1964922b75f269427637389215e0dd8716"
+title = "12"
+pages = 10
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/CABINET-2081-baishak_kv7ajao.pdf"
+content_hash = "b6904cbdab6dd688f4de4244e3ff00c50bf560b72d261441ddf68ad2acfad85e"
+title = "20"
+pages = 10
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%B2%20%E0%A4%B8%E0%A4%B0%E0%A4%95%E0%A4%BE%E0%A4%B0%2C%E0%A4%AE%E0%A4%A8%E0%A5%8D%E0%A4%A4%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%B7%E0%A4%A6%E0%A4%95%E0%A4%BE%202077%20%20%E0%A4%9A%E0%A5%88%E0%A4%A4%E0%A5%8D%E0%A4%B0%20%E0%A4%AE%E0%A4%B9%E0%A4%BF%E0%A4%A8%E0%A4%BE%E0%A4%95%E0%A4%BE%20%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF%E0%A4%B9%E0%A4%B0%E0%A5%81_nqa5ofs.pdf"
+content_hash = "b12a6370d287e5b4265b8f1d2449d3ba36743f8738434be81f4437b24b31f2cb"
+title = "10"
+pages = 9
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/2076%20%E0%A4%AB%E0%A4%BE%E0%A4%97%E0%A5%81%E0%A4%A8%20%E0%A4%95%E0%A5%8D%E0%A4%AF%E0%A4%BE%E0%A4%AC%E0%A4%BF%E0%A4%A8%E0%A5%87%E0%A4%9F%20%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF_oglh8c9.pdf"
+content_hash = "66195990f81601260199ef2e58fc3dea2ce8067d16da38f0fe0078f444359c1f"
+title = "12"
+pages = 9
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/Cabinet-%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A6-%E0%A4%95%E0%A4%BE%E0%A4%A4%E0%A5%8D%E0%A4%A4%E0%A4%BF%E0%A4%95-2080_vhzkczf.pdf"
+content_hash = "b8ba44b20a06282e14cdb34372894a200a8b8ffc8313a7a9c2380f92e2518a78"
+title = "22"
+pages = 9
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/Cabinet-2081-jestha_w96pxj4.pdf"
+content_hash = "b2d8f04b021c3c6633ee80a4f2872ecc4fb814dfb2dc5aade095a5fac5dc49fe"
+title = "20"
+pages = 9
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%A8%E0%A5%87%E0%A4%AA%E0%A4%BE%E0%A4%B2%20%E0%A4%B8%E0%A4%B0%E0%A4%95%E0%A4%BE%E0%A4%B0%2C%E0%A4%AE%E0%A4%A8%E0%A5%8D%E0%A4%A4%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%B7%E0%A4%A6%E0%A4%95%E0%A4%BE%20%E0%A4%AB%E0%A4%BE%E0%A4%B2%E0%A5%8D%E0%A4%97%E0%A5%81%E0%A4%A3%20%E0%A4%AE%E0%A4%B9%E0%A4%BF%E0%A4%A8%E0%A4%BE%E0%A4%95%E0%A4%BE%20%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF%E0%A4%B9%E0%A4%B0%E0%A5%81_kfe7cgn.pdf"
+content_hash = "799464d08bcb108cac6311975ef186131dad1ea310a0754f33c925f43521931e"
+title = "10"
+pages = 8
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B0%E0%A4%BE%E0%A4%B7%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AF%20%E0%A4%AC%E0%A5%80%E0%A4%AE%E0%A4%BE%20%E0%A4%A8%E0%A5%80%E0%A4%A4%E0%A4%BF%2C%20%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A6_ofac6s4.pdf"
+content_hash = "5370bea5a6f497f0f2f9b5e35e73b0a07a770b7fa9c1617d94a0dc9bf6bc7193"
+title = "4"
+pages = 8
+rule = "damage"
+verdict = "skip"
+reason = "policy, policy review or policy-and-programme speech: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/BHADRA-CABINET-2080_cuadbeu.pdf"
+content_hash = "d9c1f3e51b884593142f121ce1af984fcc5928751dacc361bb55c6f20d583288"
+title = "23"
+pages = 8
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/Cabinet-decision-Poush-2081_fz20yg9.pdf"
+content_hash = "397250c083db9b487f26fa4781cfda02a86e18cca734eda9097b312681e8c79f"
+title = "17"
+pages = 8
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A5%A8%E0%A5%A6%E0%A5%AE%E0%A5%A7-%E0%A4%85%E0%A4%B8%E0%A5%8B%E0%A4%9C-%E0%A4%AE%E0%A4%B9%E0%A4%BF%E0%A4%A8%E0%A4%BE%E0%A4%95%E0%A5%8B-%E0%A4%AE%E0%A4%A8%E0%A5%8D%E0%A4%A4%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%B7%E0%A4%A6%E0%A5%8D-%E0%A4%AC%E0%A5%88%E0%A4%A0%E0%A4%95%E0%A4%95%E0%A5%8B-%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF_urottng.pdf"
+content_hash = "d3f690867cc46ef2f6ba2e7145b14a1f5ec05f8a1b24b46df04f047c6a6aa11d"
+title = "18"
+pages = 7
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/2080-Poush_3miamqo.pdf"
+content_hash = "fe201b692c40fe38b9e32ed84ebc6d4576b684fab6d99cb676b93a4060c65dcb"
+title = "21"
+pages = 7
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/CABINET-2081-Kartik_v5aw2g6.pdf"
+content_hash = "8a15b2186a241662158c7a83c333b9b481584ae87310cf094f23d0986ea823a3"
+title = "18"
+pages = 7
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/Cabinet-CHAITRA-2081_oldfjpa.pdf"
+content_hash = "0010a788e61450b9407196c33a79d495f521bd99403d4bd2150a05f37eb3d582"
+title = "16"
+pages = 7
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/Cabinet-MAGH-2081_oysiura.pdf"
+content_hash = "67ad0030c6ccdd05c7fd3ed562604cd939da9d9a9621a123cf81b7d5d3a8bd30"
+title = "17"
+pages = 7
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/Mangsir-CABINET-2080_zdvhlxk.pdf"
+content_hash = "3c95151015bea3e0c2b33560eb6d718119cd514a09f59ca8bcc18995e509a5a2"
+title = "22"
+pages = 7
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/Ashoj-Cabinet-2080_p424fgn.pdf"
+content_hash = "52035b1bc4a535a4d088641fd5242cf8d5512886ff47b7683b3f95530676fdbd"
+title = "22"
+pages = 6
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/JESTHA-CABINET-2082_lowfrdc.pdf"
+content_hash = "81dcd65bdf710f9919fc7dca705075ef728ca63074a7fdda2bb468d5d34a585c"
+title = "15"
+pages = 6
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A4%B8%E0%A4%82%E0%A4%B5%E0%A4%A4%E0%A5%8D%20%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%AF%20%E0%A4%B8%E0%A4%BE%E0%A4%B2%20%E0%A4%AC%E0%A5%88%E0%A4%B6%E0%A4%BE%E0%A4%96%20%E0%A4%AE%E0%A4%B9%E0%A4%BF%E0%A4%A8%E0%A4%BE%E0%A4%95%E0%A5%8B%20%E0%A4%AE%E0%A4%A8%E0%A5%8D%E0%A4%A4%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%B7%E0%A4%A6%E0%A5%8D%E0%A4%95%E0%A4%BE%20%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF%E0%A4%B9%E0%A4%B0%E0%A5%81_kcvez1g.pdf"
+content_hash = "cfcbee4fa07aabe94cd8ce51777f36b5b14ce12b64bca8e81475b76fd1a76bbf"
+title = "8"
+pages = 5
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/CABINET%202082%20Magh_97ulkfm.pdf"
+content_hash = "1983e574f5f25220c09ec7efcf404bccb6a88c8ad473646bcc03fea8d509f778"
+title = "10"
+pages = 5
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%A9%20%E0%A4%95%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%A4%E0%A4%BF%E0%A4%95%20%E0%A5%A8%E0%A5%AA%20%E0%A4%A6%E0%A5%87%E0%A4%96%E0%A4%BF%20%E0%A4%AA%E0%A5%81%E0%A4%B7%20%E0%A5%A7%E0%A5%A9%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AE%E0%A4%95%E0%A5%8B%20%E0%A4%AE.%E0%A4%AA.%E0%A4%B8.%20%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF%E0%A4%B9%E0%A4%B0%E0%A5%81%20(%E0%A4%B5%E0%A4%BF%E0%A4%A7%E0%A5%87%E0%A4%AF%E0%A4%95%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF)_bn2lqt3.pdf"
+content_hash = "130ce5f28fcd3ea1f3e7a4b1df7927fb28aa7a2ceac7adf9689ea75199ace4c4"
+title = "2"
+pages = 4
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/CABINET%202082%20KARTIK_kvl6cyv.pdf"
+content_hash = "3bb528ccb4a7f82a58734cb2816daec29b76534b2b28e309b8356350818d1719"
+title = "12"
+pages = 4
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%A6%2C%20%E0%A4%9C%E0%A5%87%E0%A4%B7%E0%A5%8D%E0%A4%A0%20%E0%A5%A7%E0%A5%A9%2C%20%E0%A4%85%E0%A4%B8%E0%A4%BE%E0%A4%B0%20%E0%A5%A9%E0%A5%A6%20%E0%A4%B0%20%E0%A4%B6%E0%A5%8D%E0%A4%B0%E0%A4%BE%E0%A4%B5%E0%A4%A3%20%E0%A5%A8%E0%A5%A7%20%E0%A4%97%E0%A4%A4%E0%A5%87%E0%A4%95%E0%A5%8B%20%E0%A4%AE%E0%A4%A8%E0%A5%8D%E0%A4%A4%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%B7%E0%A4%A6%E0%A5%8D%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF%E0%A4%95%E0%A5%8B%20%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF%E0%A4%B9%E0%A4%B0%E0%A5%81%20(%E0%A4%B0%E0%A4%BE%E0%A4%9C%E0%A4%A8%E0%A5%88%E0%A4%A4%E0%A4%BF%E0%A4%95%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF)_zgkopar.pdf"
+content_hash = "61f02c6a97500a74e3e09e00a7bc448a923662009ee72b820d58a617aee4443c"
+title = "9"
+pages = 2
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%A6%2C%20%E0%A4%9C%E0%A5%87%E0%A4%B7%E0%A5%8D%E0%A4%A0%20%E0%A5%A7%E0%A5%AC%20%E0%A4%A6%E0%A5%87%E0%A4%96%E0%A4%BF%20%E0%A4%85%E0%A4%B8%E0%A5%8B%E0%A4%9C%20%E0%A5%A8%E0%A5%A6%20%E0%A4%97%E0%A4%A4%E0%A5%87%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AE%E0%A4%95%E0%A5%8B%20%E0%A4%AE%E0%A4%A8%E0%A5%8D%E0%A4%A4%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%B7%E0%A4%A6%E0%A5%8D%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF%E0%A4%95%E0%A5%8B%20%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF%E0%A4%B9%E0%A4%B0%E0%A5%81%20(%E0%A4%B5%E0%A4%BF%E0%A4%A7%E0%A4%AF%E0%A5%87%E0%A4%95%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF)_rkw8jxy.pdf"
+content_hash = "5e6e962f581132cff20a6376548fa40e9461ba2bacca7e78cc2245fa484184ff"
+title = "9"
+pages = 2
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%A6%2C%20%E0%A4%AC%E0%A5%88%E0%A4%B6%E0%A4%BE%E0%A4%96%20%E0%A5%AA%20%E0%A4%B0%20%E0%A5%A7%E0%A5%A9%20%E0%A4%97%E0%A4%A4%E0%A5%87%E0%A4%95%E0%A5%8B%20%E0%A4%AE%E0%A4%A8%E0%A5%8D%E0%A4%A4%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%B7%E0%A4%A6%E0%A5%8D%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF%E0%A4%95%E0%A5%8B%20%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF%E0%A4%B9%E0%A4%B0%E0%A5%81%20(%E0%A4%B5%E0%A4%BF%E0%A4%A7%E0%A4%AF%E0%A5%87%E0%A4%95%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF)_d9q20t6.pdf"
+content_hash = "8af0060d2fc9e0f57be1b37e74ad22027ab4c61f7a7622eec734862017ba965f"
+title = "10"
+pages = 2
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%A9%2C%20%E0%A4%95%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%A4%E0%A4%BF%E0%A4%95%20%E0%A4%A6%E0%A5%87%E0%A4%96%E0%A4%BF%20%E0%A4%AE%E0%A4%BE%E0%A4%98%20%E0%A4%AE%E0%A4%B8%E0%A4%BE%E0%A4%A8%E0%A5%8D%E0%A4%A4%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AE%E0%A4%95%E0%A5%8B%20%E0%A4%AE.%E0%A4%AA.%E0%A4%B8.%20%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF%E0%A4%B9%E0%A4%B0%E0%A5%81_uppoqqr.pdf"
+content_hash = "73b5ce5df3882b4c8069cc1aa2d7ac21b6398772c0321f5e852282f4c9faf8f5"
+title = "मन्त्रिपरिषद् समितिका निर्णयहरु"
+pages = 2
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%A9%2C%20%E0%A4%AE%E0%A4%82%E0%A4%B8%E0%A4%BF%E0%A4%B0%20%E0%A4%A6%E0%A5%87%E0%A4%96%E0%A4%BF%20%E0%A4%AB%E0%A4%BE%E0%A4%97%E0%A5%81%E0%A4%A3%20%E0%A4%AE%E0%A4%B8%E0%A4%BE%E0%A4%A8%E0%A5%8D%E0%A4%A4%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AE%E0%A4%95%E0%A5%8B%20%20%E0%A4%AE%E0%A4%A8%E0%A5%8D%E0%A4%A4%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%B7%E0%A4%A6%E0%A5%8D%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF%E0%A4%95%E0%A5%8B%20%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF%E0%A4%B9%E0%A4%B0%E0%A5%81_bbn8kvx.pdf"
+content_hash = "2fa83243b694418300a14cea8932bc43e10e6db15e57b9784addbeff6f700599"
+title = "2"
+pages = 2
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%A6%2C%20%E0%A4%95%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%A4%E0%A4%BF%E0%A4%95%20%E0%A5%A8%E0%A5%AC%20%E0%A4%A6%E0%A5%87%E0%A4%96%E0%A4%BF%20%E0%A4%AA%E0%A5%81%E0%A4%B8%20%E0%A5%A8%E0%A5%AF%20%E0%A4%97%E0%A4%A4%E0%A5%87%E0%A4%95%E0%A5%8B%20%E0%A4%AE%E0%A4%A8%E0%A5%8D%E0%A4%A4%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%B7%E0%A4%A6%E0%A5%8D%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF%E0%A4%95%E0%A5%8B%20%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF%E0%A4%B9%E0%A4%B0%E0%A5%81%20(%E0%A4%B5%E0%A4%BF%E0%A4%A7%E0%A4%AF%E0%A5%87%E0%A4%95%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF)_z95bk3k.pdf"
+content_hash = "70aff9788a6327d74115d87fbf08b0e5f0d0b391759f55b984f81f673007e2df"
+title = "8"
+pages = 1
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%A6%2C%20%E0%A4%95%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%A4%E0%A4%BF%E0%A4%95%20%E0%A5%AC%20%E0%A4%A6%E0%A5%87%E0%A4%96%E0%A4%BF%20%E0%A4%9A%E0%A5%88%E0%A4%A4%E0%A5%8D%E0%A4%B0%20%E0%A5%A7%E0%A5%AF%20%E0%A4%97%E0%A4%A4%E0%A5%87%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AE%E0%A4%95%E0%A5%8B%20%20%E0%A4%AE%E0%A4%A8%E0%A5%8D%E0%A4%A4%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%B7%E0%A4%A6%E0%A5%8D%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF%E0%A4%95%E0%A5%8B%20%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF%E0%A4%B9%E0%A4%B0%E0%A5%81_nmyuqpo.pdf"
+content_hash = "bf8d5aa12ca596ad660f1f5d49966c400889a34cd5ebeddba92724abe1d1be50"
+title = "8"
+pages = 1
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%A6%2C%20%E0%A4%9A%E0%A5%88%E0%A4%A4%E0%A5%8D%E0%A4%B0%20%E0%A5%AD%20%E0%A4%97%E0%A4%A4%E0%A5%87%E0%A4%95%E0%A5%8B%20%E0%A4%AE.%E0%A4%AA.%E0%A4%B8.%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF%E0%A4%B9%E0%A4%B0%E0%A5%81%20(%E0%A4%B8%E0%A4%BE%E0%A4%AE%E0%A4%BE%E0%A4%9C%E0%A4%BF%E0%A4%95%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF)_qd2k2q7.pdf"
+content_hash = "90d9b98f5e4ba3c66b4dee188b8974323bdeaafbdc5c6f97705cdde8cc4c2ab9"
+title = "8"
+pages = 1
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%A6%2C%20%E0%A4%9C%E0%A5%87%E0%A4%B7%E0%A5%8D%E0%A4%A0%20%E0%A5%A7%20%E0%A4%97%E0%A4%A4%E0%A5%87%E0%A4%95%E0%A5%8B%20%E0%A4%AE%E0%A4%A8%E0%A5%8D%E0%A4%A4%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%B7%E0%A4%A6%E0%A5%8D%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF%E0%A4%95%E0%A5%8B%20%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF%E0%A4%B9%E0%A4%B0%E0%A5%81%20(%E0%A4%B5%E0%A4%BF%E0%A4%A7%E0%A4%AF%E0%A5%87%E0%A4%95%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF)_udpzl1e.pdf"
+content_hash = "420bc87a9104e86e0e5d19940beb5843083e42c5f6d1ed52e739f555e5833ec5"
+title = "9"
+pages = 1
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%A6%2C%20%E0%A4%9C%E0%A5%87%E0%A4%B7%E0%A5%8D%E0%A4%A0%20%E0%A5%A7%20%E0%A4%97%E0%A4%A4%E0%A5%87%E0%A4%95%E0%A5%8B%20%E0%A4%AE%E0%A4%A8%E0%A5%8D%E0%A4%A4%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%B7%E0%A4%A6%E0%A5%8D%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF%E0%A4%95%E0%A5%8B%20%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF%E0%A4%B9%E0%A4%B0%E0%A5%81(%E0%A4%86%E0%A4%B0%E0%A5%8D%E0%A4%A5%E0%A4%BF%E0%A4%95%20%E0%A4%A4%E0%A4%A5%E0%A4%BE%20%E0%A4%AA%E0%A5%82%E0%A4%B0%E0%A5%8D%E0%A4%B5%E0%A4%BE%E0%A4%A7%E0%A4%BE%E0%A4%B0%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF)_sglcrbs.pdf"
+content_hash = "0ca4520e3d2d00dda6761fb8f5947032a0fdda23b66ae64ff5a5c2be4afe2b37"
+title = "9"
+pages = 1
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%A6%2C%20%E0%A4%9C%E0%A5%87%E0%A4%B7%E0%A5%8D%E0%A4%A0%20%E0%A5%A7%E0%A5%AA%20%E0%A4%A6%E0%A5%87%E0%A4%96%E0%A4%BF%20%E0%A4%85%E0%A4%B8%E0%A5%8B%E0%A4%9C%20%E0%A5%A8%E0%A5%A9%20%E0%A4%97%E0%A4%A4%E0%A5%87%E0%A4%95%E0%A5%8B%20%E0%A4%AE.%E0%A4%AA.%E0%A4%B8.%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF%E0%A4%B9%E0%A4%B0%E0%A5%81%20(%E0%A4%B8%E0%A4%BE%E0%A4%AE%E0%A4%BE%E0%A4%9C%E0%A4%BF%E0%A4%95%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF)_ddabibs.pdf"
+content_hash = "84b96f8dc09dba104b59339ed03369a9c49c9a4a240ab33d0a9936459af183a6"
+title = "9"
+pages = 1
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%A6%2C%20%E0%A4%B5%E0%A5%88%E0%A4%B6%E0%A4%BE%E0%A4%96%20%E0%A5%A9%20%E0%A4%97%E0%A4%A4%E0%A5%87%E0%A4%95%E0%A5%8B%20%20%20%E0%A4%AE%E0%A4%A8%E0%A5%8D%E0%A4%A4%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%B7%E0%A4%A6%E0%A5%8D%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF%E0%A4%95%E0%A5%8B%20%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF%E0%A4%B9%E0%A4%B0%E0%A5%81(%E0%A4%86%E0%A4%B0%E0%A5%8D%E0%A4%A5%E0%A4%BF%E0%A4%95%20%E0%A4%A4%E0%A4%A5%E0%A4%BE%20%E0%A4%AA%E0%A5%82%E0%A4%B0%E0%A5%8D%E0%A4%B5%E0%A4%BE%E0%A4%A7%E0%A4%BE%E0%A4%B0%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF)_hoqq7xn.pdf"
+content_hash = "3b7b9fcc53e692f5b7ba0feeb850062bb0cee4176588fab3143ba090c6c59fe7"
+title = "10"
+pages = 1
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%A7%20%E0%A4%AC%E0%A5%88%E0%A4%B6%E0%A4%BE%E0%A4%96%20%E0%A5%AB%20%E0%A4%A6%E0%A5%87%E0%A4%96%E0%A4%BF%20%E0%A4%85%E0%A4%B8%E0%A4%BE%E0%A4%B0%20%E0%A5%AB%20%E0%A4%97%E0%A4%A4%E0%A5%87%E0%A4%95%E0%A5%8B%20%20%E0%A4%AE%E0%A4%A8%E0%A5%8D%E0%A4%A4%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%B7%E0%A4%A6%E0%A5%8D%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF%E0%A4%95%E0%A5%8B%20%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF%E0%A4%B9%E0%A4%B0%E0%A5%81%20(%E0%A4%B5%E0%A4%BF%E0%A4%A7%E0%A4%AF%E0%A5%87%E0%A4%95%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF)_sxthd4m.pdf"
+content_hash = "8b968fbfb3425e1cce2e9c86e2d2f44b2347e4c69ca1ab7c788a10da368e6323"
+title = "8"
+pages = 1
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%A7%2C%20%E0%A4%9A%E0%A5%88%E0%A4%A4%E0%A5%8D%E0%A4%B0%20%E0%A5%A8%E0%A5%AA%20%E0%A4%B0%20%E0%A5%A8%E0%A5%AB%20%E0%A4%97%E0%A4%A4%E0%A5%87%E0%A4%95%E0%A5%8B%20%E0%A4%AE%E0%A4%A8%E0%A5%8D%E0%A4%A4%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%B7%E0%A4%A6%E0%A5%8D%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF%E0%A4%95%E0%A5%8B%20%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF%E0%A4%B9%E0%A4%B0%E0%A5%81%20(%E0%A4%B5%E0%A4%BF%E0%A4%A7%E0%A4%AF%E0%A5%87%E0%A4%95%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF)_itob9z9.pdf"
+content_hash = "bd6413c7ab47e099490ad0ce6ccf04f184a998df8d4df7bac0c778676d4f3713"
+title = "5"
+pages = 1
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%A7%2C%20%E0%A4%9A%E0%A5%88%E0%A4%A4%E0%A5%8D%E0%A4%B0%20%E0%A5%A8%E0%A5%AF%20%E0%A4%97%E0%A4%A4%E0%A5%87%E0%A4%95%E0%A5%8B%20%20%20%E0%A4%AE%E0%A4%A8%E0%A5%8D%E0%A4%A4%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%B7%E0%A4%A6%E0%A5%8D%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF%E0%A4%95%E0%A5%8B%20%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF%E0%A4%B9%E0%A4%B0%E0%A5%81(%E0%A4%86%E0%A4%B0%E0%A5%8D%E0%A4%A5%E0%A4%BF%E0%A4%95%20%E0%A4%A4%E0%A4%A5%E0%A4%BE%20%E0%A4%AA%E0%A5%82%E0%A4%B0%E0%A5%8D%E0%A4%B5%E0%A4%BE%E0%A4%A7%E0%A4%BE%E0%A4%B0%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF)_xbwa5mc.pdf"
+content_hash = "f9785bea88dde14e0e8a00f0e9d196e2d0ad547773c5410c74ee4c81853f2a48"
+title = "5"
+pages = 1
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%A7%2C%20%E0%A4%9C%E0%A5%87%E0%A4%B7%E0%A5%8D%E0%A4%A0%20%E0%A5%A8%E0%A5%A9%20%E0%A4%97%E0%A4%A4%E0%A5%87%E0%A4%95%E0%A5%8B%20%E0%A4%AE.%E0%A4%AA.%E0%A4%B8.%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF%E0%A4%B9%E0%A4%B0%E0%A5%81%20(%E0%A4%B8%E0%A4%BE%E0%A4%AE%E0%A4%BE%E0%A4%9C%E0%A4%BF%E0%A4%95%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF)_w3kxlki.pdf"
+content_hash = "90e2525853353b770a48761d05766604f61511726c3d72598eb84315119545ae"
+title = "8"
+pages = 1
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%A7%2C%20%E0%A4%9C%E0%A5%87%E0%A4%B7%E0%A5%8D%E0%A4%A0%20%E0%A5%AD%20%E0%A4%97%E0%A4%A4%E0%A5%87%20%E0%A4%A6%E0%A5%87%E0%A4%96%E0%A4%BF%20%E0%A4%85%E0%A4%B8%E0%A4%BE%E0%A4%B0%20%E0%A5%A7%E0%A5%A8%20%E0%A4%97%E0%A4%A4%E0%A5%87%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AE%E0%A4%95%E0%A5%8B%20%20%E0%A4%AE%E0%A4%A8%E0%A5%8D%E0%A4%A4%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%B7%E0%A4%A6%E0%A5%8D%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF%E0%A4%95%E0%A5%8B%20%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF%E0%A4%B9%E0%A4%B0%E0%A5%81_dwq1erg.pdf"
+content_hash = "47bc0294de00162d62c857a5df597d27071affed4c5914e1cf9c4dd535736db4"
+title = "7"
+pages = 1
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%A7%2C%20%E0%A4%AB%E0%A4%BE%E0%A4%97%E0%A5%81%E0%A4%A3%20%E0%A5%A8%E0%A5%AE%20%E0%A4%A6%E0%A5%87%E0%A4%96%E0%A4%BF%20%E0%A4%9A%E0%A5%88%E0%A4%A4%E0%A5%8D%E0%A4%B0%20%E0%A5%A7%E0%A5%AC%20%E0%A4%97%E0%A4%A4%E0%A5%87%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AE%E0%A4%95%E0%A5%8B%20%E0%A4%AE.%E0%A4%AA.%E0%A4%B8.%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF%E0%A4%B9%E0%A4%B0%E0%A5%81%20(%E0%A4%B8%E0%A4%BE%E0%A4%AE%E0%A4%BE%E0%A4%9C%E0%A4%BF%E0%A4%95%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF)_62wasli.pdf"
+content_hash = "f625c16da372c5b05f219318c7e4637484078103be2d3a1ec6d6f06d56f14fe5"
+title = "5"
+pages = 1
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%A7%2C%20%E0%A4%AD%E0%A4%BE%E0%A4%A6%E0%A5%8D%E0%A4%B0%20%E0%A5%A9%E0%A5%A6%20%E0%A4%A6%E0%A5%87%E0%A4%96%E0%A4%BF%20%E0%A4%AA%E0%A5%8C%E0%A4%B7%20%E0%A5%A8%E0%A5%A8%20%E0%A4%97%E0%A4%A4%E0%A5%87%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AE%E0%A4%95%E0%A5%8B%20%E0%A4%AE.%E0%A4%AA.%E0%A4%B8.%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF%E0%A4%B9%E0%A4%B0%E0%A5%81%20(%E0%A4%B8%E0%A4%BE%E0%A4%AE%E0%A4%BE%E0%A4%9C%E0%A4%BF%E0%A4%95%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF)_yygehur.pdf"
+content_hash = "90040a139f03413fd04287f15e58962d04801052ebf612c1fcddd66eee56aa11"
+title = "6"
+pages = 1
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%A7%2C%20%E0%A4%B6%E0%A5%8D%E0%A4%B0%E0%A4%BE%E0%A4%B5%E0%A4%A3%20%E0%A5%A8%E0%A5%A9%20%E0%A4%97%E0%A4%A4%E0%A5%87%E0%A4%95%E0%A5%8B%20%E0%A4%AE.%E0%A4%AA.%E0%A4%B8.%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF%E0%A4%B9%E0%A4%B0%E0%A5%81%20(%E0%A4%B8%E0%A4%BE%E0%A4%AE%E0%A4%BE%E0%A4%9C%E0%A4%BF%E0%A4%95%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF)_oyqfyly.pdf"
+content_hash = "ef845122df5233fc57ff953f8c8615d5ebdd90f6eadcfb5bcc74d06b5a127618"
+title = "7"
+pages = 1
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%A7%2C%20%E0%A4%B6%E0%A5%8D%E0%A4%B0%E0%A4%BE%E0%A4%B5%E0%A4%A3%20%E0%A5%AA%20%E0%A4%B0%20%E0%A5%A7%E0%A5%A7%E0%A4%97%E0%A4%A4%E0%A5%87%20%E0%A4%B8%E0%A4%AE%E0%A5%8D%E0%A4%AE%E0%A4%95%E0%A5%8B%20%20%E0%A4%AE%E0%A4%A8%E0%A5%8D%E0%A4%A4%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%B7%E0%A4%A6%E0%A5%8D%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF%E0%A4%95%E0%A5%8B%20%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF%E0%A4%B9%E0%A4%B0%E0%A5%81(%E0%A4%86%E0%A4%B0%E0%A5%8D%E0%A4%A5%E0%A4%BF%E0%A4%95%20%E0%A4%A4%E0%A4%A5%E0%A4%BE%20%E0%A4%AA%E0%A5%82%E0%A4%B0%E0%A5%8D%E0%A4%B5%E0%A4%BE%E0%A4%A7%E0%A4%BE%E0%A4%B0%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF)_jp3orvb.pdf"
+content_hash = "f8b71421a0228696c010fe5237699c1fcfdab40f0f84052a96937e73a5c5afb9"
+title = "4"
+pages = 1
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%A7%2C%20%E0%A4%B6%E0%A5%8D%E0%A4%B0%E0%A4%BE%E0%A4%B5%E0%A4%A3%20%E0%A5%AB%20%E0%A4%97%E0%A4%A4%E0%A5%87%E0%A4%95%E0%A5%8B%20%E0%A4%AE%E0%A4%A8%E0%A5%8D%E0%A4%A4%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A4%B0%E0%A4%BF%E0%A4%B7%E0%A4%A6%E0%A5%8D%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF%E0%A4%95%E0%A5%8B%20%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF%E0%A4%B9%E0%A4%B0%E0%A5%81%20(%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%B6%E0%A4%BE%E0%A4%B8%E0%A4%A8%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF)_ypqbjef.pdf"
+content_hash = "9bd30b2e17cef1d7def5d7b136d2f1a4e49b03f5f72a117796e1e41a2c0f3a17"
+title = "7"
+pages = 1
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/%E0%A5%A8%E0%A5%A6%E0%A5%AD%E0%A5%A8%2C%20%E0%A4%AE%E0%A4%BE%E0%A4%98%20%E0%A5%A8%E0%A5%A6%20%E0%A4%B0%20%E0%A5%A8%E0%A5%AD%20%E0%A4%97%E0%A4%A4%E0%A5%87%E0%A4%95%E0%A5%8B%20%E0%A4%AE.%E0%A4%AA.%E0%A4%B8.%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF%E0%A4%B9%E0%A4%B0%E0%A5%81%20(%E0%A4%B8%E0%A4%BE%E0%A4%AE%E0%A4%BE%E0%A4%9C%E0%A4%BF%E0%A4%95%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF)_cn1qt5y.pdf"
+content_hash = "d0216286ca8f108f4c63f87f93cdf98f6efe885e7093195cbb3cd25c97a42230"
+title = "3"
+pages = 1
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://giwmscdnone.gov.np/media/pdf_upload/2073-6-11%20%E0%A4%97%E0%A4%A4%E0%A5%87%E0%A4%95%E0%A5%8B%20%E0%A4%AE.%E0%A4%AA.%E0%A4%B8.%E0%A4%A8%E0%A4%BF%E0%A4%B0%E0%A5%8D%E0%A4%A3%E0%A4%AF%E0%A4%B9%E0%A4%B0%E0%A5%81%20(%E0%A4%B8%E0%A4%BE%E0%A4%AE%E0%A4%BE%E0%A4%9C%E0%A4%BF%E0%A4%95%20%E0%A4%B8%E0%A4%AE%E0%A4%BF%E0%A4%A4%E0%A4%BF)_bsgrblj.pdf"
+content_hash = "6c59e6a858763563375a4233f246dafe0556025d12a45aa7a674ee54925f25f1"
+title = "2"
+pages = 1
+rule = "damage"
+verdict = "skip"
+reason = "cabinet or cabinet-committee decisions: not service information"
+
+[[document]]
+url = "https://ssf.gov.np/images/page_content/16616733905745_ssf-organogram.pdf"
+content_hash = "6d7a3d7c18465e3519395a818213e26bdf632a983a4317d7307e8139787625e9"
+title = "कोषको संगठनात्मक संरचना"
+pages = 2
+rule = "damage"
+verdict = "skip"
+reason = "internal or official-facing (guidelines, org chart, procurement list, code of conduct, committee criteria)"
