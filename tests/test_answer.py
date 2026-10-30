@@ -653,3 +653,31 @@ def test_prompt_does_not_leak_scores_or_urls():
 def test_placeholder_text_inside_a_question_is_not_expanded():
     p = build_prompt("{{SOURCES}}", HITS, "en")
     assert p.count("[Source 1]") == 1
+
+
+# ---------------------------------------------------------------- prompt versions (017k-1)
+
+
+def test_v1_prompt_is_unchanged_by_version_selection():
+    # Render the v1 file by hand the same way the old code did and compare byte for byte.
+    hits = [make_hit(7, "पहिलो पाठ")]
+    default = build_prompt("कति शुल्क लाग्छ?", hits, "ne")
+    assert default == build_prompt("कति शुल्क लाग्छ?", hits, "ne", "answer_v1")
+    assert "Do not number your claims or steps" in default and "5a." not in default
+    raw = (Path(answer_mod.__file__).parent / "prompts" / "answer_v1.md").read_text(encoding="utf-8")
+    assert "Put steps in separate claims in order, without numbering them." in raw
+
+
+@pytest.mark.parametrize("lang", ["ne", "rn", "en"])
+def test_v2_prompt_renders_with_all_placeholders_filled(lang):
+    p = build_prompt("कति शुल्क लाग्छ?", [make_hit(7, "पहिलो पाठ")], lang, "answer_v2")
+    assert "5a. One claim states one fact." in p
+    assert "# Number format example" in p and "क सेवा ३ दिन रु. १००/-" in p
+    assert "{{" not in p and "पहिलो पाठ" in p
+
+
+def test_unknown_prompt_version_is_rejected():
+    with pytest.raises(ValueError):
+        build_prompt("q", [make_hit(1, "x")], "ne", "answer_v9")
+    with pytest.raises(ValueError):
+        build_prompt("q", [make_hit(1, "x")], "ne", "../answer_v1")

@@ -338,7 +338,7 @@ def test_hits_list_is_the_same_object_everywhere(cache, monkeypatch):
     h = hits()
     seen = []
     real = ask.build_prompt
-    monkeypatch.setattr(ask, "build_prompt", lambda q, hs, lang: (seen.append(hs), real(q, hs, lang))[1])
+    monkeypatch.setattr(ask, "build_prompt", lambda q, hs, lang, *a: (seen.append(hs), real(q, hs, lang, *a))[1])
     res = answer_question(QUESTION, hits=h, provider=FakeProvider(answer_json()), cache=cache)
     # `is`, not ==: equality would still pass if something rebuilt the list in another order.
     assert res.hits is h
@@ -519,3 +519,34 @@ def test_answered_row_records_mode_and_k(tmp_path, monkeypatch, cache):
                      provider=FakeProvider(answer_json()), cache=cache)
     rec = json.loads(out.read_text(encoding="utf-8").splitlines()[0])
     assert rec["status"] == "answered" and rec["mode"] == "vector" and rec["k"] == 5
+
+
+# ---------------------------------------------------------------- prompt version selection (017k-1)
+
+
+def test_run_answers_records_the_chosen_prompt_version(tmp_path, monkeypatch):
+    qfile, out = tmp_path / "q.jsonl", tmp_path / "out.jsonl"
+    write_questions(qfile, ids=("q01",))
+    monkeypatch.setattr(run_answers, "retrieve", lambda *a, **k: hits())
+    c = AnswerCache(tmp_path / "v2.sqlite", prompt_version="answer_v2")
+    try:
+        code = run_answers.main(["--questions", str(qfile), "--out", str(out),
+                                 "--prompt-version", "answer_v2"],
+                                provider=FakeProvider(answer_json()), cache=c)
+    finally:
+        c.close()
+    assert code == 0
+    rec = json.loads(out.read_text(encoding="utf-8").splitlines()[0])
+    assert rec["prompt_version"] == "answer_v2" and rec["status"] == "answered"
+
+
+def test_cache_keys_differ_between_prompt_versions():
+    h = hits()
+    assert (cache_key(QUESTION, QueryLanguage.NE, "answer_v1", h)
+            != cache_key(QUESTION, QueryLanguage.NE, "answer_v2", h))
+
+
+def test_cache_built_for_another_version_is_refused(cache):
+    with pytest.raises(ValueError):
+        answer_question(QUESTION, hits=hits(), provider=FakeProvider(answer_json()),
+                        cache=cache, prompt_version="answer_v2")

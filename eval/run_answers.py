@@ -21,7 +21,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from rag.answer import PROMPT_VERSION, build_prompt
+from rag.answer import PROMPT_VERSION, PROMPT_VERSIONS, build_prompt
 from rag.answer_cache import AnswerCache
 from rag.ask import MODES, answer_question, cited_sources, normalise_question, retrieve, source_dict
 from rag.language import classify_query_language
@@ -41,13 +41,13 @@ def load_questions(path: Path) -> list[dict]:
     return rows
 
 
-def _base_record(q: dict, mode: str, k: int) -> dict:
+def _base_record(q: dict, mode: str, k: int, prompt_version: str = PROMPT_VERSION) -> dict:
     return {
         "id": q["id"],
         "question": q["question"],
         "labelled_lang": q["lang"],
         "expect": q["expect"],
-        "prompt_version": PROMPT_VERSION,
+        "prompt_version": prompt_version,  # the version actually used, not the module default
         "mode": mode,
         "k": k,
     }
@@ -78,23 +78,24 @@ class ThrottledProvider:
         return self._provider.generate(prompt)
 
 
-def skipped_record(q: dict, mode: str, k: int) -> dict:
-    rec = _base_record(q, mode, k)
+def skipped_record(q: dict, mode: str, k: int, prompt_version: str = PROMPT_VERSION) -> dict:
+    rec = _base_record(q, mode, k, prompt_version)
     rec.update(classified_lang=None, status="skipped", from_cache=False, n_claims=0,
                problem_codes=[], problem_details=[], reason="batch stopped after repeated quota exhaustion", model="",
                latency_ms=None, claims=[], sources=[])
     return rec
 
 
-def run_one(q: dict, *, k: int, mode: str, target: str, provider, cache) -> dict:
+def run_one(q: dict, *, k: int, mode: str, target: str, provider, cache,
+            prompt_version: str = PROMPT_VERSION) -> dict:
     """Run one question and return its report record. A raise is recorded as the exception TYPE
     only: the message of an SDK error can echo the request (the question and the retrieved
     chunks), and this report is a file that outlives the run."""
-    rec = _base_record(q, mode, k)
+    rec = _base_record(q, mode, k, prompt_version)
     try:
         hits = retrieve(normalise_question(q["question"]), k=k, mode=mode, target=target)
         res = answer_question(q["question"], k=k, mode=mode, target=target, hits=hits,
-                              provider=provider, cache=cache)
+                              provider=provider, cache=cache, prompt_version=prompt_version)
     except Exception as exc:  # noqa: BLE001 - a batch must survive any one question failing
         rec.update(classified_lang=None, status="error", error_type=type(exc).__name__,
                    from_cache=False, n_claims=0, problem_codes=[], problem_details=[], reason="", model="",
@@ -130,11 +131,12 @@ def run_one(q: dict, *, k: int, mode: str, target: str, provider, cache) -> dict
     return rec
 
 
-def dry_run_one(q: dict, *, k: int, mode: str, target: str) -> str:
+def dry_run_one(q: dict, *, k: int, mode: str, target: str,
+                prompt_version: str = PROMPT_VERSION) -> str:
     """Retrieve and build the prompt, then stop: proves the plumbing without spending a call."""
     question = normalise_question(q["question"])
     hits = retrieve(question, k=k, mode=mode, target=target)
-    prompt = build_prompt(question, hits, classify_query_language(question))
+    prompt = build_prompt(question, hits, classify_query_language(question), prompt_version)
     return f"{q['id']}: {len(hits)} hits, prompt {len(prompt)} chars (no call made)"
 
 
@@ -167,6 +169,7 @@ def main(argv: list[str] | None = None, *, provider=None, cache=None, sleep=time
     parser.add_argument("--target", choices=["local", "hosted"], default="local")
     parser.add_argument("--delay", type=float, default=0.0,
                         help="seconds to wait before each live model call (not the first)")
+    parser.add_argument("--prompt-version", choices=list(PROMPT_VERSIONS), default=PROMPT_VERSION)
     parser.add_argument("--dry-run", action="store_true", help="build prompts only; make no model call")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     parser.add_argument("--questions", type=Path, default=QUESTIONS_PATH, help="override the question file")
@@ -193,13 +196,14 @@ def main(argv: list[str] | None = None, *, provider=None, cache=None, sleep=time
     if args.dry_run:
         for q in questions:
             try:
-                print(dry_run_one(q, k=args.k, mode=args.mode, target=args.target))
+                print(dry_run_one(q, k=args.k, mode=args.mode, target=args.target,
+                                  prompt_version=args.prompt_version))
             except Exception as exc:  # noqa: BLE001 - type only, as in run_one
                 print(f"{q['id']}: error={type(exc).__name__}")
         return 0
 
     own_cache = cache is None
-    cache = cache if cache is not None else AnswerCache()
+    cache = cache if cache is not None else AnswerCache(prompt_version=args.prompt_version)
     try:
         try:
             provider = provider or get_client()  # one client for the whole run
@@ -210,12 +214,13 @@ def main(argv: list[str] | None = None, *, provider=None, cache=None, sleep=time
         records = []
         streak = 0
         for n, q in enumerate(questions):
-            rec = run_one(q, k=args.k, mode=args.mode, target=args.target, provider=provider, cache=cache)
+            rec = run_one(q, k=args.k, mode=args.mode, target=args.target, provider=provider, cache=cache,
+                          prompt_version=args.prompt_version)
             records.append(rec)
             streak = streak + 1 if rec["status"] == "unavailable" else 0
             if streak >= STOP_AFTER_UNAVAILABLE:
                 # Keep one row per question: the rest are recorded, not silently dropped.
-                records.extend(skipped_record(s, args.mode, args.k) for s in questions[n + 1:])
+                records.extend(skipped_record(s, args.mode, args.k, args.prompt_version) for s in questions[n + 1:])
                 break
     finally:
         if own_cache:

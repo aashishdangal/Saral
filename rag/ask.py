@@ -19,7 +19,7 @@ from datetime import date, datetime
 from typing import Any
 
 from rag.aliases import expand_query
-from rag.answer import Decision, build_prompt, decide, decide_answer
+from rag.answer import PROMPT_VERSION, Decision, build_prompt, decide, decide_answer
 from rag.answer_cache import AnswerCache
 from rag.db_pool import run_read_with_retry
 from rag.embed_run import VectorCache
@@ -194,9 +194,16 @@ def answer_question(
     provider: LLMProvider | None = None,
     cache: AnswerCache | None = None,
     pool=None,
+    prompt_version: str = PROMPT_VERSION,
 ) -> AskResult:
     """Run the whole pipeline once. `hits`, `provider` and `cache` can be injected so tests
-    never touch the database or the network."""
+    never touch the database or the network.
+
+    prompt_version selects the prompt file (eval only; the API keeps the default)."""
+    if cache is not None and getattr(cache, "prompt_version", prompt_version) != prompt_version:
+        # The cache key includes its own version; a mismatch would silently serve (or store)
+        # answers under the wrong prompt, which would corrupt a prompt comparison.
+        raise ValueError("the answer cache was built for a different prompt version")
     question = normalise_question(question)  # 1. before anything else sees the text
     lang = classify_query_language(question)  # 2. decided by code, never by the model
 
@@ -222,7 +229,7 @@ def answer_question(
                 return AskResult(question, lang, hits, decision, "answered", True, "", None)
 
     # 5. Exactly one live call. RetryingProvider retries only quota errors, inside itself.
-    prompt = build_prompt(question, hits, lang)
+    prompt = build_prompt(question, hits, lang, prompt_version)
     try:
         resp = RetryingProvider(provider or get_client()).generate(prompt)
     except LLMError as err:

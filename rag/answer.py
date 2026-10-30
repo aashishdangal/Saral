@@ -31,7 +31,11 @@ from rag.search import Hit
 # The version lives in the file name so 016c can compare answer_v1 against answer_v2 on the
 # same questions.
 PROMPT_VERSION = "answer_v1"
-PROMPT_PATH = Path(__file__).resolve().parent / "prompts" / f"{PROMPT_VERSION}.md"
+PROMPTS_DIR = Path(__file__).resolve().parent / "prompts"
+PROMPT_PATH = PROMPTS_DIR / f"{PROMPT_VERSION}.md"
+# Versions that may be selected for an evaluation run. The default above does not change until a
+# new version has been judged; an allow-list also stops a version string from becoming a path.
+PROMPT_VERSIONS = ("answer_v1", "answer_v2")
 
 # What to tell the model to write in. Per the developer's 2026-10-21 decision, Romanized
 # Nepali is answered in Devanagari: transliterating office names invites invented spellings.
@@ -67,11 +71,14 @@ def _render_source(number: int, hit: Hit) -> str:
 _EXAMPLE_BLOCK = re.compile(r"<!--EXAMPLE:(ne|rn|en)-->\n?(.*?)<!--/EXAMPLE-->\n?", re.DOTALL)
 
 
-def build_prompt(question: str, hits: Sequence[Hit], lang: QueryLanguage | str) -> str:
-    """Fill rag/prompts/answer_v1.md. Sources are numbered 1..n in the order given; those
+def build_prompt(question: str, hits: Sequence[Hit], lang: QueryLanguage | str,
+                 prompt_version: str = PROMPT_VERSION) -> str:
+    """Fill rag/prompts/{prompt_version}.md. Sources are numbered 1..n in the order given; those
     numbers are the only ids the validator will accept."""
+    if prompt_version not in PROMPT_VERSIONS:
+        raise ValueError(f"unknown prompt version {prompt_version!r}; allowed: {list(PROMPT_VERSIONS)}")
     lang = QueryLanguage(lang)
-    template = PROMPT_PATH.read_text(encoding="utf-8")
+    template = (PROMPTS_DIR / f"{prompt_version}.md").read_text(encoding="utf-8")
     # The file holds one example block per language. Keep only the target language's: a model
     # tends to imitate the example's language, so an English example in a Nepali prompt would
     # invite English prose that the `language` field check cannot catch.

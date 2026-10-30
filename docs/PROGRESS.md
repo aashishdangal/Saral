@@ -14,8 +14,9 @@ Each step links to its learning note. The planner updates this file at the end o
 > a second document repeats the old fee table. **017i dropped that one too** (local 29,786): q03 now
 > answers correctly from the 2083 charter, but the validator rejects it because the model wrote
 > 34/66 as Nepali number words. **017j closed that gap as a safety fix** (rule 7d: numbers in
-> words are rejected unless the source wrote them). Hosted not reloaded. Next: a prompt version
-> asking for digits and one pairing per claim, so q03 can be served.
+> words are rejected unless the source wrote them). **017k-1 added `answer_v2`** (digits verbatim,
+> one pairing per claim; default still v1) and found single answer runs are noise: no sampling
+> temperature is set. Hosted not reloaded. Next: `LLM_TEMPERATURE`, then a deterministic v1/v2 run.
 
 > **Since 2026-10-22:** 018c (`POST /report`), 019d (real Home photos), 017-1 (66-question eval
 > set, URL scorer), 017-2 (labels approved; baseline vector 22/47, alias 27/47; Romanized 2/16),
@@ -1930,6 +1931,13 @@ $125`). Planner ran `validate_grounding` against that real chunk and span: the t
 - [x] **017j rule 7d `number_in_words`: the validator stops trusting numbers written in words. DONE 2026-10-30** ([note](learning/017j-numbers-written-in-words.md)) — rules 5 and 7a–7c parse only DIGITS, so a number stated in words was invisible: claim "चौतिस पृष्ठको रू. २०,०००" (a WRONG pairing) with span "रु. २०,०००/-" passed every rule (now a test proving 7d is the only guard). 7d rejects a number word in a claim that the span does not contain — fail closed, no word->number conversion. Excluded "छ" (also "is") and "सत्र" (also "session"); accepted and documented "एक" (also "a"), English one/ten. A detection-only vowel/nasal fold covers spelling variants (चौँतीस / चौतिस) and never touches `_norm` or rules 4/5/7a–c. 138 words. **Offline over all 49 real claims (016b, 017b7, 017h, 017i incl. rejected): nothing ever served is newly flagged**; only 017i's q03 claims (चौतिस, छैसट्टी, दश, एक). 7 new tests fail with the rule removed. Suite 2084 passed / 3 skipped (+ known cache flake, passes alone); 016c/017b7 scores unchanged; `answer_v1` untouched. Review APPROVE
   - [ ] **NEXT: q03 is still not served, and digits alone would not fix it** — claim 0 pairs TWO fees (34 pages Rs 12,000 and 66 pages Rs 20,000) = 4 numbers, which rule 7b rejects by design. Serving it needs the PROMPT to ask for digits copied from the source and one pairing per claim: a new prompt version, measured with an answer run and re-judging
   - [ ] known limit: inflected number words ("सातौं", "दुईवटा") are not matched (whole tokens only)
+- [ ] **017k answer_v2: digits copied verbatim, one pairing per claim. IN PROGRESS, SPLIT 2026-10-30**
+  - [x] **017k-1 the v2 prompt, version selection, and a v1/v2 run. DONE 2026-10-30** ([note](learning/017k1-prompt-v2-and-a-noisy-ab.md)) — cause found: v1's rule 5 ("any digit not in a source rejects the whole answer") pushed the model to write numbers as WORDS, into 017j's blind spot. `rag/prompts/answer_v2.md` = v1 with rule 5 rewritten (digits verbatim, never words) + rule 5a (one label-value pairing per claim, a table = one claim per pair) + an invented, labelled format example. `PROMPT_VERSIONS` allow-list; `build_prompt` / `answer_question` / `run_answers --prompt-version`; the answer cache is keyed by version and refuses a mismatch; records store the version used. **Default stays answer_v1 (API unchanged).** Suite 2094 passed / 2 skipped. Review APPROVE. Runs on 8,374 / 29,786, alias, **default temperature, single sample** (`eval/reports/017k-v1-answers.jsonl`, `017k-v2-answers.jsonl`): v1 6 answered (5 cache replays) vs v2 4 (all live); too_many_numbers 6 -> 2. **q03 under v2 splits the fee table perfectly (8 claims); only the 2 minors' claims fail rule 7b** ("१० वर्ष भन्दा कम" + 34 + 9,500 = 3 numbers). q14 answered for the first time since 016c (three one-pairing claims). q09's v2 spans stitched columns with " | " (correctly rejected)
+    - [ ] **THE FINDING: no sampling temperature is set (rag/llm.py), so single runs are noise-dominated** — q07 under v1 on the same index abstained in 017h's run and answered here. Not judged on purpose
+    - [ ] **open decision (developer): "under 10 years" is a qualifier, not a pairing, but rule 7b counts it** — and one rejected claim rejects the whole answer
+    - [ ] nice to have (review): v2's Nepali format example also appears in the English/Romanized prompts
+  - [ ] **017k-0 NEXT: `LLM_TEMPERATURE` (0), provider-agnostic in `rag/llm.py` + `.env.example`; measure run-to-run noise (v1 twice)** — developer's call 2026-10-30
+  - [ ] **017k-2 rerun v1 and v2 deterministically, judge v2 from full chunks, promote only if it wins**
     - [ ] full-repo `ruff check .` has 2 pre-existing errors outside this step (`frontend/scripts/export_api_schema.py` RUF100, `processing/extract_docs_run.py:178` BLE001)
   - [ ] **016c found a second, stronger reason to wait: the marks this sweep would be scored against are unreliable in BOTH directions.** q01's rank-1 chunk is marked `p` yet produced five grounded claims that fully answer the question; q02, q10 and q15 are marked `r` yet answer nothing. Their own provenance says they were judged from **"title + office_name + up to 300 characters"**, and the relevant content often sits deeper. So **hit@5 = 9/20 is an undercount of unknown size**, and sweeping `RRF_K`/`FUSE_FETCH` against these marks would fit noise in both directions. 017's 50+ questions must be judged from **full chunks**, not excerpts, or 017b inherits the same problem at a larger sample size
 
@@ -2061,6 +2069,7 @@ $125`). Planner ran `validate_grounding` against that real chunk and span: the t
 - [017h – Superseded documents: a dated human ruling, not a detector](learning/017h-superseded-documents.md)
 - [017i – The last copy of a stale table: one fix exposes the next bottleneck](learning/017i-last-copy-of-a-stale-table.md)
 - [017j – Numbers written in words: a validator only sees what it parses](learning/017j-numbers-written-in-words.md)
+- [017k-1 – Prompt v2 and a noisy A/B: prompt and validator are one system](learning/017k1-prompt-v2-and-a-noisy-ab.md)
 
 (Also still missing from this index, noted earlier and not fixed yet: 011e, 011f and 011g, whose
 note files do exist in `docs/learning/`.)
