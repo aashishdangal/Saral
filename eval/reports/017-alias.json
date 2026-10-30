@@ -86,18 +86,12 @@
       "split": "tune",
       "expect": "answerable",
       "status": "scored",
-      "first_relevant_rank": 3,
+      "first_relevant_rank": 2,
       "hits": [
         {
           "source_url": "https://verification1.nepalpassport.gov.np/uploads/2083_5_17_1f414175c3.pdf",
           "chunk_index": 7,
           "score": 0.7497,
-          "relevant": false
-        },
-        {
-          "source_url": "https://verification1.nepalpassport.gov.np/uploads/_64d2d4ca93.pdf",
-          "chunk_index": 24,
-          "score": 0.7425,
           "relevant": false
         },
         {
@@ -107,16 +101,22 @@
           "relevant": true
         },
         {
-          "source_url": "https://verification1.nepalpassport.gov.np/uploads/_64d2d4ca93.pdf",
-          "chunk_index": 7,
-          "score": 0.7275,
-          "relevant": false
-        },
-        {
           "source_url": "https://verification1.nepalpassport.gov.np/uploads/_3d4c0b22b2.pdf",
           "chunk_index": 32,
           "score": 0.7258,
           "relevant": false
+        },
+        {
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/_2b55d5bdcb.pdf",
+          "chunk_index": 0,
+          "score": 0.7251,
+          "relevant": false
+        },
+        {
+          "source_url": "https://nepalpassport.gov.np/process/-12",
+          "chunk_index": 7,
+          "score": 0.7174,
+          "relevant": true
         }
       ]
     },
@@ -2307,16 +2307,16 @@
           "relevant": false
         },
         {
-          "source_url": "https://verification1.nepalpassport.gov.np/uploads/_64d2d4ca93.pdf",
-          "chunk_index": 23,
-          "score": 0.5715,
-          "relevant": false
-        },
-        {
           "source_url": "https://nepalpassport.gov.np/process/-12",
           "chunk_index": 29,
           "score": 0.5715,
           "relevant": true
+        },
+        {
+          "source_url": "https://verification1.nepalpassport.gov.np/uploads/_3d4c0b22b2.pdf",
+          "chunk_index": 12,
+          "score": 0.5709,
+          "relevant": false
         }
       ]
     },
@@ -2728,7 +2728,7 @@
       "n": 47,
       "hit_at_k": 31,
       "p_at_1": 18,
-      "mrr": 0.5053191489361702
+      "mrr": 0.5088652482269503
     },
     "by_lang": {
       "en": {
@@ -2741,7 +2741,7 @@
         "n": 15,
         "hit_at_k": 12,
         "p_at_1": 8,
-        "mrr": 0.6444444444444444
+        "mrr": 0.6555555555555556
       },
       "rn": {
         "n": 16,
@@ -2761,12 +2761,12 @@
         "n": 25,
         "hit_at_k": 19,
         "p_at_1": 9,
-        "mrr": 0.54
+        "mrr": 0.5466666666666666
       }
     },
     "diversity": {
       "n_questions": 66,
-      "mean_max_per_document": 2.272727272727273,
+      "mean_max_per_document": 2.257575757575758,
       "crowded_ge_3": 19
     }
   }

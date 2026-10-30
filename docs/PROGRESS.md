@@ -11,7 +11,9 @@ Each step links to its learning note. The planner updates this file at the end o
 > u0 w0, the gate passes** (g17 p5 x6; 1 missed refusal, q03). The off-target claims point at
 > corpus staleness (an MRP-era passport FAQ) more than at retrieval. **017h dropped that brochure**
 > (rule 6, `superseded`; local 29,812 chunks): q07 now refuses honestly; q03 still refuses because
-> a second document repeats the old fee table. Hosted not reloaded. Next: planner to propose.
+> a second document repeats the old fee table. **017i dropped that one too** (local 29,786): q03 now
+> answers correctly from the 2083 charter, but the validator rejects it because the model wrote
+> 34/66 as Nepali number words. Hosted not reloaded. Next: the validator's number-word gap.
 
 > **Since 2026-10-22:** 018c (`POST /report`), 019d (real Home photos), 017-1 (66-question eval
 > set, URL scorer), 017-2 (labels approved; baseline vector 22/47, alias 27/47; Romanized 2/16),
@@ -1918,8 +1920,11 @@ $125`). Planner ran `validate_grounding` against that real chunk and span: the t
     - [ ] `human_verified` stays false: the developer reviewed the summary, not every chunk
 - [x] **017h superseded documents: rule 6 and the MRP-era passport brochure. DONE 2026-10-30** ([note](learning/017h-superseded-documents.md)) — `rag/superseded_reviewed.toml` (dated `drop` / `keep` verdicts with reasons; only `drop` changes the index) and selection rule 6 `superseded` after rule 5 (earlier drop reasons kept, so counts stay additive). One entry, **approved by the developer after the planner listed all 15 chunks** and found every topic but one (renewal: new number / old visa) covered by current documents (Rules 2077/2081, Act 2076, Procedure 2078, charter 2083). Local DB **29,827 -> 29,812 chunks**, 8,375 documents, 349.7 MB, all load checks PASS. Suite 2075 passed / 2 skipped. Review APPROVE. URL eval alias: **hit@5 30 -> 31 /47**, MRR 0.494 -> 0.505, Romanized 8 -> 9; only 5 passport questions moved, each explained (`eval/reports/017-alias.*` updated). **q07 now abstains honestly instead of serving 3 outdated MRP claims.** q03 still abstains — **the hypothesis was false:** the "Proactive Disclosure" document `_64d2d4ca93.pdf` carries a COPY of the same old fee schedule at rank 2
   - [ ] **hosted Neon still holds the brochure** — reload `--target hosted` before 023 (with 017g's state already there)
-  - [ ] **Proactive Disclosure `_64d2d4ca93.pdf` (26 chunks, mixed content) repeats the old fee schedule** (chunk 24 and neighbours) — drop whole or only its fee chunks? Developer's call; rule 6 drops whole documents only
+  - [x] ~~**Proactive Disclosure `_64d2d4ca93.pdf` repeats the old fee schedule**~~ — dropped whole in 017i (developer, 2026-10-30)
   - [ ] nice to have (review): `chunks = 15` in the toml is documentation only; nothing checks it against the real count after a re-crawl
+- [x] **017i drop the last copy of the old passport fee table. DONE 2026-10-30** ([note](learning/017i-last-copy-of-a-stale-table.md)) — data only: a second `drop` in `rag/superseded_reviewed.toml` for the Passport Dept "Proactive Disclosure" `_64d2d4ca93.pdf` (26 chunks; an RTI disclosure "Last updated July 29, 2020": staff lists, FY 2076/77 statistics, procurement, achievements, the pre-2077 fee schedule). Searched by CONTENT first: after 017h the old table's wording matched only this document; the current 12,000 / 20,000 table is in 3 current documents. Its only unique item, a 2020 "10–20 days in the Terai" statistic, is stale by nature. **Developer approved the whole-document drop.** Local DB **29,812 -> 29,786 chunks**, 8,374 documents, 349.4 MB, all checks PASS; subtotals reconcile (19,606 + 29,786 = 49,392). Suite 2075 passed / 2 skipped. Review APPROVE. URL eval alias: hit@5 31/47 unchanged, MRR 0.505 -> 0.509 (`eval/reports/017-alias.*` updated). **q03 no longer refuses — the conflicting table WAS the cause:** the model answered with 5 claims from the 2083 charter, every fee pairing correct. **But the grounding validator rejected it** (`span_has_unasserted_numbers` ×9): the claims say चौतिस / छैसट्टी / एक वर्ष (34, 66, 1 year) in WORDS where the span has digits ३४ / ६६ / १, and the validator only recognises digits
+  - [ ] **NEXT: the validator's number check does not recognise Nepali number words** — a false rejection of a correct answer (it fails closed, so never a wrong fee). Teach it number words or require digits in claims; measured, with tests, and q03 re-judged
+  - [ ] hosted Neon reload now covers both superseded drops (and 017g's state) — before 023
     - [ ] full-repo `ruff check .` has 2 pre-existing errors outside this step (`frontend/scripts/export_api_schema.py` RUF100, `processing/extract_docs_run.py:178` BLE001)
   - [ ] **016c found a second, stronger reason to wait: the marks this sweep would be scored against are unreliable in BOTH directions.** q01's rank-1 chunk is marked `p` yet produced five grounded claims that fully answer the question; q02, q10 and q15 are marked `r` yet answer nothing. Their own provenance says they were judged from **"title + office_name + up to 300 characters"**, and the relevant content often sits deeper. So **hit@5 = 9/20 is an undercount of unknown size**, and sweeping `RRF_K`/`FUSE_FETCH` against these marks would fit noise in both directions. 017's 50+ questions must be judged from **full chunks**, not excerpts, or 017b inherits the same problem at a larger sample size
 
@@ -2049,6 +2054,7 @@ $125`). Planner ran `validate_grounding` against that real chunk and span: the t
 - [017b-7a – Answers under alias retrieval: making the run auditable](learning/017b7a-answer-run-under-alias.md)
 - [017b-7b – Judging the alias answers: faithful is not the same as correct](learning/017b7b-judging-alias-answers.md)
 - [017h – Superseded documents: a dated human ruling, not a detector](learning/017h-superseded-documents.md)
+- [017i – The last copy of a stale table: one fix exposes the next bottleneck](learning/017i-last-copy-of-a-stale-table.md)
 
 (Also still missing from this index, noted earlier and not fixed yet: 011e, 011f and 011g, whose
 note files do exist in `docs/learning/`.)

@@ -1,15 +1,15 @@
 # 017 URL-scored retrieval (alias, k=5)
 
-mode=alias k=5: 47 scored, 0 unlabelled, 19 not-in-corpus | hit@5 31/47 (0.660) | p@1 18/47 (0.383) | MRR@5 0.505 | diversity: mean max-per-doc 2.27, crowded 19/66
+mode=alias k=5: 47 scored, 0 unlabelled, 19 not-in-corpus | hit@5 31/47 (0.660) | p@1 18/47 (0.383) | MRR@5 0.509 | diversity: mean max-per-doc 2.26, crowded 19/66
 
 | group | result |
 |---|---|
-| overall | hit@5 31/47 (0.660) | p@1 18/47 (0.383) | MRR@5 0.505 |
+| overall | hit@5 31/47 (0.660) | p@1 18/47 (0.383) | MRR@5 0.509 |
 | lang en | hit@5 10/16 (0.625) | p@1 5/16 (0.312) | MRR@5 0.469 |
-| lang ne | hit@5 12/15 (0.800) | p@1 8/15 (0.533) | MRR@5 0.644 |
+| lang ne | hit@5 12/15 (0.800) | p@1 8/15 (0.533) | MRR@5 0.656 |
 | lang rn | hit@5 9/16 (0.562) | p@1 5/16 (0.312) | MRR@5 0.411 |
 | split holdout | hit@5 12/22 (0.545) | p@1 9/22 (0.409) | MRR@5 0.466 |
-| split tune | hit@5 19/25 (0.760) | p@1 9/25 (0.360) | MRR@5 0.540 |
+| split tune | hit@5 19/25 (0.760) | p@1 9/25 (0.360) | MRR@5 0.547 |
 
 Unlabelled (0): none
 

@@ -18,3 +18,11 @@ title = "Passport Brochure"
 chunks = 15
 reviewed = "2026-10-30"
 reason = "MRP-era passport brochure (Machine Readable Passport process and fee schedules); superseded by the e-passport citizen charter 2083 and Passport Rules 2077/2081; 017b-7b found it behind q07's outdated answer and q03's conflicting fees"
+
+[[document]]
+url = "https://verification1.nepalpassport.gov.np/uploads/_64d2d4ca93.pdf"
+verdict = "drop"
+title = "Proactive Disclosure"
+chunks = 26
+reviewed = "2026-10-30"
+reason = "Passport Dept Right-to-Information proactive disclosure, 'Last updated July 29, 2020': staff lists, FY 2076/77 statistics, procurement, achievements to Asar 2077, and the pre-2077 fee schedule; the only remaining copy of the old fee table after 017h, which conflicted with the 2083 citizen charter (q03). Every citizen-facing topic is covered by current documents except a 2020 processing-time statistic, which is stale by nature."
