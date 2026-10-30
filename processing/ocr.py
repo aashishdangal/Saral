@@ -359,7 +359,7 @@ RECORD_VERSION = 1
 
 def build_record(
     *, body_sha256: str, url: str, title_hint, kind: str, reasons: list[str],
-    pages: list[dict], engine: str, dpi: int,
+    pages: list[dict], engine: str, dpi: int, extra: dict | None = None,
 ) -> dict:  # fmt: skip
     """The "repaired text record" for one document; the format steps 008d and the chunker read.
 
@@ -370,7 +370,7 @@ def build_record(
     scored = [p for p in ok if p["word_count"]]
     mean = sum(p["mean_confidence"] * p["word_count"] for p in scored) / words if words else None
     low = sum(p["low_confidence_words"] for p in ok)
-    return {
+    record = {
         "record_version": RECORD_VERSION,
         "body_sha256": body_sha256,
         "url": url,
@@ -407,6 +407,11 @@ def build_record(
         "low_confidence_share": round(low / words, 4) if words else None,
         "pages": pages,
     }
+    # `extra` carries what only some work lists add (017d-1: the reviewed-verdict provenance and the
+    # per-document gate summary). Step 009's own call passes nothing, so its records are unchanged.
+    if extra:
+        record.update(extra)
+    return record
 
 
 def record_is_current(

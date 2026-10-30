@@ -276,8 +276,8 @@ MIN_PREETI_LINE_SHARE = 0.002
 MIN_LINE_CHARS = 20
 
 
-def _preeti_lines(text: str | None) -> tuple[int, int]:
-    """(preeti_lines, judged_lines) in one chunk's text."""
+def preeti_lines(text: str | None) -> tuple[int, int]:
+    """(preeti_lines, judged_lines) in one chunk's text. Public: processing/ocr_gate.py uses it."""
     hits = judged = 0
     for line in (text or "").splitlines():
         if len("".join(line.split())) < MIN_LINE_CHARS:
@@ -287,6 +287,9 @@ def _preeti_lines(text: str | None) -> tuple[int, int]:
         if detect_preeti(line)["is_preeti"]:
             hits += 1
     return hits, judged
+
+
+_preeti_lines = preeti_lines  # old private name, kept so existing callers do not change
 
 
 def document_raw_preeti(chunks: list[dict]) -> dict[str, tuple[int, int]]:
