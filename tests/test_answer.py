@@ -17,6 +17,7 @@ from rag import answer as answer_mod
 from rag.answer import (
     PROMPT_PATH,
     AnswerParseError,
+    _numbers_without_ordinals,
     build_prompt,
     decide,
     decide_answer,
@@ -317,6 +318,101 @@ def test_swapped_table_claim_is_rejected():
 def test_wrong_pairing_of_two_real_numbers_is_rejected_by_span_tightness():
     got = rules(check_visa("The tourist visa fee is $30 for 90 days"))
     assert "span_has_unasserted_numbers" in got
+
+
+# ---- 017o: rule 7a ignores LIST ORDINALS in the span (and nothing else)
+
+
+def check_span(text, span, source):
+    ans = good(claims=[claim(text=text, span=span)])
+    return validate_grounding(ans, [make_hit(1, source)], QueryLanguage.NE)
+
+
+STEPS = "राहदानी आवेदन दर्ता गर्न १. फाराम रुजू गर्ने २. राजस्व भुक्तानी गर्ने ३. फोटो खिच्ने"
+
+
+def test_passport_step_span_with_ordinals_passes_7a():
+    span = "१. फाराम रुजू गर्ने २. राजस्व भुक्तानी गर्ने"
+    got = rules(check_span("फाराम रुजू गर्नुपर्छ र राजस्व भुक्तानी गर्नुपर्छ", span, STEPS))
+    assert "span_has_unasserted_numbers" not in got
+
+
+@pytest.mark.parametrize("span", ["1) form submit 2) pay fee", "(1) form submit (2) pay fee", "1. form submit 2. pay fee"])
+def test_ascii_and_wrapped_ordinals_pass_7a(span):
+    src = "Steps: 1) form submit 2) pay fee (1) form submit (2) pay fee 1. form submit 2. pay fee"
+    assert "span_has_unasserted_numbers" not in rules(check_span("form submit then pay fee", span, src))
+
+
+FEE_ROW = "१. नयाँ (New)/ नवीकरण (Renew) ३४ रु. १२,०००/- ६६ रु. २०,०००/-"
+
+
+def test_ordinal_ignored_but_fee_row_numbers_still_enforced():
+    got = check_span("नयाँ ३४ रु. १२,०००", FEE_ROW, FEE_ROW)
+    msgs = [p.detail for p in got if p.rule == "span_has_unasserted_numbers"]
+    assert len(msgs) == 2 and any("66" in m for m in msgs) and any("20000" in m for m in msgs)
+    assert not any("number 1 " in m for m in msgs)  # the ordinal "१." is the only thing ignored
+
+
+@pytest.mark.parametrize(
+    "span",
+    [
+        "शुल्क रु. १२,०००/- लाग्छ",       # amount
+        "दर 1.5 प्रतिशत हुन्छ",           # decimal
+        "शुल्क ५.०० रुपैयाँ हो",           # decimal then letters
+        "मिति २०७७।१२।०२ देखि लागू",       # date
+        "दफा ११(४) बमोजिम गर्ने",          # digit glued to the left
+        "शुल्क ३४ रु. तिर्ने",             # number + space + letter, but no "." / ")"
+        "कुल रु. १२. ",                    # "." then nothing
+    ],
+)
+def test_non_ordinals_are_still_enforced_by_7a(span):
+    # The claim asserts none of the span's numbers, so each must be reported.
+    assert "span_has_unasserted_numbers" in rules(check_span("यो सेवा उपलब्ध छ", span, span))
+
+
+@pytest.mark.parametrize(
+    "span, number",
+    [
+        ("अवधि ७. दिन", "7"),
+        ("(२) दिनभित्र", "2"),          # at span start but followed by a unit word
+        ("सात (७) दिनभित्र", "7"),
+        ("शुल्क ५) रुपैयाँ", "5"),
+        ("15. Days", "15"),
+        ("७. दिनभित्रमा", "7"),
+        ("७. दिनसम्म", "7"),
+        ("७. दिनहरु", "7"),
+        ("७. हप्तामा", "7"),
+        ("७. वर्षसम्म", "7"),
+        ("७. घण्टाभित्र", "7"),
+        ("७. कार्यदिन भित्र", "7"),
+        ("7. din ma", "7"),
+        ("रु. 10. दिन", "10"),
+        ("दिन 7) बाट", "7"),
+        ("आवेदन १. फाराम ४. भुक्तानी", "1"),  # mid-span, non-consecutive: not a sequence
+        ("आवेदन १. फाराम ४. भुक्तानी", "4"),
+    ],
+)
+def test_quantities_shaped_like_ordinals_are_kept(span, number):
+    assert number in _numbers_without_ordinals(span)
+
+
+@pytest.mark.parametrize(
+    "span, ignored",
+    [
+        ("१. फाराम रुजू गर्ने", "1"),
+        ("(३) आवेदन", "3"),
+        ("राहदानी आवेदन दर्ता गर्न १. फाराम रुजू गर्ने २. राजस्व भुक्तानी गर्ने", "1"),
+        ("राहदानी आवेदन दर्ता गर्न १. फाराम रुजू गर्ने २. राजस्व भुक्तानी गर्ने", "2"),
+        ("steps 2. form 3. pay", "3"),
+    ],
+)
+def test_real_list_ordinals_are_ignored(span, ignored):
+    assert ignored not in _numbers_without_ordinals(span)
+
+
+def test_leading_ordinal_ignored_but_fee_numbers_kept():
+    got = _numbers_without_ordinals("१. नयाँ ३४ रु. १२,०००/-")
+    assert got == {"34", "12000"}
 
 
 def test_invented_number_is_still_rejected():

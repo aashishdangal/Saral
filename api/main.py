@@ -244,6 +244,17 @@ _ABSTAIN_MESSAGE = {
     QueryLanguage.EN: "The sources we have do not answer this question. Please check the pages below and the relevant office.",
 }
 
+# 017o: two honest kinds of "no answer". "Not covered" (above) = the model abstained cleanly or
+# nothing was retrieved. "Unverified" = the model DID attempt an answer but it failed grounding
+# (even after the repair call), so pages exist that may cover it. Telling a citizen "the sources
+# do not answer this" in that case would be false. Also fixed text, never the model's own reason.
+_NE_UNVERIFIED = "यस विषयसँग सम्बन्धित हुन सक्ने आधिकारिक पृष्ठहरू भेटिए, तर तिनबाट उत्तर स्वचालित रूपमा पुष्टि गर्न सकिएन। कृपया तलका पृष्ठहरू पढ्नुहोस् वा सम्बन्धित कार्यालयमा सम्पर्क गर्नुहोस्।"
+_UNVERIFIED_MESSAGE = {
+    QueryLanguage.NE: _NE_UNVERIFIED,
+    QueryLanguage.RN: _NE_UNVERIFIED,
+    QueryLanguage.EN: "We found official pages that may cover this, but could not check an answer against them automatically. Please read the pages below, or contact the office.",
+}
+
 
 def _provider() -> LLMProvider | None:
     """None means "build the configured client" (rag.llm.get_client). Tests replace this."""
@@ -285,6 +296,13 @@ def _help_links(hits: list[Hit]) -> list[Source]:
     return out
 
 
+def _abstain_message(result: AskResult) -> str:
+    # decision.problems is non-empty exactly when the validator rejected an attempted answer
+    # (a clean model abstention and "retrieval found nothing" both have no problems).
+    table = _UNVERIFIED_MESSAGE if result.decision.problems and result.hits else _ABSTAIN_MESSAGE
+    return table[result.lang]
+
+
 def _to_ask_wire(result: AskResult) -> AskResponse:
     # Field by field on purpose: a new AskResult field must not reach the wire unless added here.
     # raw_text, problems, model and latency_ms are deliberately never read.
@@ -302,7 +320,7 @@ def _to_ask_wire(result: AskResult) -> AskResponse:
         lang=result.lang.value,
         status=result.status,
         from_cache=result.from_cache,
-        reason="" if answered else _ABSTAIN_MESSAGE[result.lang],
+        reason="" if answered else _abstain_message(result),
         claims=claims,
         sources=[_source(i, h) for i, h in cited_sources(result)],
         help_links=[] if answered else _help_links(result.hits),

@@ -205,6 +205,64 @@ def _numbers(text: str) -> set[str]:
     return set(_number_list(text))
 
 
+# LIST ORDINALS (017o), used by rule 7a ONLY. Government pages write steps inline as
+# "१. फाराम रुजू गर्ने २. राजस्व भुक्तानी गर्ने"; a span copied from such text carries "१." and
+# "२.", which a claim never restates, so 7a used to reject every step list. An ordinal is a LABEL
+# for the item, not a fact the citizen will act on, so it is ignored there.
+# Exact definition (matched on _norm text, so digits are already ASCII and whitespace is single
+# spaces): 1-2 digits written "n." / "n)" or wrapped "(n)", that OPEN a list item:
+#   - preceded by the start of the span or whitespace (so "11(4)" or "x2." never match), and
+#   - followed by whitespace and then a LETTER (Devanagari or Latin), never a digit or nothing.
+# Therefore NOT ordinals (still enforced): "रु. 12,000/-", "1.5", "5.00 रुपैयाँ", "2077।12।02",
+# "दफा 11(4)", "34 रु." (no "." or ")" after the number), and "...12." at the end of a sentence.
+# A table row's real numbers ("34 रु. 12,000/-") stay enforced; only the leading label goes.
+#
+# SHAPE ALONE IS NOT ENOUGH (017o review): "सात (७) दिनभित्र", "अवधि ७. दिन", "15. Days" have the
+# same shape but the number is a real quantity. So a shape match is an ordinal only if ALL hold:
+#   1. the shape above;
+#   2. the next word is not a unit/quantity word (_UNIT_WORDS);
+#   3. it is at the very start of the span, OR it belongs to an ascending consecutive run of
+#      ordinal-shaped numbers (1 then 2, ...) - a lone mid-span "(७)" is never an ordinal.
+# Every failed test errs toward ENFORCING the number (a lost answer, never a wrong one).
+_ORDINAL_PARTS = re.compile(r"(?<![^\s])(?:\(([0-9]{1,2})\)|([0-9]{1,2})[.)])(?=\s+([^\W\d_]\S*))")
+# Unit words are matched by STEM (startswith), so suffixed/variant forms ("दिनभित्रमा", "दिनसम्म",
+# "दिनहरु", "हप्तामा", "वर्षसम्म", "घण्टाभित्र", "din ma") are still units. Any word containing
+# "दिन" also counts (covers "कार्यदिन"). Built through _norm so ब/व and other folds match the
+# normalised text. SAFE-DIRECTION TRADE-OFF: a real list item whose first word merely starts
+# with a stem (e.g. "रुजू" starts with "रु") loses its ordinal exemption, so that ordinal is
+# enforced - at worst a lost answer, never a wrong one.
+_UNIT_STEMS_NE = tuple(
+    _norm(w)
+    for w in ["दिन", "हप्ता", "महिना", "वर्ष", "साल", "घण्टा", "मिनेट", "पटक", "पृष्ठ", "प्रति", "प्रतिशत", "रु", "रू", "रुपै"]
+)
+_UNIT_STEMS_EN = (
+    "day", "week", "month", "year", "hour", "minute", "rs", "npr", "usd", "percent",
+    "din", "mahina", "barsa", "barsha", "ghanta", "rupaiya", "rupees",
+)
+
+
+def _is_unit_word(word: str) -> bool:
+    w = word.strip(".,;:)(-/।").lower()
+    return w.startswith(_UNIT_STEMS_NE) or "दिन" in w or w.startswith(_UNIT_STEMS_EN)
+
+
+def _numbers_without_ordinals(text: str) -> set[str]:
+    norm = _norm(text)
+    cands = []  # (start, end, value) of shape matches whose next word is not a unit
+    for m in _ORDINAL_PARTS.finditer(norm):
+        if not _is_unit_word(m.group(3)):
+            cands.append((m.start(), m.end(), int(m.group(1) or m.group(2))))
+    drop = []
+    for i, (start, end, val) in enumerate(cands):
+        at_start = norm[:start].strip() == ""
+        in_run = (i > 0 and cands[i - 1][2] == val - 1) or (i + 1 < len(cands) and cands[i + 1][2] == val + 1)
+        if at_start or in_run:
+            drop.append((start, end))
+    for start, end in reversed(drop):
+        norm = norm[:start] + " " + norm[end:]
+    return set(_NUMBER.findall(_THOUSANDS.sub("", norm)))
+
+
 # Rule 7d vocabulary: numbers written as WORDS, which every digit rule above cannot see
 # ("चौतिस पृष्ठ" = 34 pages is invisible to rules 5 and 7a-7c). Each word goes through _norm so
 # the set is in the same folded form as the text it is compared with (NFC, ब->व) and nobody
@@ -372,7 +430,8 @@ def validate_grounding(answer: Any, hits: Sequence[Hit], lang: QueryLanguage | s
         # That is all it proves. It does NOT prove the claim pairs its numbers the way the span
         # does: if a claim reuses one number as both label and value ("30 days costs $30"),
         # its numbers equal the span's whatever the pairing. Rule 7c covers that limit.
-        for number in sorted(_numbers(claim["span"]) - claim_numbers):
+        # List ordinals ("१." opening an item) are ignored here only; see _numbers_without_ordinals.
+        for number in sorted(_numbers_without_ordinals(claim["span"]) - claim_numbers):
             problems.append(Problem("span_has_unasserted_numbers", f"claim {i}: span contains number {number} the claim does not assert"))
         # Rule 7b, one pairing per claim: 7a alone cannot stop a swapped table, because the
         # swapped claim asserts the same numbers as the true one and so is equally "tight".

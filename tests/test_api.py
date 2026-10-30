@@ -599,8 +599,10 @@ def test_ask_abstention_serves_fixed_message_never_model_reason(ask_env):
     ],
 )
 def test_ask_abstain_message_matches_language(ask_env, question, lang):
-    # Any abstention path gives the fixed message; here the model's reply is a rejected one.
-    ask_env(FakeProvider(good_answer(abstained=True, reason="MODEL-AUTHORED-REASON")))
+    # A CLEAN model abstention (language field matches what code decided) -> the "not covered" text.
+    reply = json.dumps({"abstained": True, "language": lang.value, "claims": [],
+                        "abstain_reason": "MODEL-AUTHORED-REASON"})
+    ask_env(FakeProvider(reply))
     r = post_ask({"question": question})
     assert r.status_code == 200 and r.json()["status"] == "abstained"
     assert r.json()["lang"] == lang.value
@@ -608,6 +610,35 @@ def test_ask_abstain_message_matches_language(ask_env, question, lang):
     assert "MODEL-AUTHORED-REASON" not in r.text
     # rn answers in Devanagari, en in English
     assert (r.json()["reason"].isascii()) == (lang is main.QueryLanguage.EN)
+
+
+def _failing_answer(lang: str) -> str:
+    # An attempted answer whose span is not in any source: the validator rejects it (both attempts,
+    # since the fake provider returns the same text for the repair call).
+    claim = {"text": "सेवा शुल्क रु. १००० लाग्छ", "source_ids": [1], "span": "यो वाक्य कुनै स्रोतमा छैन"}
+    return json.dumps({"abstained": False, "language": lang, "claims": [claim], "abstain_reason": None},
+                      ensure_ascii=False)
+
+
+@pytest.mark.parametrize(
+    ("question", "lang"),
+    [
+        (ASK_Q, main.QueryLanguage.NE),
+        ("passport kasari banaune", main.QueryLanguage.RN),
+        ("How much is the service fee?", main.QueryLanguage.EN),
+    ],
+)
+def test_ask_validation_failure_serves_unverified_text_and_pages(ask_env, question, lang):
+    ask_env(FakeProvider(_failing_answer(lang.value)))
+    body = post_ask({"question": question}).json()
+    assert body["status"] == "abstained" and body["claims"] == [] and body["sources"] == []
+    assert body["reason"] == main._UNVERIFIED_MESSAGE[lang]
+    assert body["reason"] != main._ABSTAIN_MESSAGE[lang]
+    # "pages below" must be real: the distinct retrieved pages, with titles and crawl dates.
+    assert [s["source_url"] for s in body["help_links"]] == [
+        "https://example.invalid/1", "https://example.invalid/2"]
+    assert all(s["title"] and s["crawl_date"] == "2026-10-01" for s in body["help_links"])
+    assert body["reason"].isascii() == (lang is main.QueryLanguage.EN)
 
 
 def test_ask_overlong_question_refused_before_anything_is_spent(ask_env, monkeypatch):
