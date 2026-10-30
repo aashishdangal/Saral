@@ -549,4 +549,4 @@ def test_cache_keys_differ_between_prompt_versions():
 def test_cache_built_for_another_version_is_refused(cache):
     with pytest.raises(ValueError):
         answer_question(QUESTION, hits=hits(), provider=FakeProvider(answer_json()),
-                        cache=cache, prompt_version="answer_v2")
+                        cache=cache, prompt_version="answer_v1")  # cache is built for the default (v2)

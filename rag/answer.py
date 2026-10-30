@@ -28,12 +28,14 @@ from rag.language import QueryLanguage
 from rag.normalise import normalise_for_search
 from rag.search import Hit
 
-# The version lives in the file name so 016c can compare answer_v1 against answer_v2 on the
-# same questions.
-PROMPT_VERSION = "answer_v1"
+# The version lives in the file name so versions can be compared on the same questions.
+# answer_v2 promoted 2026-10-30 after 017k-2 (temperature 0, repair on: 0 ungrounded / 0 wrongly
+# paired; grounded claims 16 and 13 vs v1's 8 over two runs; statuses identical across runs).
+# answer_v1 is kept for rollback: flip this constant back.
+PROMPT_VERSION = "answer_v2"
 PROMPTS_DIR = Path(__file__).resolve().parent / "prompts"
 PROMPT_PATH = PROMPTS_DIR / f"{PROMPT_VERSION}.md"
-# Versions that may be selected for an evaluation run. The default above does not change until a
+# Versions that may be selected for an evaluation run. The default above changes only after a
 # new version has been judged; an allow-list also stops a version string from becoming a path.
 PROMPT_VERSIONS = ("answer_v1", "answer_v2")
 

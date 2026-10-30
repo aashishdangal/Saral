@@ -574,8 +574,8 @@ def test_decide_answer_end_to_end_serves():
 
 
 def test_prompt_comes_from_the_versioned_file():
-    assert PROMPT_PATH.name == "answer_v1.md" and PROMPT_PATH.exists()
-    assert answer_mod.PROMPT_VERSION == "answer_v1"
+    assert PROMPT_PATH.name == "answer_v2.md" and PROMPT_PATH.exists()
+    assert answer_mod.PROMPT_VERSION == "answer_v2"
 
 
 def test_prompt_numbers_sources_and_carries_dates_and_ocr_flag():
@@ -662,8 +662,12 @@ def test_v1_prompt_is_unchanged_by_version_selection():
     # Render the v1 file by hand the same way the old code did and compare byte for byte.
     hits = [make_hit(7, "पहिलो पाठ")]
     default = build_prompt("कति शुल्क लाग्छ?", hits, "ne")
-    assert default == build_prompt("कति शुल्क लाग्छ?", hits, "ne", "answer_v1")
-    assert "Do not number your claims or steps" in default and "5a." not in default
+    v1 = build_prompt("कति शुल्क लाग्छ?", hits, "ne", "answer_v1")
+    # Since 017k-2 the default is v2; v1 must still render when chosen explicitly (rollback).
+    assert default == build_prompt("कति शुल्क लाग्छ?", hits, "ne", "answer_v2")
+    assert default != v1
+    assert "Do not number your claims or steps" in v1 and "5a." not in v1
+    assert "5a. One claim states one fact." in default
     raw = (Path(answer_mod.__file__).parent / "prompts" / "answer_v1.md").read_text(encoding="utf-8")
     assert "Put steps in separate claims in order, without numbering them." in raw
 

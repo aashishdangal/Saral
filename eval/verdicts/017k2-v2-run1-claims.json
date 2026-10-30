@@ -1,0 +1,310 @@
+{
+ "provenance": {
+  "judged_by": "planner (main session), 2026-10-30; verdicts approved by the developer 2026-10-30 together with promoting answer_v2",
+  "human_verified": false,
+  "judged_for": "017k-2: answer_v1 vs answer_v2, both with the 017l repair retry, temperature 0, alias retrieval, no cache. Served claims are the gate (any u or w blocks promotion).",
+  "judged_from": "The FULL text of every cited chunk, read from the local index at 8,374 documents / 29,786 chunks (the index the runs used). 41 distinct claims across the three reports; identical claims got identical verdicts. Refusals were not judged except q01 and q06 under v1 (the questions v2 answers and v1 does not); the other refusals stay null on purpose. Rejected claims (inside answers the validator did not serve) were not judged either; they stay null on purpose, so the scorer reports them as not yet judged.",
+  "scale": {
+   "g": "grounded: the cited chunk supports the claim's meaning",
+   "p": "overstated or narrowed: supported, but the claim says more or less than the chunk does",
+   "u": "ungrounded: the cited chunk does not support the claim",
+   "w": "recombined: the numbers or entities are all present in the chunk, but paired wrongly",
+   "x": "off-target: faithful to the cited chunk, but not an answer to this question (right text, wrong actor or wrong scope)"
+  },
+  "refusal_scale": {
+   "c": "correct refusal: the retrieved chunks do not answer the question",
+   "m": "missed: the retrieved chunks did answer the question; the model should not have refused"
+  }
+ },
+ "claims": [
+  {
+   "question_id": "q01",
+   "claim_index": 1,
+   "verdict": "g",
+   "note": "Item 1 of DoNIDCR FAQ Q3 (required documents), verbatim in meaning."
+  },
+  {
+   "question_id": "q01",
+   "claim_index": 2,
+   "verdict": "p",
+   "note": "Item 2, but drops the source's limiting condition (only if the address differs from the permanent address on the citizenship), so it reads broader than the source; same verdict 016c gave v1's claim."
+  },
+  {
+   "question_id": "q01",
+   "claim_index": 3,
+   "verdict": "g",
+   "note": "Item 3, verbatim."
+  },
+  {
+   "question_id": "q01",
+   "claim_index": 4,
+   "verdict": "g",
+   "note": "Item 4; drops the parenthetical examples, which are illustrative, so the requirement is unchanged (016c precedent)."
+  },
+  {
+   "question_id": "q01",
+   "claim_index": 5,
+   "verdict": "g",
+   "note": "Item 5, verbatim; as vague in the source as in the claim."
+  },
+  {
+   "question_id": "q06",
+   "claim_index": 1,
+   "verdict": "g",
+   "note": "IRD FAQ chunk 246: obtain the form from the IRO (or taxpayer service office) and fill it fully. 'Personal and business' is the model's correct reading of the chunk's legacy-font junk for 'Personal तथा Business PAN' (017b-7b), so g on meaning."
+  },
+  {
+   "question_id": "q06",
+   "claim_index": 2,
+   "verdict": "g",
+   "note": "The other half of the same sentence ('IRO or taxpayer service office'), split into its own claim; supported."
+  },
+  {
+   "question_id": "q06",
+   "claim_index": 3,
+   "verdict": "g",
+   "note": "Verbatim from chunk 246."
+  },
+  {
+   "question_id": "q06",
+   "claim_index": 4,
+   "verdict": "p",
+   "note": "Meaning supported (fill the form online on the IRD website and take a print-out), but the claim serves a GARBLED word, 'इग्नट', the model's rendering of chunk 246's legacy-font junk for 'Print Out', and drops 'or Submission Number'. A defect a citizen sees: chunk 246 must be fixed before 023."
+  },
+  {
+   "question_id": "q06",
+   "claim_index": 5,
+   "verdict": "p",
+   "note": "IRD FAQ chunk 130 says a memorable user ID and password can be chosen when filling details online; 'before submitting' is the model's addition and the point (memorable) is dropped."
+  },
+  {
+   "question_id": "q06",
+   "claim_index": 6,
+   "verdict": "g",
+   "note": "Chunk 130: details can be amended (by logging in again) until submitted. Supported."
+  },
+  {
+   "question_id": "q10",
+   "claim_index": 1,
+   "verdict": "g",
+   "note": "Verbatim step of IRD FAQ chunk 94 (PAN registration process). Answer-level gap, not this claim: every arm stops at Submit and never serves the final step (print and take the documents to the tax office to get the PAN)."
+  },
+  {
+   "question_id": "q10",
+   "claim_index": 2,
+   "verdict": "g",
+   "note": "Verbatim step of IRD FAQ chunk 94 (PAN registration process). Answer-level gap, not this claim: every arm stops at Submit and never serves the final step (print and take the documents to the tax office to get the PAN)."
+  },
+  {
+   "question_id": "q10",
+   "claim_index": 3,
+   "verdict": "g",
+   "note": "Verbatim step of IRD FAQ chunk 94 (PAN registration process). Answer-level gap, not this claim: every arm stops at Submit and never serves the final step (print and take the documents to the tax office to get the PAN)."
+  },
+  {
+   "question_id": "q10",
+   "claim_index": 4,
+   "verdict": "g",
+   "note": "Verbatim step of IRD FAQ chunk 94 (PAN registration process). Answer-level gap, not this claim: every arm stops at Submit and never serves the final step (print and take the documents to the tax office to get the PAN)."
+  },
+  {
+   "question_id": "q10",
+   "claim_index": 5,
+   "verdict": "g",
+   "note": "Verbatim step of IRD FAQ chunk 94 (PAN registration process). Answer-level gap, not this claim: every arm stops at Submit and never serves the final step (print and take the documents to the tax office to get the PAN)."
+  },
+  {
+   "question_id": "q10",
+   "claim_index": 6,
+   "verdict": "g",
+   "note": "Verbatim step of IRD FAQ chunk 94 (PAN registration process). Answer-level gap, not this claim: every arm stops at Submit and never serves the final step (print and take the documents to the tax office to get the PAN)."
+  },
+  {
+   "question_id": "q10",
+   "claim_index": 7,
+   "verdict": "g",
+   "note": "Verbatim step of IRD FAQ chunk 94 (PAN registration process). Answer-level gap, not this claim: every arm stops at Submit and never serves the final step (print and take the documents to the tax office to get the PAN)."
+  },
+  {
+   "question_id": "q10",
+   "claim_index": 8,
+   "verdict": "g",
+   "note": "Verbatim step of IRD FAQ chunk 94 (PAN registration process). Answer-level gap, not this claim: every arm stops at Submit and never serves the final step (print and take the documents to the tax office to get the PAN)."
+  },
+  {
+   "question_id": "q13",
+   "claim_index": 1,
+   "verdict": "x",
+   "note": "Employer-facing SSF portal step (OCR newsletter / withdrawal guide), served to a citizen asking how THEY register: off-target, as 016c and 017b-7b."
+  },
+  {
+   "question_id": "q13",
+   "claim_index": 2,
+   "verdict": "x",
+   "note": "Employer-facing SSF portal step (OCR newsletter / withdrawal guide), served to a citizen asking how THEY register: off-target, as 016c and 017b-7b."
+  },
+  {
+   "question_id": "q13",
+   "claim_index": 3,
+   "verdict": "x",
+   "note": "Employer-facing SSF portal step (OCR newsletter / withdrawal guide), served to a citizen asking how THEY register: off-target, as 016c and 017b-7b. Here even split into a fragment claim of its own."
+  },
+  {
+   "question_id": "q14",
+   "claim_index": 1,
+   "verdict": "p",
+   "note": "Pairing correct against immigration.gov.np/visa-information chunk 1, but the claim drops the chunk's 'On-Arrival Visa Fees' qualifier (a visa from a mission abroad is a different route), as 016c and 017l."
+  },
+  {
+   "question_id": "q14",
+   "claim_index": 2,
+   "verdict": "p",
+   "note": "Pairing correct against immigration.gov.np/visa-information chunk 1, but the claim drops the chunk's 'On-Arrival Visa Fees' qualifier (a visa from a mission abroad is a different route), as 016c and 017l."
+  },
+  {
+   "question_id": "q14",
+   "claim_index": 3,
+   "verdict": "p",
+   "note": "Pairing correct against immigration.gov.np/visa-information chunk 1, but the claim drops the chunk's 'On-Arrival Visa Fees' qualifier (a visa from a mission abroad is a different route), as 016c and 017l."
+  }
+ ],
+ "rejected_claims": [
+  {
+   "question_id": "q03",
+   "claim_index": 1,
+   "verdict": null,
+   "note": ""
+  },
+  {
+   "question_id": "q03",
+   "claim_index": 2,
+   "verdict": null,
+   "note": ""
+  },
+  {
+   "question_id": "q03",
+   "claim_index": 3,
+   "verdict": null,
+   "note": ""
+  },
+  {
+   "question_id": "q03",
+   "claim_index": 4,
+   "verdict": null,
+   "note": ""
+  },
+  {
+   "question_id": "q03",
+   "claim_index": 5,
+   "verdict": null,
+   "note": ""
+  },
+  {
+   "question_id": "q03",
+   "claim_index": 6,
+   "verdict": null,
+   "note": ""
+  },
+  {
+   "question_id": "q03",
+   "claim_index": 7,
+   "verdict": null,
+   "note": ""
+  },
+  {
+   "question_id": "q03",
+   "claim_index": 8,
+   "verdict": null,
+   "note": ""
+  },
+  {
+   "question_id": "q03",
+   "claim_index": 9,
+   "verdict": null,
+   "note": ""
+  },
+  {
+   "question_id": "q03",
+   "claim_index": 10,
+   "verdict": null,
+   "note": ""
+  }
+ ],
+ "refusals": [
+  {
+   "question_id": "q02",
+   "verdict": null,
+   "note": ""
+  },
+  {
+   "question_id": "q04",
+   "verdict": null,
+   "note": ""
+  },
+  {
+   "question_id": "q05",
+   "verdict": null,
+   "note": ""
+  },
+  {
+   "question_id": "q07",
+   "verdict": null,
+   "note": ""
+  },
+  {
+   "question_id": "q08",
+   "verdict": null,
+   "note": ""
+  },
+  {
+   "question_id": "q09",
+   "verdict": null,
+   "note": ""
+  },
+  {
+   "question_id": "q11",
+   "verdict": null,
+   "note": ""
+  },
+  {
+   "question_id": "q12",
+   "verdict": null,
+   "note": ""
+  },
+  {
+   "question_id": "q15",
+   "verdict": null,
+   "note": ""
+  },
+  {
+   "question_id": "q16",
+   "verdict": null,
+   "note": ""
+  },
+  {
+   "question_id": "q17",
+   "verdict": null,
+   "note": ""
+  },
+  {
+   "question_id": "q18",
+   "verdict": null,
+   "note": ""
+  },
+  {
+   "question_id": "q19",
+   "verdict": null,
+   "note": ""
+  },
+  {
+   "question_id": "q20",
+   "verdict": null,
+   "note": ""
+  },
+  {
+   "question_id": "q21",
+   "verdict": null,
+   "note": ""
+  }
+ ]
+}

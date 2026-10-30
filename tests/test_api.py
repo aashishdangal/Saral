@@ -364,6 +364,20 @@ def test_ask_answered(ask_env):
     assert body["help_links"] == []
 
 
+def test_ask_builds_its_prompt_from_answer_v2_by_default(ask_env):
+    # 017k-2: no model call, just check which prompt text the provider is handed.
+    seen: list[str] = []
+
+    class Recording(FakeProvider):
+        def generate(self, prompt):
+            seen.append(prompt)
+            return super().generate(prompt)
+
+    ask_env(Recording(good_answer()))
+    assert post_ask().status_code == 200
+    assert seen and "One claim states one fact" in seen[0]
+
+
 def test_ask_abstained_is_200_with_reason_and_no_answer(ask_env):
     ask_env(FakeProvider(good_answer(abstained=True, reason="स्रोतहरूमा यसबारे जानकारी छैन")))
     r = post_ask()
