@@ -688,7 +688,14 @@ def select(
         # .get, not [...]: a document too short to judge is absent from the mapping and kept.
         share = damage.get(chunk["source_url"], 0.0)
         if share < DAMAGE_THRESHOLD:
-            decisions.append(Decision(chunk, True))
+            # 017d-2: the `reocr` verdict is lifted ONLY on evidence. The verdict is consulted below
+            # solely for a document above the cut, so a document whose chunks now come from a
+            # reviewed OCR record with at least one gate-passed page, and whose OCR text measures
+            # under the cut, simply stays. It is marked, so reocr_queue and the report can tell
+            # "recovered" from "never queued". Damaged OCR (share above the cut) falls through to
+            # the branch below and drops again, still queued: it is not recovered.
+            recovered = ocr_recovered(chunk) and _is_reocr(reviews, chunk)
+            decisions.append(Decision(chunk, True, verdict=VERDICT_REOCR if recovered else None))
             continue
         # Above the cut. A recorded verdict wins over both the service signal and the rule,
         # because a human looked at this exact document.
@@ -757,15 +764,26 @@ def select(
     ]
 
 
-def reocr_queue(decisions: list[Decision]) -> list[dict]:
-    """Documents a verdict marked `reocr`: real service content, dropped until step 009 repairs it.
+def ocr_recovered(chunk: dict) -> bool:
+    """Does this chunk come from a gated OCR record with at least one gate-passed page used?
 
-    These are NOT lost content, they are queued content, and that distinction only survives if
-    something prints it. One entry per document.
+    `ocr_gate` is written by processing/chunk.py only for records OCR'd under the readability
+    gate (017d), so step 009's older OCR chunks never count as evidence.
     """
+    gate = chunk.get("ocr_gate")
+    return bool(chunk.get("is_ocr")) and isinstance(gate, dict) and gate.get("pages_used", 0) >= 1
+
+
+def _is_reocr(reviews: dict[str, DamageVerdict], chunk: dict) -> bool:
+    reviewed = reviews.get(chunk["source_url"])
+    return reviewed is not None and reviewed.verdict == VERDICT_REOCR
+
+
+def recovered_reocr(decisions: list[Decision]) -> list[dict]:
+    """`reocr` documents that now have kept OCR chunks (so they left the queue). One per document."""
     seen: dict[str, dict] = {}
     for d in decisions:
-        if d.verdict != VERDICT_REOCR:
+        if d.verdict != VERDICT_REOCR or not d.kept:
             continue
         url = d.chunk["source_url"]
         entry = seen.setdefault(
@@ -773,6 +791,39 @@ def reocr_queue(decisions: list[Decision]) -> list[dict]:
         )
         entry["chunks"] += 1
     return sorted(seen.values(), key=lambda e: -e["chunks"])
+
+
+def reocr_queue(decisions: list[Decision]) -> list[dict]:
+    """Documents a verdict marked `reocr`: real service content, dropped until step 009 repairs it.
+
+    These are NOT lost content, they are queued content, and that distinction only survives if
+    something prints it. One entry per document. A document whose chunks are KEPT (017d-2: now
+    recovered from a reviewed OCR record) is no longer queued; see recovered_reocr().
+    """
+    seen: dict[str, dict] = {}
+    for d in decisions:
+        if d.verdict != VERDICT_REOCR or d.kept:
+            continue
+        url = d.chunk["source_url"]
+        entry = seen.setdefault(
+            url, {"source_url": url, "title": d.chunk.get("title") or "", "chunks": 0}
+        )
+        entry["chunks"] += 1
+    return sorted(seen.values(), key=lambda e: -e["chunks"])
+
+
+def unaccounted_reocr(
+    decisions: list[Decision], verdicts: dict[str, DamageVerdict] | None = None
+) -> list[str]:
+    """`reocr` URLs that are neither kept (recovered) nor in the worklist: content that vanished.
+
+    A reviewed re-OCR document must always be somewhere a person can see it. If it has no chunk
+    in this run at all (say it was never chunked), it is in neither list and nobody would know.
+    """
+    reviews = load_damage_verdicts() if verdicts is None else verdicts
+    accounted = {e["source_url"] for e in recovered_reocr(decisions)}
+    accounted |= {e["source_url"] for e in reocr_queue(decisions)}
+    return sorted(u for u, v in reviews.items() if v.verdict == VERDICT_REOCR and u not in accounted)
 
 
 def held_for_review(decisions: list[Decision]) -> list[dict]:

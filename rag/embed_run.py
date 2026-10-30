@@ -45,8 +45,10 @@ from rag.selection import (
     Decision,
     held_for_review,
     kept_chunks,
+    recovered_reocr,
     reocr_queue,
     select,
+    unaccounted_reocr,
 )
 
 CACHE_PATH = Path(__file__).resolve().parent.parent / "data" / "embeddings" / "cache.sqlite"
@@ -291,6 +293,16 @@ def _print_selection(total: int, decisions: list[Decision]) -> list[dict]:
         )
         for entry in review:
             print(f"  {entry['chunks']:>4}ch  {entry['title'][:52] or entry['source_url'][-52:]}")
+    # 017d-2. Informational, NOT a subtotal: these chunks are inside `kept` above. A re-OCR'd
+    # document that stays damaged is not here; it is still in the worklist below.
+    recovered = recovered_reocr(decisions)
+    if recovered:
+        print()
+        print(
+            f"RE-OCR RECOVERED: {len(recovered)} documents "
+            f"({sum(e['chunks'] for e in recovered)} chunks) left the worklist; their kept chunks "
+            "come from a reviewed OCR record that passed the readability gate."
+        )
     queued = reocr_queue(decisions)
     if queued:
         print()
@@ -301,6 +313,9 @@ def _print_selection(total: int, decisions: list[Decision]) -> list[dict]:
         )
         for entry in queued:
             print(f"  {entry['chunks']:>4}ch  {entry['title'][:52] or entry['source_url'][-52:]}")
+    # Completeness: every reviewed `reocr` document is either recovered or queued. Loud if not.
+    for url in unaccounted_reocr(decisions):
+        print(f"WARNING: reocr verdict for {url} is neither kept nor in the re-OCR worklist")
     return kept
 
 

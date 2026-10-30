@@ -41,13 +41,17 @@ def main() -> None:
     )
     root = parser.parse_args().processed_root
     ocr_dir = next(root.glob("nepalpassport.gov.np/*/ocr"))
-    shares, damages, rows = [], [], []
+    shares, damages, confidences, rows = [], [], [], []
     for path in sorted(ocr_dir.glob("*.json")):
         record = json.loads(path.read_text(encoding="utf-8"))
         for page in record["pages"]:
-            result = judge_page(page["text"], status=page["status"])
+            result = judge_page(
+                page["text"], status=page["status"], mean_confidence=page.get("mean_confidence")
+            )
             rows.append((record["body_sha256"][:8], page["page"], result))
             m = result["measures"]
+            if m["mean_confidence"] is not None:
+                confidences.append(m["mean_confidence"])
             if m["letter_share"] is not None and result["gate"] != "empty":
                 shares.append(m["letter_share"])
             if m["damage_share"] is not None and m["devanagari_words"] >= 20:
@@ -56,6 +60,11 @@ def main() -> None:
     for pct in (0, 1, 5, 10, 50):
         print(f"letter_share p{pct:<2}: {percentile(shares, pct):.4f}")
     print(f"letter_share mean {statistics.fmean(shares):.4f}")
+    # 017d-2: the confidence cut (MIN_MEAN_CONFIDENCE) is set just below this p1.
+    print(f"pages with a mean_confidence: {len(confidences)}")
+    for pct in (0, 1, 2, 5, 10, 50):
+        print(f"mean_confidence p{pct:<2}: {percentile(confidences, pct):.2f}")
+    print(f"mean_confidence mean {statistics.fmean(confidences):.2f}")
     if damages:
         print(
             f"damage_share (pages >= 20 words) max {max(damages):.4f}  p99 {percentile(damages, 99):.4f}"

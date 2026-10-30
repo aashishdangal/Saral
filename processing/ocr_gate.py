@@ -6,7 +6,8 @@ OCR'd page is judged here and carries `gate: pass | fail | empty` with the reaso
 values. Nothing is dropped: a failed page keeps its text in the record, so a human can look at it,
 and a consumer decides what to do with the verdict.
 
-No new heuristics were invented. Three existing measures are reused:
+No new heuristics were invented. Three existing measures are reused (a fourth, Tesseract's own
+page confidence, was added in 017d-2; see MIN_MEAN_CONFIDENCE):
 
 1. 008b's wrong-Unicode damage measure (`mark_initial_counts`): the share of Devanagari words that
    open on a combining mark. The same cut the selection rule uses (`DAMAGE_THRESHOLD`, 10%).
@@ -50,6 +51,16 @@ MIN_PREETI_JUDGED_LINES = 5
 # and does not delete it.
 MIN_LETTER_SHARE = 0.50
 
+# Tesseract's own mean word confidence for the page (0-100), the fourth measure (017d-2). It closes
+# the gap letter share cannot: garbage made of Latin LETTERS ("FI We adel BT") is ~100% letters and
+# not Preeti-shaped, but Tesseract is unsure of it. DERIVED FROM DATA the same way as the letter
+# share: scripts/ocr_gate_baseline.py on the same 157 known-good pages (nepalpassport.gov.np):
+# min = 69.37, p1 = 71.26, p2 = 74.65, p5 = 78.57, median = 92.23. The cut 70 is a round number just
+# below p1. One known-good page (69.37, a dense table) still fails: an accepted false alarm, since
+# `fail` flags a page and deletes nothing. A page whose confidence is unknown (None) is not failed
+# on this measure: absence of evidence is not evidence of garbage.
+MIN_MEAN_CONFIDENCE = 70.0
+
 _DEVANAGARI_START, _DEVANAGARI_END = 0x0900, 0x097F
 
 
@@ -73,10 +84,11 @@ def letter_share(text: str) -> float | None:
     return sum(1 for c in chars if _is_letter(c)) / len(chars)
 
 
-def judge_page(text: str, *, status: str = "ok") -> dict:
+def judge_page(text: str, *, status: str = "ok", mean_confidence: float | None = None) -> dict:
     """The gate result for one page: {"gate", "reasons", "measures"}.
 
     `status` is the page's OCR status; a page whose OCR itself failed cannot be judged readable.
+    `mean_confidence` is the page's stored Tesseract confidence; None = not known (not judged).
     """
     nonspace = len("".join((text or "").split()))
     words, bad = mark_initial_counts(text)
@@ -90,6 +102,7 @@ def judge_page(text: str, *, status: str = "ok") -> dict:
         "damage_share": round(damage, 4) if damage is not None else None,
         "preeti_lines": preeti_hits,
         "judged_lines": judged,
+        "mean_confidence": mean_confidence,
     }
     if status != "ok":
         return {"gate": FAIL, "reasons": ["ocr_failed"], "measures": measures}
@@ -103,6 +116,8 @@ def judge_page(text: str, *, status: str = "ok") -> dict:
         reasons.append("raw_preeti_lines")
     if share is not None and share < MIN_LETTER_SHARE:
         reasons.append("low_letter_share")
+    if mean_confidence is not None and mean_confidence < MIN_MEAN_CONFIDENCE:
+        reasons.append("low_confidence")
     return {"gate": FAIL if reasons else PASS, "reasons": reasons, "measures": measures}
 
 

@@ -85,12 +85,22 @@ def test_a_page_whose_ocr_failed_fails_with_that_reason():
     assert result["gate"] == "fail" and result["reasons"] == ["ocr_failed"]
 
 
-def test_latin_letter_garbage_is_not_caught_yet():
-    # KNOWN GAP, documented on purpose: Tesseract garbage made of Latin LETTERS has a high letter
-    # share and is not Preeti-shaped, so the gate passes it. A confidence-based check is planned
-    # in step 017d-2. When that lands, this test should be flipped to expect "fail".
+def test_latin_letter_garbage_fails_on_tesseracts_low_confidence():
+    # Garbage made of Latin LETTERS has a high letter share and is not Preeti-shaped, so the three
+    # older measures pass it (asserted below, so the test fails if they ever start catching it
+    # and this one stops proving the new measure). Real Tesseract is unsure of such text; the
+    # confidence below is a plausible value for it, not a measured one.
     garbage = "\n".join(["FI We adel BT Weert AIST"] * 10)
-    assert ocr_gate.judge_page(garbage)["gate"] == "pass"
+    assert ocr_gate.judge_page(garbage)["gate"] == "pass"  # confidence unknown: not judged on it
+    result = ocr_gate.judge_page(garbage, mean_confidence=45.0)
+    assert result["gate"] == "fail" and result["reasons"] == ["low_confidence"]
+    assert result["measures"]["mean_confidence"] == 45.0
+
+
+def test_confidence_boundary_just_below_the_cut_fails_just_above_passes():
+    below = ocr_gate.judge_page(CLEAN_NEPALI, mean_confidence=ocr_gate.MIN_MEAN_CONFIDENCE - 0.01)
+    at_cut = ocr_gate.judge_page(CLEAN_NEPALI, mean_confidence=ocr_gate.MIN_MEAN_CONFIDENCE)
+    assert below["reasons"] == ["low_confidence"] and at_cut["gate"] == "pass"
 
 
 def test_letter_share_boundary_just_below_fails_just_above_passes():

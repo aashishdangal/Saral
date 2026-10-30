@@ -38,7 +38,8 @@ from pathlib import Path
 
 from processing import legacy_english_repair as legacy_repair
 from processing.chunk import ChunkError, build_index, chunk_all
-from processing.dedup_run import PLAN_NAME
+from processing.dedup import OCR
+from processing.dedup_run import PLAN_NAME, ocr_page_usage
 from processing.extract_run import ExtractionError, load_json, write_index
 from processing.metadata_run import TAGS_NAME, authoritative_texts
 from processing.run_paths import processed_root, resolve_out_dir
@@ -62,6 +63,20 @@ def bge_m3_token_counter() -> Callable[[str], int]:
     # the model accepts, which does not matter here because we only count and never embed.
     tokenizer.model_max_length = 10**9
     return lambda text: len(tokenizer.encode(text, add_special_tokens=False))
+
+
+def ocr_gate_usage(plan: dict, ocr_dir: Path) -> dict[str, dict]:
+    """sha -> page usage, for the included records whose authoritative text is a GATED OCR record.
+
+    Records OCR'd by step 009 carry no gate and are absent (their chunks stay as they were).
+    """
+    usage = {}
+    for sha, entry in plan["records"].items():
+        if entry["include_in_chunking"] and entry["authoritative_text"] == OCR:
+            found = ocr_page_usage(load_json(ocr_dir / f"{sha}.json", "re-run the OCR step"))
+            if found is not None:
+                usage[sha] = found
+    return usage
 
 
 def run(
@@ -88,13 +103,16 @@ def run(
         raise ExtractionError(str(exc)) from exc
     urls = {sha: plan["records"][sha]["url"] for sha in texts}
     texts, repair_stats = legacy_repair.repair_documents(texts, urls, table)
+    usage = ocr_gate_usage(plan, out_dir / "ocr")
     try:
         rows, skipped, review, windowed = chunk_all(
-            plan, tags["records"], texts, count_tokens or bge_m3_token_counter()
+            plan, tags["records"], texts, count_tokens or bge_m3_token_counter(), usage
         )
     except ChunkError as exc:
         raise ExtractionError(str(exc)) from exc
     index = build_index(rows, skipped, windowed)
+    # Which gated OCR documents were chunked, and how many of their pages the gate let through.
+    index["ocr_gate_usage"] = {sha: usage[sha] for sha in sorted(usage)}
     # Provenance: which reviewed table shaped this run's text, and how often each entry fired.
     index["legacy_english_repair"] = legacy_repair.provenance(table, repair_stats)
 

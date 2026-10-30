@@ -116,27 +116,52 @@ def ocr_document(
     )  # fmt: skip
 
 
-def gated(pages: list[dict], work_list_info: dict | None) -> tuple[list[dict], dict | None]:
+def gate_pages(pages: list[dict]) -> list[dict]:
+    """Copies of `pages`, each with a fresh `gate` verdict. Pure: no OCR, nothing mutated.
+
+    The page's stored `mean_confidence` is the gate's fourth measure (017d-2); a page that has none
+    is simply not judged on it.
+    """
+    return [
+        {
+            **p,
+            "gate": ocr_gate.judge_page(
+                p["text"], status=p["status"], mean_confidence=p.get("mean_confidence")
+            ),
+        }
+        for p in pages
+    ]
+
+
+def gate_fields(judged: list[dict], *, regated: bool) -> dict:
+    """The record fields that hold the gate's outcome (everything a re-gate may rewrite)."""
+    return {
+        "gate_summary": ocr_gate.summarise(judged),
+        # The numbers the verdicts were made with, so a record explains its own `fail`s.
+        "gate_thresholds": {
+            "empty_below_chars": ocr_gate.EMPTY_BELOW_CHARS,
+            "min_letter_share": ocr_gate.MIN_LETTER_SHARE,
+            "min_mean_confidence": ocr_gate.MIN_MEAN_CONFIDENCE,
+            "damage_share": ocr_gate.DAMAGE_THRESHOLD,
+            "min_damage_words_page": ocr_gate.MIN_DAMAGE_WORDS_PAGE,
+            "min_preeti_judged_lines": ocr_gate.MIN_PREETI_JUDGED_LINES,
+        },
+        # Provenance: True = judged again from the STORED page text and confidence, with no OCR run.
+        "gate_provenance": {"regated_from_stored_text": regated},
+    }
+
+
+def gated(
+    pages: list[dict], work_list_info: dict | None, *, regated: bool = False
+) -> tuple[list[dict], dict | None]:
     """Judge every page (reviewed mode only); return (pages with a `gate` key, record extras).
 
     Pages are copied, never mutated, so re-gating stored pages on resume is repeatable.
     """
     if work_list_info is None:
         return pages, None
-    judged = [{**p, "gate": ocr_gate.judge_page(p["text"], status=p["status"])} for p in pages]
-    extra = {
-        "work_list": work_list_info,
-        "gate_summary": ocr_gate.summarise(judged),
-        # The numbers the verdicts were made with, so a record explains its own `fail`s.
-        "gate_thresholds": {
-            "empty_below_chars": ocr_gate.EMPTY_BELOW_CHARS,
-            "min_letter_share": ocr_gate.MIN_LETTER_SHARE,
-            "damage_share": ocr_gate.DAMAGE_THRESHOLD,
-            "min_damage_words_page": ocr_gate.MIN_DAMAGE_WORDS_PAGE,
-            "min_preeti_judged_lines": ocr_gate.MIN_PREETI_JUDGED_LINES,
-        },
-    }
-    return judged, extra
+    judged = gate_pages(pages)
+    return judged, {"work_list": work_list_info, **gate_fields(judged, regated=regated)}
 
 
 def refreshed(old: dict, entry: dict, engine: str, dpi: int) -> dict:
@@ -370,6 +395,12 @@ def run_reviewed(
             # No OCR: re-judge the stored pages and re-stamp the provenance (the verdict file or
             # the gate thresholds may have changed since the text was read).
             pages, extra = gated(old["pages"], item["work_list"])
+            # Provenance must be stable across repeat runs (a second run must not rewrite the file),
+            # so "re-gated" is recorded only when this pass really changed a verdict.
+            if [p["gate"] for p in pages] != [p.get("gate") for p in old["pages"]]:
+                extra["gate_provenance"] = {"regated_from_stored_text": True}
+            elif "gate_provenance" in old:
+                extra["gate_provenance"] = old["gate_provenance"]
             record = build_record(
                 body_sha256=sha, url=item["entry"]["url"], title_hint=item["entry"]["title_hint"],
                 kind=old["kind"], reasons=item["entry"]["reasons"], pages=pages, engine=engine,
@@ -395,7 +426,17 @@ def run_reviewed(
         records.append(record)
         touched.setdefault(out_dir, []).append(record)
 
-    # The sidecar index is shared with 008c-mode records: merge by hash, never replace.
+    merge_into_index(touched)
+    print(
+        f"\n{len(records)} documents ({len(skipped)} already done, skipped), "
+        f"{time.monotonic() - started:.0f}s total"
+    )
+    report_gate(records)
+    return records
+
+
+def merge_into_index(touched: dict[Path, list[dict]]) -> None:
+    """The sidecar index is shared with 008c-mode records: merge by hash, never replace."""
     for out_dir, new in touched.items():
         index_path = out_dir / "ocr" / SIDECAR_INDEX_NAME
         merged: dict[str, dict] = {}
@@ -414,12 +455,46 @@ def run_reviewed(
             SIDECAR_INDEX_NAME,
             "".join(json.dumps(merged[k], ensure_ascii=False) + "\n" for k in sorted(merged)),
         )
-    print(
-        f"\n{len(records)} documents ({len(skipped)} already done, skipped), "
-        f"{time.monotonic() - started:.0f}s total"
+
+
+def regate_record(old: dict) -> dict:
+    """The same record with only its gate fields re-judged from the STORED text and confidence.
+
+    Nothing else changes: not one page text, not the OCR settings, not the verdict provenance. Used
+    when the gate gains a measure (017d-2 added Tesseract's confidence) so 30 minutes of OCR are not
+    repeated to apply a new judgement to text we already hold.
+    """
+    judged = gate_pages(old["pages"])
+    return {**old, "pages": judged, **gate_fields(judged, regated=True)}
+
+
+def regate_reviewed(
+    verdicts_path: Path | None = None,
+    out_root: Path | None = None,
+    raw_root_dir: Path | None = None,
+) -> list[tuple[dict, dict]]:
+    """Re-gate every approved record on disk, atomically; return (old, new) pairs.
+
+    A record that is missing is an error (this mode never OCRs). An unchanged record is not
+    rewritten. Each file goes through write_index (temp file + os.replace).
+    """
+    items = reviewed_work_list(
+        verdicts_path or REVIEWED_PATH, out_root or processed_root(), raw_root_dir or raw_root()
     )
-    report_gate(records)
-    return records
+    pairs, touched = [], {}
+    for item in items:
+        ocr_dir = item["out_dir"] / "ocr"
+        path = ocr_dir / f"{item['sha']}.json"
+        old = existing_record(path)
+        if not isinstance(old, dict) or (old.get("work_list") or {}).get("source") != REVIEWED_NAME:
+            raise ExtractionError(f"no reviewed OCR record at {path}; run --reviewed first")
+        new = regate_record(old)
+        if new != old:
+            write_index(ocr_dir, path.name, json.dumps(new, ensure_ascii=False, indent=2) + "\n")
+        pairs.append((old, new))
+        touched.setdefault(item["out_dir"], []).append(new)
+    merge_into_index(touched)
+    return pairs
 
 
 def report_gate(records: list[dict]) -> None:
@@ -490,7 +565,21 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--force", action="store_true", help="redo documents that are already OCR'd"
     )
+    parser.add_argument(
+        "--regate",
+        action="store_true",
+        help="re-judge the reviewed records' pages from their stored text (no OCR) and rewrite "
+        "only the gate fields",
+    )
     args = parser.parse_args(argv)
+    if args.regate:
+        try:
+            pairs = regate_reviewed()
+        except (ExtractionError, FileNotFoundError) as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            sys.exit(1)
+        report_gate([new for _, new in pairs])
+        return
     if args.reviewed == (args.run_dir is not None):
         parser.error("give either a run_dir (008c mode) or --reviewed, not both or neither")
     try:

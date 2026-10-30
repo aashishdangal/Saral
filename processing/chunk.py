@@ -91,6 +91,22 @@ _SENTENCE_END = re.compile(rf"(?:(?<![{_DIGIT}])।|।(?![{_DIGIT}])|[?!]|\.(?=
 _WORD = re.compile(r"\s*\S+\s*")
 
 
+# 017d-2: a run of OCR pages left out by the readability gate is replaced by one marker line.
+# The chunker treats it as a HARD boundary: text before and after a gap is not adjacent in the
+# source, so a chunk (or its overlap) must never splice a fee row onto an unrelated label.
+_GAP_MARKER = re.compile(r"\s*\[पृष्ठ [^\]\n]* हटाइयो / pages? [^\]\n]* omitted: unreadable OCR\]\s*")
+
+
+def gap_marker(first: int, last: int) -> str:
+    """The marker line for skipped pages first..last (kept short; bilingual as chunks are Nepali)."""
+    span = f"{first}" if first == last else f"{first}–{last}"
+    return f"[पृष्ठ {span} हटाइयो / pages {span} omitted: unreadable OCR]"
+
+
+def _is_gap(atom_text: str) -> bool:
+    return _GAP_MARKER.fullmatch(atom_text) is not None
+
+
 class ChunkError(ValueError):
     """The inputs do not reconcile (a planned record has no tags, a tag field is missing)."""
 
@@ -244,7 +260,9 @@ def chunk_text(text: str, count_tokens: Callable[[str], int]) -> list[Chunk]:
     i = pos = 0  # next atom, and its character offset in `text`
     new_start = 0  # where the previous chunk's own new text began
     while i < len(atoms):
-        start = _overlap_start(text, new_start, pos, count_tokens) if chunks else pos
+        # No overlap across a gap: the previous chunk ended on the marker, so start fresh.
+        after_gap = bool(chunks) and _is_gap(atoms[i - 1].text)
+        start = _overlap_start(text, new_start, pos, count_tokens) if chunks and not after_gap else pos
         used = count_tokens(text[start:pos]) if start < pos else 0
         j, end, windowed = i, pos, False
         # The overlap counts toward the target, so a chunk is about TARGET_TOKENS in all. An atom
@@ -254,6 +272,8 @@ def chunk_text(text: str, count_tokens: Callable[[str], int]) -> list[Chunk]:
             end += len(atoms[j].text)
             windowed = windowed or atoms[j].windowed
             j += 1
+            if _is_gap(atoms[j - 1].text):
+                break  # the marker closes this chunk; the next one starts after the gap
         body = text[start:end]
         tokens = count_tokens(body)
         if tokens > MAX_TOKENS and start < pos:
@@ -303,6 +323,7 @@ def chunk_all(
     tags: dict[str, dict],
     texts: dict[str, str],
     count_tokens: Callable[[str], int],
+    ocr_usage: dict[str, dict] | None = None,
 ) -> tuple[list[dict], dict[str, dict], list[str], dict[str, dict]]:
     """(chunk rows ordered by (content_hash, chunk_index), skipped records, review notes, windowed).
 
@@ -312,7 +333,13 @@ def chunk_all(
 
     `tags`: sha -> tags.json record. `texts`: sha -> authoritative text with shared blocks removed.
     A planned record with no tags entry or a missing tag field is an error, never a default.
+
+    `ocr_usage` (017d-2): sha -> {"pages_used", "skipped_fail", "skipped_empty"} for records whose
+    OCR text was gated page by page. Those records' chunks get an `ocr_gate` key with it; chunks of
+    every other record are unchanged. rag/selection.py reads it as the evidence that a reviewed
+    OCR record really supplied the text.
     """
+    ocr_usage = ocr_usage or {}
     try:
         check_plan(plan)
     except MetadataError as exc:
@@ -377,6 +404,7 @@ def chunk_all(
                     "from_shared_body": from_shared,
                     "split_reason": chunk.split_reason,
                     **{field: tag[field] for field in TAG_FIELDS},
+                    **({"ocr_gate": ocr_usage[sha]} if sha in ocr_usage else {}),
                 }
             )
     return rows, skipped, review, windowed

@@ -23,6 +23,7 @@ import json
 import sys
 from pathlib import Path
 
+from processing.chunk import gap_marker
 from processing.dedup import (
     REASON_OCR_MISSING,
     REASON_PREETI_MISSING,
@@ -77,9 +78,62 @@ def read_rows(index_path: Path) -> list[dict]:
     return rows
 
 
+def _usable_pages(record: dict) -> list[dict]:
+    """The pages whose text may be chunked.
+
+    009's and 008d's records carry no gate, so every page counts (unchanged behaviour). A record
+    made with the readability gate (017d-1) says so with `gate_summary`; only its `pass` pages
+    count then. A page of such a record that somehow lacks a verdict is left out: fail closed.
+    """
+    if "gate_summary" not in record:
+        return record["pages"]
+    return [p for p in record["pages"] if (p.get("gate") or {}).get("gate") == "pass"]
+
+
 def pages_text(record: dict) -> str:
-    """The text of an OCR (009) or Preeti (008d) record: its pages joined, as 007b does for a PDF."""
-    return "\n".join(page["text"] for page in record["pages"])
+    """The text of an OCR (009) or Preeti (008d) record: its pages joined, as 007b does for a PDF.
+
+    For a gated OCR record (017d-2) the `fail` and `empty` pages are skipped, never the whole
+    document: one stamp page must not cost a 90-page regulation, and junk must not reach the index.
+    """
+    if "gate_summary" not in record:
+        return "\n".join(page["text"] for page in record["pages"])  # byte-identical to before
+    # Gated: kept pages that were adjacent in the PDF stay joined by "\n" (unchanged); each run of
+    # skipped pages becomes a blank line + marker + blank line, which the chunker will not span.
+    pieces: list[str] = []  # alternating kept-run text and markers
+    run: list[str] = []
+    gap: list[int] = []
+    for number, page in enumerate(record["pages"], 1):
+        if (page.get("gate") or {}).get("gate") == "pass":
+            if gap:
+                if run:
+                    pieces.append("\n".join(run))
+                pieces.append(gap_marker(gap[0], gap[-1]))
+                run, gap = [], []
+            run.append(page["text"])
+        else:
+            gap.append(page.get("page", number))
+    if run:
+        pieces.append("\n".join(run))
+    if gap:
+        pieces.append(gap_marker(gap[0], gap[-1]))
+    return "\n\n".join(pieces)
+
+
+def ocr_page_usage(record: dict) -> dict | None:
+    """{"pages_used", "skipped_fail", "skipped_empty"} for a gated record, None for an ungated one.
+
+    This is the evidence rag/selection.py needs before it lifts a `reocr` verdict: at least one
+    gate-passed page of a reviewed OCR record really is in the chunked text.
+    """
+    if "gate_summary" not in record:
+        return None
+    summary = record["gate_summary"]
+    return {
+        "pages_used": len(_usable_pages(record)),
+        "skipped_fail": summary["fail"],
+        "skipped_empty": summary["empty"],
+    }
 
 
 def load_sidecar(folder: Path, document_shas: set[str], label: str, flag: str) -> dict[str, dict]:
