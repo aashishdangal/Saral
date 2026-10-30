@@ -1,0 +1,272 @@
+# Reviewed repairs for ENGLISH typed in a Preeti font (step 017m-2a, approved by the developer
+# 2026-10-30 on the planner's recommendation).
+#
+# Some pages contain English words that were typed while a Preeti font was active and later
+# converted to Unicode, so the Latin keystrokes became Devanagari letters ("एभचकयलब" = Personal).
+# 017m-1 measured the damage: ~31 chunks of ird.gov.np/faq/ and 1 mofa chunk. An automatic
+# repair is NOT safe (at short lengths the detector turns ordinary Nepali such as बचत "savings"
+# into "art"), so every repair is a reviewed, exact, whole-token entry scoped to listed URLs.
+#
+# `junk` is written in the detector's form (processing/legacy_english.py): a short-i sign that
+# drifted onto the NEXT word in the source text ("एभचकयलब ितथा") is shown here re-attached
+# ("एभचकयलबि"). The applier must undo that drift the same way before matching.
+#
+# evidence:
+#   "table"   - the inverse Preeti table decodes the token to this word, confirmed in context
+#   "context" - the table cannot decode it (capital keys it lacks); inferred from the SAME page's
+#               clean text (chunk 94 has the same instructions in readable English)
+# replacement "" deletes the token.
+#
+# Left unrepaired on purpose: "एभ्च्क्इल्ब्ी" (probably PERSONAL in capitals; no evidence).
+# Excluded as ordinary Nepali that only collided with corpus junk: बिल, तलब, गलत, बचत, बीच,
+# भएन, कक्ष, बीउ, दिइ, लगत.
+
+reviewed = "2026-10-30"
+# Preeti "(" and ")" render as ९ and ०, so "(PAN)" arrives as "९एब्ल् ०". Approved by the developer
+# 2026-10-30: turn ९ / ० into ( / ) ONLY where they directly wrap a span made entirely of tokens
+# repaired from this table (whitespace allowed inside). Real digits (९५०, "समूह १०") are never
+# touched because nothing repaired sits inside them. Left unrepaired, the validator reads ९ as 9.
+# Extended, approved by the developer 2026-10-30 (017m-2b review): a ९ directly before a repaired
+# token whose bracket is closed later in the same sentence by a REAL ")" also becomes "("
+# ("फाराम ९एब्ल् पाउनका लागि दिईने दरखास्त फाराम)"). Guard (reviewer): a ९ is never converted when
+# the character before it is a digit, and a ० never when the character after it is a digit.
+repair_brackets = true
+urls = [
+  "https://ird.gov.np/faq/",
+  "https://mofa.gov.np/content/308/embassy-of-nepal-paris-notice-regarding-schengen/",
+]
+
+[[repair]]
+junk = "एब्ल्"
+english = "PAN"
+evidence = "table"
+
+[[repair]]
+junk = "एभचकयलबि"
+english = "Personal"
+evidence = "table"
+
+[[repair]]
+junk = "एभचकयललभि"
+english = "Personal"
+evidence = "table"
+note = "decodes to 'Personnel', a typo by the original author; restored as the meant word (developer)"
+
+[[repair]]
+junk = "द्यगकष्लभकक"
+english = "Business"
+evidence = "table"
+
+[[repair]]
+junk = "धधध।ष्चम।नयख।लउ"
+english = "www.ird.gov.np"
+evidence = "table"
+
+[[repair]]
+junk = "क्गदmष्त"
+english = "Submit"
+evidence = "table"
+
+[[repair]]
+junk = "द्यगततयल"
+english = "Button"
+evidence = "table"
+
+[[repair]]
+junk = "क्गदmष्ककष्यल"
+english = "Submission"
+evidence = "table"
+
+[[repair]]
+junk = "ल्गmदभच"
+english = "Number"
+evidence = "table"
+
+[[repair]]
+junk = "एभचmबलभलत"
+english = "Permanent"
+evidence = "table"
+
+[[repair]]
+junk = "ब्अअयगलत"
+english = "Account"
+evidence = "table"
+
+[[repair]]
+junk = "एचष्लत"
+english = "Print"
+evidence = "table"
+
+[[repair]]
+junk = "इगत"
+english = "Out"
+evidence = "table"
+
+[[repair]]
+junk = "ख्ब्त्"
+english = "VAT"
+evidence = "table"
+
+[[repair]]
+junk = "ष्लबअतष्खभ"
+english = "inactive"
+evidence = "table"
+
+[[repair]]
+junk = "च्भबअतष्खबतभ"
+english = "reactivate"
+evidence = "table"
+
+[[repair]]
+junk = "क्बखभ"
+english = "Save"
+evidence = "table"
+
+[[repair]]
+junk = "क्अचभभल"
+english = "Screen"
+evidence = "table"
+
+[[repair]]
+junk = "कअचभभल"
+english = "Screen"
+evidence = "table"
+
+[[repair]]
+junk = "च्भनष्कतचबतष्यल"
+english = "Registration"
+evidence = "table"
+
+[[repair]]
+junk = "ब्उउष्अिबतष्यल"
+english = "Application"
+evidence = "table"
+note = "the table gives 'appiclation' because the short-i is typed before its consonant; context is 'Application for Registration'"
+
+[[repair]]
+junk = "ायच"
+english = "for"
+evidence = "table"
+
+[[repair]]
+junk = "ँयमिभच"
+english = "Folder"
+evidence = "table"
+
+[[repair]]
+junk = "ःयशष्ििब"
+english = "Mozilla"
+evidence = "table"
+
+[[repair]]
+junk = "ँष्चभायह"
+english = "Firefox"
+evidence = "table"
+
+[[repair]]
+junk = "तबहउबथभच"
+english = "taxpayer"
+evidence = "table"
+
+[[repair]]
+junk = "त्बह"
+english = "Tax"
+evidence = "table"
+
+[[repair]]
+junk = "एबथभच"
+english = "Payer"
+evidence = "table"
+
+[[repair]]
+junk = "उयचतबि"
+english = "portal"
+evidence = "table"
+
+[[repair]]
+junk = "एयचतबि"
+english = "portal"
+evidence = "table"
+
+[[repair]]
+junk = "एचयअभकक"
+english = "Process"
+evidence = "table"
+
+[[repair]]
+junk = "ज्भउि"
+english = "Help"
+evidence = "table"
+
+[[repair]]
+junk = "म्ष्कबदभि"
+english = "Disable"
+evidence = "table"
+
+[[repair]]
+junk = "ग्लष्त्रगभ"
+english = "Unique"
+evidence = "table"
+
+[[repair]]
+junk = "ीयन"
+english = "Log"
+evidence = "table"
+
+[[repair]]
+junk = "इल"
+english = "On"
+evidence = "table"
+note = "only where it follows the repaired 'Log' ('Log On'); a bare इल elsewhere is NOT repaired"
+only_after = "ीयन"
+
+[[repair]]
+junk = "इलष्लिभ"
+english = "online"
+evidence = "table"
+
+[[repair]]
+junk = "यलष्लिभ"
+english = "online"
+evidence = "table"
+note = "spelling variant of इलष्लिभ found after the first application (017m-2b); approved by the developer 2026-10-30"
+
+[[repair]]
+junk = "क्अजभलनभल"
+english = "Schengen"
+evidence = "table"
+
+[[repair]]
+junk = "ख्ष्कब"
+english = "Visa"
+evidence = "table"
+
+[[repair]]
+junk = "ऋष्अिप"
+english = "Click"
+evidence = "context"
+note = "clean twin text on the same page: 'Submit Button Click'"
+
+[[repair]]
+junk = "भ्लबदभि"
+english = "Enable"
+evidence = "context"
+note = "clean twin text on the same page: 'Print Button मात्र Enable हुन्छ'"
+
+[[repair]]
+junk = "भ(एब्ल्"
+english = "e-PAN"
+evidence = "context"
+note = "the page defines it as the online route to a PAN"
+
+[[repair]]
+junk = "कथकतझ"
+english = "System"
+evidence = "context"
+note = "s-y-s-t decodes, the ending does not; context 'inactive अबस्थामा ___ मा रहि रहन्छ'. Weaker evidence, approved by the developer"
+
+[[repair]]
+junk = "लयल"
+english = ""
+evidence = "table"
+note = "decodes to 'non' directly before the real 'non-Schengen'; deleted instead of producing 'non non-Schengen'"

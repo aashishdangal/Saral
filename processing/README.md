@@ -29,6 +29,8 @@ Step 012 (`chunk.py`, `chunk_run.py`): splits each included record's authoritati
 
 **Exit codes** of `python -m processing.chunk_run <processed run dir>`: `0` = clean; `1` = could not run (missing `plan.json` / `tags.json`, a planned record with no tags, a plan with pipeline gaps, a run directory outside the processed root; no `chunks/` folder is written); `2` = written, but a record above the letter floor produced no chunk or a chunk has more than 1024 tokens (one line per record is printed). Use of the hard token window is not an error: it is reported as data in `index.json` (`chunks_from_token_window`, `records_with_token_window`, `token_window_records`).
 
+Step 017m-2b (`legacy_english_repair.py`, called by `chunk_run.py`): applies the developer-reviewed `legacy_english_reviewed.toml` (English typed in a Preeti font, e.g. `एभचकयलब` = Personal) to the text just before chunking, only for the table's URLs, exact whole tokens only; provenance (table sha256, reviewed date, replacements per entry) goes into `chunks/index.json` under `legacy_english_repair`. `data/raw` is never touched.
+
 ### `dedup/plan.json` schema (step 010a)
 
 Top level: `record_version` (1), `counts`, `settings`, `shared_body`, `near_duplicate_pairs`, `records`.

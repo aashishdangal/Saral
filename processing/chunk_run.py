@@ -36,6 +36,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
+from processing import legacy_english_repair as legacy_repair
 from processing.chunk import ChunkError, build_index, chunk_all
 from processing.dedup_run import PLAN_NAME
 from processing.extract_run import ExtractionError, load_json, write_index
@@ -78,6 +79,15 @@ def run(
         out_dir / "metadata" / TAGS_NAME, "run step 010b first (processing.metadata_run)"
     )
     texts = authoritative_texts(plan, out_dir / "text", out_dir / "ocr", out_dir / "preeti")
+    # Step 017m-2b: the developer-reviewed repair of English typed in a Preeti font. It runs on
+    # the text just before chunking (never on data/raw), only for the URLs the table lists, so
+    # every other document's chunks stay byte-identical.
+    try:
+        table = legacy_repair.load_table()
+    except legacy_repair.RepairTableError as exc:
+        raise ExtractionError(str(exc)) from exc
+    urls = {sha: plan["records"][sha]["url"] for sha in texts}
+    texts, repair_stats = legacy_repair.repair_documents(texts, urls, table)
     try:
         rows, skipped, review, windowed = chunk_all(
             plan, tags["records"], texts, count_tokens or bge_m3_token_counter()
@@ -85,6 +95,8 @@ def run(
     except ChunkError as exc:
         raise ExtractionError(str(exc)) from exc
     index = build_index(rows, skipped, windowed)
+    # Provenance: which reviewed table shaped this run's text, and how often each entry fired.
+    index["legacy_english_repair"] = legacy_repair.provenance(table, repair_stats)
 
     chunks_dir = out_dir / CHUNKS_DIR
     chunks_dir.mkdir(parents=True, exist_ok=True)
