@@ -37,7 +37,7 @@ bounded and resumed).
 | **Outbound access to .gov.np** | fetch the homepage of `moha.gov.np`, `dotm.gov.np`, `nepalpassport.gov.np` with the crawler's User-Agent | **stop**: some Nepali government sites block foreign datacenter IPs; report which ones |
 | TLS intermediates | `crawler/certs/` + `scripts/fetch_intermediates.py` (immigration/election need them) | report |
 | **Disk space** | `df -h` | the last full crawl of 17 sites was **36 GB raw**; report the free space before starting |
-| **Delivery channel for the raw data** | ask the developer how the archive will reach their PC (e.g. a file download from the session, or a storage link they provide) | **stop and ask**; never use GitHub (rule 4) |
+| **Delivery channel: Google Drive via rclone** (developer's choice, 2026-10-31; setup in section 6) | install rclone; confirm the `gdrive` remote works from the environment variables: `rclone lsd gdrive:` then upload and delete a tiny test file | **stop and ask**; never fall back to GitHub (rule 4) |
 
 ## 2. Scope of the crawl
 
@@ -119,10 +119,42 @@ and anything that needs a human decision, listed separately.
    session) into one or more archives, plus `crawl-report-v1.md`.
 2. `git diff > crawl-config-v1.patch` for `crawler/sites.toml`, `docs/crawl-targets.md` and any
    other config or doc change. **Do not commit.** Put the patch in the archive.
-3. Give the developer the archive through the channel agreed in Step 0. Never through GitHub.
+3. Write `SHA256SUMS` (one line per archive file: `sha256sum *.tar.zst crawl-report-v1.md
+   crawl-config-v1.patch > SHA256SUMS`), then upload everything to Google Drive (section 6):
+   `rclone copy <archive dir> gdrive:crawl-v1-<date> --progress`. Then list the remote folder and
+   confirm every file and its size arrived. Never through GitHub.
 4. Back on the PC (planner's job, not the cloud session's): unpack into `data/raw/`, review and
    commit the patch through the normal step loop, then process → chunk → embed → load locally and
    measure storage against `docs/coverage-scope.md` section 5.
+
+## 6. Google Drive setup (the developer does this BEFORE starting the session)
+
+Why `drive.file`: with that scope rclone can only see and change files **it created**. The token
+cannot read the rest of the Drive. Do everything below on the PC.
+
+1. **Check Drive space.** A free account has 15 GB shared with Gmail and Photos; the compressed
+   crawl is expected to be several GB. Free space first if needed.
+2. **Install rclone on the PC** (from rclone.org, or `winget install Rclone.Rclone`).
+3. **Create the remote:** `rclone config` → `n` (new remote) → name `gdrive` → storage `drive` →
+   leave client_id/secret blank → **scope: `drive.file`** → root folder ID blank → no advanced
+   config → **auto config: yes** (a browser opens; sign in with the Google account to use) → no
+   shared drive → confirm.
+4. **Get the values the cloud session needs:** run `rclone config show gdrive`. It prints a
+   `token = {...}` line. **This token is a secret:** never paste it into a file in the repo, a
+   commit, an issue, or chat with anyone.
+5. **In the Claude Code web environment settings** (not in the repo), add these environment
+   variables. rclone reads them as the `gdrive` remote, so no config file is needed:
+   - `RCLONE_CONFIG_GDRIVE_TYPE` = `drive`
+   - `RCLONE_CONFIG_GDRIVE_SCOPE` = `drive.file`
+   - `RCLONE_CONFIG_GDRIVE_TOKEN` = the whole `{...}` token value from step 4
+6. **After the crawl is downloaded and verified, revoke the token:** Google Account → Security →
+   Third-party access → remove rclone (or `rclone config delete gdrive` on the PC and re-create
+   when needed).
+
+**Downloading on the PC** (the planner can do this step):
+`rclone copy gdrive:crawl-v1-<date> E:\Projects\Saral\data\incoming\crawl-v1-<date> --progress`, then
+verify every file against `SHA256SUMS` (`Get-FileHash -Algorithm SHA256 <file>` in PowerShell)
+before unpacking into `data\raw\`. A file that does not match is downloaded again, never used.
 
 ---
 
@@ -147,8 +179,11 @@ information site). Work only in this repository.
      chief district officer's title only.
 
 3. Start with section 1 (Step 0 environment checks). Report the result of every check to me
-   before crawling. If outbound access to .gov.np sites fails, or there is not enough disk space,
-   or we have not agreed how the raw-data archive will reach my PC, STOP and ask me.
+   before crawling. The raw-data archive goes to my Google Drive with rclone, using the
+   RCLONE_CONFIG_GDRIVE_* environment variables I have set (section 6): install rclone, run
+   `rclone lsd gdrive:` and upload-then-delete a tiny test file. Never print, log or write the
+   token anywhere. If outbound access to .gov.np sites fails, or there is not enough disk space,
+   or the gdrive remote does not work, STOP and ask me.
 
 4. Then work through section 2 in the order given in section 3 (A -> B -> D -> C -> nepalpassport
    refresh). For every new site or seed, do the recon first and tell me what you found. Add sites
@@ -158,7 +193,8 @@ information site). Work only in this repository.
 5. Before any long run, tell me the estimated duration and raw size, and wait for my OK.
 
 6. At the end, follow section 4 (write crawl-report-v1.md) and section 5 (archive the new raw
-   runs plus crawl-config-v1.patch, and deliver them through the agreed channel). Do not commit.
+   runs plus crawl-config-v1.patch, write SHA256SUMS, upload to gdrive:crawl-v1-<date>, and
+   confirm every file arrived). Do not commit.
 
 If anything is unclear, or a check fails, or a site behaves unexpectedly (blocks us, needs a
 browser, needs a login), stop and ask me instead of working around it.
