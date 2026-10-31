@@ -58,6 +58,46 @@ _RN_FUNCTION_WORDS = frozenset(
         "hunchha",
         "parcha",
         "parchha",
+        # --- step 017r additions: each word states its evidence --------------------------------
+        # GUARD (measured on the local DB, 8074 `en` chunks, 1,806,751 Latin tokens, whole-token
+        # case-insensitive): kept only if <= 0.3 per 100k Latin tokens in English chunks AND 0
+        # times in the `en` eval questions. Words need real-question evidence or must be a
+        # direct spelling variant of an evidenced word; guesses are not admitted.
+        "kk",  # developer question 2026-10-31 ("passport banauna kk chainxa?"); corpus 0.06/100k
+        "chainxa",  # same developer question; corpus 0
+        "chaincha",  # variant of chainxa/chahincha; corpus 0
+        "chainchha",  # variant of chainxa/chahincha; corpus 0
+        "chahinxa",  # variant of chahincha; corpus 0
+        "xa",  # variant of the -xa ending (chainxa); corpus 0
+        "chha",  # variant of the -chha ending (chahinchha); corpus 2 (0.11/100k)
+        "banauna",  # developer question + eval rn questions; corpus 0
+        "banaunu",  # variant of banauna; corpus 0
+        "garna",  # eval rn questions (7x); corpus 0
+        "garnu",  # variant of garna; corpus 0
+        "lagcha",  # eval rn questions (5x); corpus 0
+        "lagchha",  # variant of lagcha; corpus 0
+        "lagxa",  # variant of lagcha; corpus 0
+        "parxa",  # variant of parcha; corpus 0
+        "hunxa",  # variant of huncha; corpus 0
+        "paisa",  # eval rn question; corpus 2 (0.11/100k)
+        "kun",  # eval rn questions (2x); corpus 0
+        # Taken from the Latin words of existing `rn` questions in
+        # eval/smoke/passport_phrasings; corpus 0 each:
+        "aauchha",
+        "bhane",
+        "bharne",
+        "janu",
+        "harayo",
+        "kasto",
+        "kagaj",
+        "kharcha",
+        "lagauna",
+        "paincha",
+        # REMOVED (no real-question evidence, not a variant of an evidenced word): kina, kaile,
+        # kahile, linu, lai, lagne, and ke (ke also had 4 English-chunk hits).
+        # REJECTED (per 100k English-chunk tokens): k 60.77, line 24.74, ko 1.88, ma 1.11,
+        # ho 0.66, cha 0.50. Also rejected by judgement although the corpus count is 0, because
+        # they are English first names: jane, lina. "din" (0.06) skipped: ambiguous, no need.
     }
 )
 

@@ -105,3 +105,48 @@ def test_english_alias_spelling_is_not_romanized():
     """
     assert classify_query_language("passport") is QueryLanguage.EN
     assert classify_query_language("citizenship") is QueryLanguage.EN
+
+
+# --- step 017r: texting spellings and the collision guard -----------------------------------
+QUESTION_FILES = ["eval.jsonl", "smoke.jsonl", "passport_phrasings.jsonl"]
+
+
+def _all_labelled_questions():
+    base = SMOKE.parent
+    for name in QUESTION_FILES:
+        for line in (base / name).read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                r = json.loads(line)
+                yield r["id"], r["question"], r["lang"]
+
+
+@pytest.mark.parametrize(
+    "query", ["passport banauna kk chainxa?", "driving license banaune process kk ho?"]
+)
+def test_developer_texting_questions_are_rn(query):
+    assert classify_query_language(query) is QueryLanguage.RN
+
+
+def test_every_labelled_question_keeps_its_language():
+    bad = [
+        f"{i}: expected {lang}, got {classify_query_language(q).value}"
+        for i, q, lang in _all_labelled_questions()
+        # q47 (mixed script, labelled ne) already classified EN before 017r: a separate, known
+        # share-threshold problem, deliberately not fixed here.
+        if i != "q47" and classify_query_language(q).value != lang
+    ]
+    assert not bad, "; ".join(bad)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "I have an MA in law",  # "ma" rejected
+        "Please fill the second line",  # "line" rejected
+        "Who is the ho",  # "ho" rejected
+        "k",  # "k" rejected
+        "Ask Jane about Lina and the ko form",  # names / "ko" rejected
+    ],
+)
+def test_rejected_borderline_words_stay_english(query):
+    assert classify_query_language(query) is QueryLanguage.EN

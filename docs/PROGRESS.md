@@ -1891,6 +1891,9 @@ $125`). Planner ran `validate_grounding` against that real chunk and span: the t
   - [x] **017q an "ordinary passport" citizen-default alias variant: MEASURED, REVERTED. DONE 2026-10-31** ([note](learning/017q-ordinary-passport-variant-reverted.md)) — one extra alias-mode variant ("साधारण राहदानी" / "ordinary passport") when the question names no qualifier (diplomatic/official/कूटनीतिक…). Retrieval did NOT move: process/-12 chunk 2 stayed rank 6/6/5 for p01–p03, top-10 identical on/off; p04 (diplomatic) unaffected; URL eval unchanged 31/47, MRR 0.504; no answer changed. Why: best-cosine fusion (017b-3) — the original wording already gives competitors higher best scores than the variant gives chunk 2. Code reverted; reports `eval/reports/017q-*.jsonl` and p04 kept
     - [ ] **planner's recommendation: a plain "how do I get a passport?" is what the hand-curated, human-verified passport SERVICE PAGE is for** (CLAUDE.md website rules; the 020 template, which has one placeholder service) — the ask box can link to it
     - [ ] the stored `eval/reports/017-alias.json` (MRR 0.509) predates today's index changes; 15 questions' top-5 now differ from it (drift) — refresh it on the next retrieval change
+- [x] **017r texting-style Romanized Nepali. DONE 2026-10-31** ([note](learning/017r-texting-romanized-nepali.md)) — the developer's "passport banauna kk chainxa?" was classified EN (English refusal to a Nepali speaker). `_RN_FUNCTION_WORDS` grows only on evidence (the developer's questions, eval rn questions, or direct spelling variants) AND a measured collision guard (≤0.3 per 100k Latin tokens in 8,074 English chunks, 0 in English eval questions); rejected k, line, ko, ma, ho, cha, names; first-pass words without evidence (ke, kina, kaile, kahile, linu, lai, lagne) removed. All 91 labelled questions keep their labels. Both developer questions now RN — still abstain, now in Nepali (retrieval / coverage gaps). Suite 2263 passed. Review APPROVE
+  - [ ] q47 ("NID card को लागि online appointment कसरी लिने?") labelled ne, classified EN: Devanagari share under 0.5, no marker — a threshold issue
+  - [ ] nice to have (review): "xa" is the riskiest kept word (short; could be a label); one function word flips a query to RN by design
   - [ ] a claim dropped a number written as a WORD in the source ("दुई कार्य दिनभित्र" -> "within कार्य दिनभित्र"); rule 7d only catches words the model ADDS
   - [ ] retrieval: without "a", the Official/Service/Diplomatic passport page ranks first and the ordinary e-passport procedure (process/-12 chunk 2) drops to rank 6 — measure later
   - [ ] nice to have: the frontend heading still says "We don't have an answer to this" for both abstention kinds (needs an additive wire flag)
@@ -2124,6 +2127,7 @@ $125`). Planner ran `validate_grounding` against that real chunk and span: the t
 - [017o – List ordinals and honest abstentions: define an exemption by role, not shape](learning/017o-list-ordinals-and-honest-abstentions.md)
 - [017p – answer_v3, not promoted: a prompt change moves every answer](learning/017p-answer-v3-not-promoted.md)
 - [017q – An ordinary-passport variant, reverted: best-score fusion cannot be steered by adding a variant](learning/017q-ordinary-passport-variant-reverted.md)
+- [017r – Texting-style Romanized Nepali: vocabulary as data with evidence](learning/017r-texting-romanized-nepali.md)
 
 (Also still missing from this index, noted earlier and not fixed yet: 011e, 011f and 011g, whose
 note files do exist in `docs/learning/`.)
