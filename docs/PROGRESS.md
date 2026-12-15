@@ -5,7 +5,7 @@ Each step links to its learning note. The planner updates this file at the end o
 ## Status — updated 2026-10-30
 
 > **Since 2026-10-29:** 017b-1 … 017b-6b (HNSW ef_search, best-cosine alias fusion, alias as the
-> API default, one round trip, connection pool) and the **hosted Neon reload** (`3b8fc82`: privacy
+> API default, one round trip, connection pool) and the **hosted Neon reload** (`49fe918`: privacy
 > drops verified there, so the "hosted still holds them" line below is SUPERSEDED). 017b-7a ran
 > the smoke answers under alias retrieval: 6 answered (was 4), 28 claims. **017b-7b judged them:
 > u0 w0, the gate passes** (g17 p5 x6; 1 missed refusal, q03). The off-target claims point at
@@ -36,7 +36,7 @@ Each step links to its learning note. The planner updates this file at the end o
 > ### ⚠️ THE CRAWLED CORPUS NO LONGER EXISTS
 >
 > The `D:` drive failed on **2026-10-15**. The repo was re-cloned to `E:\Projects\Saral` and
-> nothing committed was lost — `main` was already pushed through `2a64eed`. But `data/` is
+> nothing committed was lost — `main` was already pushed through `09cb8cb`. But `data/` is
 > gitignored, so **every crawled and processed file is gone**: `nepalpassport`, `ssf`, the partial
 > `moha` and `nepalpolice` runs, and the one site that had been processed end to end. `data/raw`
 > and `data/processed` are empty.
@@ -127,7 +127,7 @@ guidance, as 016c also did. [Learning note](learning/017f-personal-data.md).
 **The history half is done too (2026-10-22, developer's explicit go-ahead).** `git filter-repo
 --invert-paths` over the four report paths removed **every historical version** of
 `eval/reports/015b-hybrid.{json,md}` and `015c-alias.{json,md}`, then `git push --force origin main`
-(`0aec66f` -> `fc501b2`, all SHAs from `c4a4aec` onward rewritten). Verified by cloning the remote
+(`0aec66f` -> `a133da5`, all SHAs from `c4a4aec` onward rewritten). Verified by cloning the remote
 fresh: the four paths appear in **no** commit, the only `PA#######` tokens left in any blob are the
 11 synthetic test fixtures, and there are **no** `Passport no:` / `National identification no:` /
 `a.k.a.:` hits anywhere. Path-scoped, never pattern-scoped: a `PA\d{7}` sweep would have scrubbed
@@ -315,7 +315,7 @@ use that rate, not the estimate, to budget any future CPU re-embed. The cache is
 162.2 MB at `data/embeddings/cache.sqlite`, content-addressed on the sha256 of the exact embedded
 string, so re-chunking later only re-embeds what actually changed.
 
-**013a still owes its learning note.** Commit `61783c9` landed without steps 5 and 6 of the per-step
+**013a still owes its learning note.** Commit `bbf75b8` landed without steps 5 and 6 of the per-step
 loop, so there is no `docs/learning/013a-*.md` and this file said nothing about 013a until now. The
 material is all here and in `rag/embed_run.py`; the note is an outstanding chore.
 
@@ -1507,22 +1507,22 @@ finish until it was measured:
 
 1. **The shared CMS CDN was missing from 8 sites' `asset_hosts`** -- `dofe` discarded 179 document
    links, `ocr` 102, and between them they fetched zero PDFs while reporting success. Commit
-   `8b247d6`.
+   `57bd4d0`.
 2. **`giwmscdntwo.gov.np` is a dead mirror.** It resolves, completes TLS, then closes every
    request, while `giwmscdnone` serves the identical path -- verified on 10 of 10 failed URLs.
-   `DEAD_MIRRORS` redirects it. Commit `8833484`.
+   `DEAD_MIRRORS` redirects it. Commit `56b0b64`.
 3. **`www.<host>` was treated as a second server.** Scrapy keys the delay AND the dupefilter on the
    hostname, so `nepalpolice` was fetched 2,984 times as itself and 2,990 as `www.`, 96% of paths
-   twice, at one request per 1.2s against a 2s floor. Commits `668988a`, then `4900b19` when the
+   twice, at one request per 1.2s against a 2s floor. Commits `85300c9`, then `106b5cc` when the
    SITEMAP path turned out to bypass the fix and `opmcm` was still doing it.
 4. **Stale `http://` links on a site's own host.** `ssf` lost 13 requests to timeouts; repairing the
-   scheme took it from 417 pages to **889**. Commit `8b247d6`.
+   scheme took it from 417 pages to **889**. Commit `57bd4d0`.
 5. **URLs with credentials in the authority** reached requests and `coverage.json`, which is
-   committed. Stripped before any request or log. Commit `2f52189`.
+   committed. Stripped before any request or log. Commit `6d28712`.
 6. **The coverage record itself was dishonest three ways**: it picked each site's "best" run by
    manifest ROW count, so a duplicate-inflated run beat a clean one; it printed "crawling now" for
    processes that were dead; and it timed the window from the oldest crawl on disk, understating the
-   remaining time by four hours. Commits `57fcbb5`, `d0105b3`, `7c61e5f`.
+   remaining time by four hours. Commits `a23f4b7`, `ddebfb3`, `ef9f84d`.
 
 **Known gaps that are NOT ours to fix:** `nepalpolice` publishes ~40 document links to
 `http://192.168.12.53/`, a private address on its own network, so those files are unavailable at
@@ -1589,7 +1589,7 @@ what is already on disk, ending a 6h window with less data than it started with.
 **012 (chunking) is ready to start** — 32,116 pages and 4,526 documents are on disk, and
 `data/processed` is still empty. Of the two things that came first, one is done:
 
-1. ~~**The nine-CLI `processed_root()` chore.**~~ **DONE 2026-10-17**, commit `64c4907`, see
+1. ~~**The nine-CLI `processed_root()` chore.**~~ **DONE 2026-10-17**, commit `0e11ca0`, see
    [`011f`](learning/011f-one-run-directory-guard.md). `processing/run_paths.py` holds one shared
    guard and all nine go through it; each now refuses a run directory it would neither read nor
    write, with exit 1 and both acceptable paths named. Eight of the nine already had a check and it
@@ -1597,7 +1597,7 @@ what is already on disk, ending a 6h window with less data than it started with.
    the 010b case. `classify_run` and `dedup_run` had none at all.
 2. **Decide the depth limit**, since it is the one gap that is our own choice (above). Still open.
 
-**That follow-up is closed** (`64c4907`). All nine CLIs and `metadata_run` now refuse a run
+**That follow-up is closed** (`0e11ca0`). All nine CLIs and `metadata_run` now refuse a run
 directory that is neither the raw run nor the processed one. The guard lives in
 `processing/run_paths.py` rather than in `classify_run.py` as review suggested, because
 `ExtractionError` had to move there too: a path check should not import an HTML extractor to report
@@ -1605,7 +1605,7 @@ a bad path, and a guard raising a class defined in `extract_run` would have made
 import each other. `extract_run` re-exports the name, so the eighteen existing imports are
 untouched.
 
-**Launcher work done alongside it** (`26294e6`, `d0931e6`, `3d9ea0f`, see
+**Launcher work done alongside it** (`ae1dcd4`, `d7d2b60`, `c4ab911`, see
 [`011e`](learning/011e-continuing-a-killed-crawl.md)). `scripts/run_crawls.py` could only start a
 crawl from the seed, so continuing the five partial sites meant hand-written `scrapy` commands that
 threw away the lane computation keeping two sites off one shared host. It now takes
@@ -1898,7 +1898,7 @@ $125`). Planner ran `validate_grounding` against that real chunk and span: the t
   - [ ] retrieval: without "a", the Official/Service/Diplomatic passport page ranks first and the ordinary e-passport procedure (process/-12 chunk 2) drops to rank 6 — measure later
   - [ ] nice to have: the frontend heading still says "We don't have an answer to this" for both abstention kinds (needs an additive wire flag)
 
-- [x] **017f Get third-party PERSONAL DATA out of the index. DONE 2026-10-22 (found by 016c, scheduled and decided by the developer 2026-10-22).** Rule 5 shipped, 69 documents / 443 chunks quarantined, index 30,894 -> 30,451, 0 rosters left, zero retrieval cost ([note](learning/017f-personal-data.md)). **The git history was rewritten and force-pushed the same day (`0aec66f` -> `fc501b2`), verified clean against a fresh clone of the remote.** 016c's judging of q10 turned up that its **rank-1** retrieved chunk is a roster of individuals — name, gender, passport number, father's name. Measured across the index: **277 chunks in 72 documents** carry a `PA#######` token and **240 of those carry three or more**, i.e. they are rosters, not prose that happens to mention a passport number. Why this is urgent rather than tidy-up: CLAUDE.md says **"never send personal data to the LLM, only the question and retrieved public chunks"** and cites Nepal's Individual Privacy Act, 2075 — and **the 016b live run already sent one of these chunks to Gemini's free tier**, a provider CLAUDE.md itself notes may use inputs to improve its models. Every `ask` can retrieve another
+- [x] **017f Get third-party PERSONAL DATA out of the index. DONE 2026-10-22 (found by 016c, scheduled and decided by the developer 2026-10-22).** Rule 5 shipped, 69 documents / 443 chunks quarantined, index 30,894 -> 30,451, 0 rosters left, zero retrieval cost ([note](learning/017f-personal-data.md)). **The git history was rewritten and force-pushed the same day (`0aec66f` -> `a133da5`), verified clean against a fresh clone of the remote.** 016c's judging of q10 turned up that its **rank-1** retrieved chunk is a roster of individuals — name, gender, passport number, father's name. Measured across the index: **277 chunks in 72 documents** carry a `PA#######` token and **240 of those carry three or more**, i.e. they are rosters, not prose that happens to mention a passport number. Why this is urgent rather than tidy-up: CLAUDE.md says **"never send personal data to the LLM, only the question and retrieved public chunks"** and cites Nepal's Individual Privacy Act, 2075 — and **the 016b live run already sent one of these chunks to Gemini's free tier**, a provider CLAUDE.md itself notes may use inputs to improve its models. Every `ask` can retrieve another
   - [x] **DONE 2026-10-22. The same data WAS in committed git history, and `main` had been pushed.** Found 2026-10-22 while checking what 016c could safely commit: `eval/reports/015b-hybrid.json` (35 distinct passport numbers), `eval/reports/015c-alias.json` (35), `eval/reports/015c-alias.md` (9), `eval/reports/015b-hybrid.md` (7) — all present in `HEAD`. These are retrieval reports that store chunk excerpts, so they captured roster chunks as search results. Scrubbing them means **rewriting pushed history** (`git filter-repo` or BFG) and a **force-push**, which CLAUDE.md forbids without asking first — so this is the developer's decision, not the planner's. Until it is taken, treat the exposure as live
   - [x] **the working-tree reports are redacted (2026-10-22), history is NOT.** `scripts/redact_reports.py` finds roster documents from the database (≥3 `PA#######` tokens in one chunk → 64 documents) and redacts report excerpts **by source_url membership**, not by pattern match, because a different slice of the same roster document is the same hazard with names but no visible passport number. 39 + 36 excerpts in the two JSON reports, 3 + 4 lines in the two Markdown ones, **0 `PA#######` tokens left in any tracked file**, and `eval.score` output byte-identical before and after — which is the proof it touched only fields nothing reads. **CORRECTED 2026-10-22: that redaction was NOT sufficient.** It matched roster documents only, so the 5 UN sanctions documents were never in its set and their excerpts survived with names, aliases and nine-digit `Passport no:` values the `PA#######` pattern cannot see. The four reports were deleted outright rather than restored after the history rewrite — see the 017f section above
   - [x] **the detector was too narrow, proven twice while building it — the two sized cases are now settled, the unsized ones are carried:**
@@ -2316,7 +2316,7 @@ about 10 hand-written smoke questions including at least one in Romanized Nepali
 longer blocked; it is finished. The recommendation is the same, the reason is not.
 
 **Two chores worth doing while they are cheap:**
-1. **013a's learning note was never written** (commit `61783c9` skipped steps 5 and 6 of the
+1. **013a's learning note was never written** (commit `bbf75b8` skipped steps 5 and 6 of the
    per-step loop). The numbers are in the section at the top of this file and the code is
    `rag/embed_run.py` + `rag/selection.py`.
 2. **Move the throwaway-database test fixture into a `tests/conftest.py`.** `tests/test_load_chunks.py`
@@ -2385,7 +2385,7 @@ missing 011e/011f/011g lines; 012's is there.
 **Superseded — Recommended next (2026-10-15): 011b, the Phase 1 re-crawl.** (Done; the corpus was re-crawled and is on disk. Kept because its account of the drive failure is the record.)
 This superseded every "next step"
 below it, for a reason none of them anticipated: **the `D:` drive failed and `data/` is gone.**
-The repo itself came back from GitHub intact at `2a64eed`, but raw and processed data are
+The repo itself came back from GitHub intact at `09cb8cb`, but raw and processed data are
 gitignored, so the whole Phase 1 corpus had to be crawled again. **012 (chunking) could not run** —
 there was nothing on disk for it to consume. (Both are resolved: the corpus was re-crawled and
 012 finished on 2026-10-19.) The earlier recommendations below assumed that corpus
@@ -2988,7 +2988,7 @@ Outstanding, carried into later steps:
 The project moved from `D:\Projects\Saral` to **`E:\Projects\Saral`** after the `D:` drive failed.
 Any absolute `D:\...` path in an older note above is dead.
 - **Lost:** all of `data/raw` and `data/processed`, and `models/tessdata` (re-downloaded since).
-- **Survived:** everything committed (`main` was pushed through `2a64eed`), the whole `C:` toolchain,
+- **Survived:** everything committed (`main` was pushed through `09cb8cb`), the whole `C:` toolchain,
   and the local `saral` database — Postgres 17 + pgvector 0.8.6, schema intact, `db.check_db` clean.
 - **Rebuilt:** `.venv`, `.env`, `CLAUDE.md` and `.claude/` (the last two recovered verbatim from old
   Claude session transcripts, since they are gitignored and were never pushed).

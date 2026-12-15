@@ -115,7 +115,7 @@ Notes:
   Not changed here: this is a `crawler/sites.toml` edit plus a re-crawl of the affected sites, and
   the config change would not affect spiders already running (config is read at spider start).
 - **KNOWN GAP in the 2026-10-16T103356Z run: the giwmscdntwo documents.** That run was launched
-  before `DEAD_MIRRORS` existed (commit 8833484), and Scrapy reads its code at spider start, so the
+  before `DEAD_MIRRORS` existed (commit 56b0b64), and Scrapy reads its code at spider start, so the
   rewrite does NOT apply to it. Every document it links to `giwmscdntwo.gov.np` therefore failed
   with `DownloadFailedError` and is absent from the corpus. Size of the gap: **22 such documents in
   the previous run** (customs 16, nepalconsular 5, ocr 1), and that run was itself incomplete, so
